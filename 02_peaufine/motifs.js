@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-4';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-5';
 import { addOrganicBody, addOrganicLimb, enhanceAnimal } from './animal-detail.js?v=organic-5';
 import { buildSculpture } from './sculptures.js?v=organic-5';
 import { build2024 } from './motifs-2024.js?v=organic-7';
@@ -226,6 +226,29 @@ function tattooTiger(b,part) {
   b.ball([1.25,1.59,0],[.18,.11,.24],light);
 }
 
+// A softly tapered, slightly curled ear, reused by all pet variants.
+// It is a closed volume rather than an extruded triangular panel.
+function petEarGeometry(floppy=false) {
+  return sharedShape(floppy?'pet-ear-floppy':'pet-ear-pointed',()=>{
+    const geo=new THREE.SphereGeometry(1,24,18), pos=geo.attributes.position;
+    for(let i=0;i<pos.count;i++) {
+      const y=pos.getY(i), t=(y+1)*.5;
+      const taper=1-.54*t;
+      const bend=floppy ? .30*t*t : -.16*t*t;
+      pos.setXYZ(i,pos.getX(i)*taper+bend,y,pos.getZ(i)*(1-.35*t));
+    }
+    geo.computeVertexNormals();
+    return geo;
+  });
+}
+function petEar(b,position,size,color,inside,side,floppy=false) {
+  const geometry=petEarGeometry(floppy);
+  b.add(geometry,position,size,color,[0,0,side*(floppy?-.23:.10)]);
+  // An inset volume and a fine rim make the ear read from nearby without a flat face.
+  b.add(geometry,[position[0]+.025,position[1]+.008,position[2]+side*size[2]*.73],
+    [size[0]*.58,size[1]*.72,size[2]*.22],inside,[0,0,side*(floppy?-.23:.10)]);
+}
+
 function feline(b,part,code,variant) {
   if (code==='tiger' && variant==='blackwork') return tattooTiger(b,part);
   const stripes = code==='tiger', mane = code==='lion', kitten = code==='cat', cub = code==='cub';
@@ -259,8 +282,7 @@ function feline(b,part,code,variant) {
   for(const s of [-1,1]){
     const z=s*.27;
     if(kitten) {
-      b.poly([[-.17,0],[.11,0],[-.09,.37]],.13,[hx-.09,2.22,z-.065],body);
-      b.poly([[-.11,0],[.06,0],[-.065,.22]],.018,[hx-.07,2.25,z+s*.075],'#b48b91');
+      petEar(b,[hx-.12,2.32,z],[.15,.25,.105],body,variant==='black'?'#6d575c':'#b88b8c',s);
     } else {
       b.ball([hx-.17,2.31,z],[.14,.18,.11],ink);
       b.ball([hx-.14,2.32,z+s*.07],[.096,.12,.055],body);
@@ -274,6 +296,10 @@ function feline(b,part,code,variant) {
         b.ball([hx+.305,2.065,s*.318],[.018,.062,.050],variant==='black'?'#aaa9a0':'#b4bd72');
         b.ball([hx+.321,2.065,s*.318],[.010,.042,.021],ink);
         b.ball([hx+.330,2.087,s*.302],[.006,.014,.011],ivory);
+        b.ball([hx+.331,2.046,s*.337],[.004,.006,.005],'#ffffff');
+        // Delicate upper and lower rims follow the eye's curved surface.
+        b.path([[hx+.23,2.125,s*.34],[hx+.28,2.132,s*.36],[hx+.32,2.11,s*.34]],.009,body);
+        b.path([[hx+.23,2.015,s*.34],[hx+.28,2.008,s*.36],[hx+.32,2.025,s*.34]],.006,body);
       }
     }
     if(!kitten) b.ball([hx+.33,1.9,s*.145],[.19,.15,.18],ivory);
@@ -288,7 +314,14 @@ function feline(b,part,code,variant) {
       b.path([[hx-.16,2.26,s*.19],[hx-.04,2.2,s*.34],[hx+.03,2.11,s*.4]],.033,ink);
       b.path([[hx-.13,1.99,s*.4],[hx,1.95,s*.425],[hx+.10,1.92,s*.36]],.031,ink);
     }
-    if(kitten) for(let i=0;i<3;i++) b.rod([1.24,1.90-i*.035,s*.16],[1.36-i*.05,1.95-i*.07,s*.48],.011,.004,ivory);
+    if(kitten) {
+      for(let i=0;i<4;i++) {
+        const y=1.91-i*.025;
+        b.path([[1.24,y,s*.17],[1.29,y+.025-i*.012,s*.32],[1.25,y+.05-i*.025,s*(.52+i*.02)]],.0035,variant==='black'?'#c7c0b7':ivory);
+      }
+      for(let i=0;i<3;i++) b.ball([1.30,1.91-i*.025,s*(.105+i*.026)],[.006,.007,.006],'#625656');
+      b.path([[1.34,1.91,0],[1.35,1.865,s*.035],[1.32,1.855,s*.09]],.006,'#514548');
+    }
   }
   b.ball([1.34,1.97,0],[.085,.07,.10],ink);
   if(stripes){
@@ -324,14 +357,20 @@ function dog(b,part,pug,variant) {
     animatedLeg(limb,x<0,color);
   }
   for(const s of [-1,1]){
-    if(small) {
-      b.poly([[-.17,0],[.13,0],[-.10,.29]],.13,[.53,2.09,s*.29-.06],dark);
-    } else b.ball([.56,1.91,s*.34],[.20,.27,.11],dark,[s*.14,0,-.25]);
+    if(small) petEar(b,[.55,2.17,s*.29],[.14,.22,.10],dark,'#98726b',s);
+    else petEar(b,[.57,1.94,s*.34],[.18,.26,.105],dark,'#82716b',s,true);
     b.ball([.91,1.90,s*.265],[.086,.096,.066],ink);
     b.ball([1.00,1.905,s*.265],[.013,.052,.043],'#80634a');
     b.ball([1.012,1.905,s*.265],[.008,.036,.023],ink);
     b.ball([1.019,1.925,s*.250],[.005,.012,.010],ivory);
     b.ball([.93,1.925,s*.31],[.025,.024,.016],ivory);
+    b.ball([1.020,1.889,s*.283],[.004,.006,.006],'#ffffff');
+    b.path([[.94,1.982,s*.282],[.98,1.989,s*.27],[1.01,1.965,s*.25]],.008,color);
+    b.path([[.95,1.844,s*.285],[.98,1.84,s*.27],[1.01,1.855,s*.25]],.006,color);
+    // Subtle nostrils and the split upper lip sit on the sculpted muzzle.
+    const nx=pug?1.20:1.43;
+    b.ball([nx,1.828,s*.055],[.008,.009,.016],'#18191b');
+    b.path([[nx-.02,1.765,0],[nx-.025,1.74,s*.055],[nx-.06,1.75,s*.105]],.005,'#554b49');
   }
   b.ball([pug?1.15:1.38,1.82,0],[.075,.073,.12],ink);
   b.path(pug?[[-.68,1.40,0],[-.94,1.73,0],[-.74,1.92,.02],[-.61,1.74,.04]]:[[-.66,1.4,0],[-1.07,1.47,.04],[-1.36,1.76,.1]],.092,color);
