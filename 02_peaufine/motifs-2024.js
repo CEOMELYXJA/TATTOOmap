@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { addOrganicBody } from './animal-detail.js?v=organic-4';
 // Volumetric interpretations of subjects identified in the 2024 archive.
 // Built with the shared geometry batcher so identical motifs can be reused.
@@ -7,8 +8,97 @@ const silver = 0xc7c2b9;
 const bark = 0x524b40;
 const pine = 0x365348;
 
+// Shared curved geometry keeps the sculpted archive objects efficient.
+function loft(rings,segments=24) {
+  const positions=[], indices=[];
+  for(let i=0;i<rings.length;i++) {
+    const [z,width,centerY,height]=rings[i];
+    for(let j=0;j<=segments;j++) {
+      const angle=j*Math.PI*2/segments;
+      positions.push(Math.cos(angle)*width,centerY+Math.sin(angle)*height,z);
+      if(i<rings.length-1 && j<segments){
+        const a=i*(segments+1)+j,b=a+segments+1;
+        indices.push(a,b,a+1,a+1,b,b+1);
+      }
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const carBody=loft([[-1.04,.16,.54,.09],[-.96,.46,.55,.16],[-.72,.61,.55,.22],
+  [.45,.64,.55,.24],[.87,.56,.55,.20],[1.06,.24,.54,.09]]);
+const carCabin=loft([[-.74,.16,.84,.055],[-.60,.37,.94,.16],[-.39,.48,1.01,.24],
+  [.08,.45,1.00,.22],[.32,.24,.87,.09]]);
+const wheelRing=new THREE.TorusGeometry(.22,.065,10,32);
+const wheelHub=new THREE.TorusGeometry(.105,.018,8,24);
+const millRoof=new THREE.ConeGeometry(.39,.34,24);
+const robeGeometry=new THREE.LatheGeometry([
+  new THREE.Vector2(.62,0),new THREE.Vector2(.60,.10),new THREE.Vector2(.54,.35),
+  new THREE.Vector2(.47,.65),new THREE.Vector2(.39,.99),new THREE.Vector2(.32,1.25)
+],24);
+function gearGeometry() {
+  const shape=new THREE.Shape(),teeth=16;
+  for(let i=0;i<teeth*4;i++){
+    const angle=i*Math.PI*2/(teeth*4),radius=(i%4===1||i%4===2)?1:.87;
+    const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+    if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);
+  }
+  shape.closePath();
+  const hole=new THREE.Path();hole.absarc(0,0,.30,0,Math.PI*2,true);shape.holes.push(hole);
+  return new THREE.ExtrudeGeometry(shape,{depth:.13,bevelEnabled:true,bevelSize:.025,
+    bevelThickness:.025,bevelSegments:2,curveSegments:8});
+}
+const gear=gearGeometry();
+function featherGeometry() {
+  const points=[],indices=[],rows=10,columns=6;
+  for(let face=0;face<2;face++)for(let row=0;row<=rows;row++){
+    const t=row/rows,width=Math.pow(Math.sin(Math.PI*t),.75)*(1-.18*t);
+    for(let col=0;col<=columns;col++){
+      const u=col/columns*2-1;
+      points.push(u*width,t,.10*Math.sin(Math.PI*t)*(1-u*u)+.09*t*t+(face?-.012:.012));
+    }
+  }
+  const offset=(rows+1)*(columns+1);
+  for(let face=0;face<2;face++)for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
+    const a=face*offset+row*(columns+1)+col,b=a+columns+1;
+    if(face)indices.push(a,a+1,b,a+1,b+1,b);else indices.push(a,b,a+1,a+1,b,b+1);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const feather=featherGeometry(),up=new THREE.Vector3(0,1,0),zero=[0,0,0];
+function taperedTube(b,points,base,tip,color) {
+  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+  const steps=Math.max(24,points.length*5),sides=8,frames=curve.computeFrenetFrames(steps,false);
+  const positions=[],indices=[];
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,point=curve.getPointAt(t),radius=THREE.MathUtils.lerp(base,tip,t*t);
+    for(let j=0;j<=sides;j++){
+      const a=j*Math.PI*2/sides;
+      const offset=frames.normals[i].clone().multiplyScalar(Math.cos(a)*radius)
+        .addScaledVector(frames.binormals[i],Math.sin(a)*radius);
+      positions.push(point.x+offset.x,point.y+offset.y,point.z+offset.z);
+      if(i<steps&&j<sides){const k=i*(sides+1)+j;indices.push(k,k+sides+1,k+1,k+1,k+sides+1,k+sides+2);}
+    }
+  }
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();b.add(geometry,zero,[1,1,1],color);geometry.dispose();
+}
+
 function forest(b) {
   // A cluster of individual trunks and radiating evergreen branches.
+  const needlePoints=[],needleFaces=[];
+  function needle(start,end){
+    const a=new THREE.Vector3(...start),d=new THREE.Vector3(...end).sub(a).normalize();
+    const u=new THREE.Vector3().crossVectors(d,Math.abs(d.y)<.9?up:new THREE.Vector3(1,0,0)).normalize().multiplyScalar(.012);
+    const v=new THREE.Vector3().crossVectors(d,u).normalize().multiplyScalar(.012),first=needlePoints.length/3;
+    for(let k=0;k<4;k++){
+      const angle=k*Math.PI/2,p=a.clone().addScaledVector(u,Math.cos(angle)).addScaledVector(v,Math.sin(angle));
+      needlePoints.push(p.x,p.y,p.z);
+    }
+    needlePoints.push(...end);
+    for(let k=0;k<4;k++)needleFaces.push(first+k,first+(k+1)%4,first+4);
+  }
   for (const [x,z,h] of [[-.82,-.32,1.65],[-.36,.12,2.15],[.28,-.18,2.55],[.87,.16,1.8],[.15,.55,1.48]]) {
     b.rod([x,.08,z],[x,h,z],.085,.026,bark);
     for (let level=0; level<5; level++) {
@@ -18,21 +108,28 @@ function forest(b) {
         const end=[x+Math.cos(angle)*width,y+.15,z+Math.sin(angle)*width];
         b.rod([x,y,z],end,.045,.009,pine);
         b.rod(end,[end[0]*.97,y-.1,end[2]*.97],.03,.004,pine);
+        const mid=[x+(end[0]-x)*.65,y+.09,z+(end[2]-z)*.65];
+        for(const side of [-1,1]) needle(mid,
+          [end[0]-Math.sin(angle)*side*.10,y-.04,end[2]+Math.cos(angle)*side*.10]);
       }
     }
   }
+  const fine=new THREE.BufferGeometry();fine.setAttribute('position',new THREE.Float32BufferAttribute(needlePoints,3));
+  fine.setIndex(needleFaces);fine.computeVertexNormals();b.add(fine,zero,[1,1,1],0x567460);fine.dispose();
 }
 
 function mechanism(b) {
-  // Raised interlocking gears, axles and a clock face suggest the mechanical sleeve.
+  // Each gear is a single beveled volume, with inlaid spokes and fasteners.
   for (const [x,y,r,z] of [[-.42,1.56,.55,.02],[.49,.91,.51,.16],[.05,.38,.29,.04]]) {
-    b.ring([x,y,z],r,.09,stone);
-    b.ring([x,y,z+.04],r*.38,.045,silver);
-    b.ball([x,y,z],[.11,.11,.16],ink);
-    for (let i=0;i<10;i++) {
-      const a=i*Math.PI*2/10, c=Math.cos(a), s=Math.sin(a);
-      b.box([x+c*(r+.08),y+s*(r+.08),z],[.19,.15,.19],stone,[0,0,a]);
-      b.rod([x+c*.16,y+s*.16,z],[x+c*(r-.09),y+s*(r-.09),z],.025,.025,silver);
+    b.add(gear,[x,y,z-.065],[r,r,1],stone);
+    b.ring([x,y,z+.075],r*.72,.024,silver);
+    b.ring([x,y,z+.085],r*.32,.023,silver);
+    b.ball([x,y,z+.05],[.105,.105,.10],ink);
+    b.ball([x,y,z+.155],[.045,.045,.028],silver);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,c=Math.cos(a),d=Math.sin(a);
+      b.rod([x+c*r*.31,y+d*r*.31,z+.07],[x+c*r*.72,y+d*r*.72,z+.07],.026,.018,stone);
+      b.ball([x+c*r*.68,y+d*r*.68,z+.105],[.018,.018,.014],silver);
     }
   }
 }
@@ -43,7 +140,7 @@ function jellyfish(b) {
   for (let i=0;i<12;i++) {
     const a=i*Math.PI*2/12, r=.28+(i%3)*.12;
     const x=Math.cos(a)*r,z=Math.sin(a)*r;
-    b.path([[x,1.62,z],[x*1.12,1.2,z*1.1],[x-.09,.75,z+.08],[x+.11,.28,z-.05],[x,.06,z+.03]],i%3===0?.04:.025,0xb99a9f);
+    taperedTube(b,[[x,1.62,z],[x*1.12,1.2,z*1.1],[x-.09,.75,z+.08],[x+.11,.28,z-.05],[x,.06,z+.03]],i%3===0?.04:.025,.003,0xb99a9f);
   }
   for(let i=0;i<8;i++) {
     const a=i*Math.PI/4;
@@ -61,7 +158,7 @@ function octopus(b) {
   for(let i=0;i<8;i++) {
     const a=i*Math.PI/4, c=Math.cos(a), s=Math.sin(a);
     const pts=[[c*.34,1.15,s*.28],[c*.68,.90,s*.58],[c*.99,.58,s*.88],[c*1.13,.28,s*.98],[c*.89,.12,s*.80],[c*.73,.27,s*.68]];
-    b.path(pts,.105,stone);
+    taperedTube(b,pts,.105,.035,stone);
     for(let j=1;j<5;j++) b.ball([pts[j][0],pts[j][1]-.07,pts[j][2]],[.042,.026,.042],silver);
   }
 }
@@ -81,17 +178,19 @@ function frog(b) {
 }
 
 function wings(b) {
-  // Two sculpted wings, each with layered individual feathers.
+  // Layered curved, volumetric feathers retain the original paired silhouette.
   b.ball([0,1.12,0],[.12,.35,.12],ink);
-  for (const side of [-1,1]) {
+  for(const side of [-1,1]) {
     const leading=[[side*.08,1.42,0],[side*.55,1.74,-.05],[side*1.19,1.87,-.10],[side*1.44,1.81,-.13]];
-    b.path(leading,.07,stone);
-    for (let i=0;i<9;i++) {
+    b.path(leading,.065,stone);
+    for(let layer=0;layer<2;layer++) for(let i=0;i<9;i++) {
       const t=i/8;
-      const root=[side*(.19+t*1.1),1.48+.31*Math.sin(t*Math.PI*.68),-.04-t*.08];
-      const tip=[side*(.35+t*1.17),.66+.78*t,-.08-t*.1];
-      b.rod(root,tip,.105,.014,i%2?stone:silver);
-      b.path([root,[side*(.27+t*1.15),1.13+.43*t,.02],tip],.018,ink);
+      const root=[side*(.19+t*1.10),1.48+.31*Math.sin(t*Math.PI*.68),-.04-t*.08+layer*.045];
+      const tip=[side*(.35+t*1.17),.66+.78*t+layer*.13,-.08-t*.1+layer*.045];
+      const a=new THREE.Vector3(...root),d=new THREE.Vector3(...tip).sub(a),len=d.length();
+      const q=new THREE.Quaternion().setFromUnitVectors(up,d.normalize());
+      b.add(feather,root,[layer?.11:.15,len,.12],(i+layer)%2?stone:silver,zero,q);
+      b.path([root,[side*(.27+t*1.15),1.13+.43*t+layer*.07,.025+layer*.045],tip],.010,stone);
     }
     b.rod([side*.12,1.32,0],[side*.29,.83,.05],.07,.018,stone);
   }
@@ -122,7 +221,7 @@ function reaper(b) {
   b.ball([0,1.82,.28],[.27,.30,.14],ink);
   b.ball([0,1.75,.36],[.19,.22,.09],silver);
   for(const side of [-1,1]) b.ball([side*.085,1.79,.43],[.055,.065,.025],ink);
-  b.poly([[-.35,0],[-.65,-1.23],[.66,-1.23],[.35,0]],.32,[0,1.45,-.16],robe);
+  b.add(robeGeometry,[0,.20,-.12],[1,1,.60],robe);
   b.path([[-.24,1.33,.16],[-.34,.89,.20],[-.42,.29,.13]],.045,edge);
   b.path([[.23,1.32,.16],[.35,.84,.21],[.44,.26,.12]],.045,edge);
   b.path([[-.25,1.28,0],[-.61,.97,.04],[-.79,1.17,.05]],.11,robe);
@@ -185,16 +284,21 @@ function anubis(b) {
 }
 
 function windmill(b) {
-  // A small stone windmill with four solid sails, matching the landscape subject.
+  // Rounded tower with masonry and four sculpted, latticed sails.
   b.rod([0,.12,0],[0,1.68,0],.46,.29,stone);
-  b.ball([0,1.72,0],[.37,.16,.35],darkRoof);
-  b.box([0,.45,.42],[.20,.46,.05],ink);
+  b.add(millRoof,[0,1.84,0],[1,1,1],darkRoof);
+  for(let level=0;level<5;level++){
+    const y=.30+level*.24,r=.46-(y-.12)*.10;
+    b.ring([0,y,0],r,.008,0x78736e,[Math.PI/2,0,0]);
+  }
+  b.poly([[-.10,0],[.10,0],[.10,.38],[0,.45],[-.10,.38]],.045,[0,.20,.43],ink);
   b.ball([0,1.36,.35],[.10,.10,.07],silver);
   for(let i=0;i<4;i++) {
-    const angle=i*Math.PI/2;
-    const x=Math.sin(angle), y=Math.cos(angle);
-    b.rod([0,1.36,.42],[x*.91,1.36+y*.91,.42],.045,.025,bark);
-    b.box([x*.59,1.36+y*.59,.42],[.24,.65,.055],silver,[0,0,-angle]);
+    const a=i*Math.PI/2,x=Math.sin(a),y=Math.cos(a);
+    const at=(t,across=0)=>[x*t+y*across,1.36+y*t-x*across,.45];
+    b.rod(at(0),at(.96),.045,.022,bark);
+    b.poly([[-.12,.23],[.12,.23],[.17,.88],[-.10,.88]],.035,[0,1.36,.43],silver,[0,0,-a]);
+    for(const t of [.35,.52,.69,.84]) b.rod(at(t,-.12),at(t,.13),.012,.008,bark);
   }
   b.ball([0,1.36,.50],[.11,.11,.09],bark);
 }
@@ -202,20 +306,28 @@ function windmill(b) {
 const darkRoof = 0x4a4744;
 
 function vehicle(b) {
-  // A vintage car with round wheels and lamps, facing +Z.
-  b.box([0,.58,0],[1.28,.48,2.05],0x696f70);
-  b.box([0,.92,-.26],[1.10,.42,.90],0x858d8c);
-  b.box([0,1.17,-.29],[1.16,.12,1.02],0x525b5c);
-  b.box([0,.94,.205],[.85,.28,.035],0x9cb8bc);
-  b.box([0,.58,1.05],[.74,.32,.08],ink);
-  for(const side of [-1,1]) {
+  // Continuous rounded body and cabin, with dimensional glass and wheels.
+  const body=0x777c7c, roof=0x596363, glass=0x9bb5b4;
+  b.add(carBody,zero,[1,1,1],body);
+  b.add(carCabin,zero,[1,1,1],roof);
+  b.poly([[-.36,0],[.36,0],[.29,.23],[-.29,.23]],.018,[0,.91,.25],glass);
+  b.poly([[-.32,0],[.32,0],[.25,.19],[-.25,.19]],.018,[0,.93,-.66],glass,[0,Math.PI,0]);
+  for(const side of [-1,1]){
     for(const z of [-.67,.66]) {
-      b.ball([side*.72,.28,z],[.16,.29,.29],ink);
-      b.ball([side*.82,.28,z],[.04,.14,.14],silver);
+      b.add(wheelRing,[side*.61,.29,z],[1,1,1],ink,[0,Math.PI/2,0]);
+      b.add(wheelHub,[side*.68,.29,z],[1,1,1],silver,[0,Math.PI/2,0]);
+      b.ball([side*.69,.29,z],[.035,.06,.06],stone);
+      for(let i=0;i<5;i++){
+        const a=i*Math.PI*2/5;
+        b.rod([side*.69,.29,z],[side*.69,.29+Math.sin(a)*.09,z+Math.cos(a)*.09],.009,.006,silver);
+      }
     }
-    b.ball([side*.48,.69,1.09],[.14,.14,.07],0xe8d5a6);
+    b.ball([side*.41,.64,1.01],[.115,.105,.06],0xe8d5a6);
+    b.ball([side*.41,.64,1.06],[.070,.065,.022],0xffe7b6);
+    b.path([[side*.59,.76,-.55],[side*.62,.78,.30],[side*.54,.72,.79]],.012,0xc3c2b9);
   }
-  b.box([0,.29,1.08],[1.28,.09,.1],silver);
+  b.path([[-.50,.48,1.04],[0,.46,1.09],[.50,.48,1.04]],.035,silver);
+  for(let i=-3;i<=3;i++) b.rod([i*.095,.52,1.065],[i*.095,.65,1.055],.010,.010,ink);
 }
 
 const builders = { forest, mechanism, jellyfish, octopus, frog, vehicle, wings, scorpion, reaper, lioness, elk, anubis, windmill };

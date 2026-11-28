@@ -1,4 +1,5 @@
 import { addOrganicPortrait } from './portrait-detail.js?v=organic-4';
+import { sculptHeart, sculptLips, sculptSails, sculptPlaneWings } from './sculptural-forms.js?v=volume-1';
 
 // Three-dimensional ornaments for tattoos with symbolic, human or object motifs.
 // Coordinates are local to a motif, facing +Z. The shared builder batches the pieces.
@@ -8,11 +9,7 @@ const tau = Math.PI * 2;
 const center = [0, 1, 0];
 
 function heart(b) {
-  const outline = Array.from({length:48}, (_,i) => {
-    const a = i / 48 * tau;
-    return [.064 * 16 * Math.sin(a)**3, .065 * (13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))];
-  });
-  b.poly(outline,.25,center,coral);
+  sculptHeart(b,coral);
 }
 
 // Stable proportions give each tattoo its own sculpted face rather than
@@ -233,7 +230,7 @@ function lettering(b) {
 }
 
 function lips(b) {
-  b.poly([[-.98,0],[-.48,.28],[-.22,.3],[0,.16],[.26,.29],[.46,.27],[.99,0],[.55,-.27],[.16,-.37],[-.27,-.33],[-.65,-.19]],.18,center,coral);
+  sculptLips(b,coral);
   b.path([[-.88,1,.2],[-.39,.99,.22],[0,1.04,.22],[.43,.99,.22],[.86,1,.2]],.035,ink);
 }
 
@@ -277,10 +274,8 @@ const sculptures = {
     for(const [x,y,s] of [[-.46,.03,.65],[.39,0,.74],[0,0,1]]) b.poly([[-.39,0],[-.48,.48],[-.25,.92],[-.3,1.35],[.02,1.13],[.2,1.99],[.37,1.42],[.27,.91],[.48,.55],[.36,.13],[0,-.02]].map(([u,v])=>[u*s,v*s]),.18,[x,y,x===0?.18:0],x===0?0xf8a450:0xb85136);
   },
   moon(b) {
-    const angles=Array.from({length:25},(_,i)=>Math.PI*.31+i/24*Math.PI*1.38);
-    const outer=angles.map(a=>[Math.cos(a),Math.sin(a)]);
-    const inner=Array.from({length:20},(_,i)=>{const y=outer.at(-1)[1]+i/19*(outer[0][1]-outer.at(-1)[1]);return [.89-Math.sqrt(1.01-y*y),y]});
-    b.poly([...outer,...inner],.17,[0,1.03,0],pale);
+    // A sculpted crescent, cut from a rounded body rather than an extruded panel.
+    addOrganicPortrait(b,[[0,1.03,0,1,1,.24]],[[.75,1.19,0,.88,.90,.50]],pale);
   },
   paw(b) {
     b.ball([0,.77,0],[.5,.38,.15],ink);
@@ -303,8 +298,7 @@ const sculptures = {
   sailboat(b) {
     b.poly([[-1,.03],[-.72,-.32],[.56,-.36],[1.02,.08]],.43,[0,.42,0],wood);
     b.rod([0,.44,0],[0,2.14,0],.038,.022,brass);
-    b.poly([[-.08,.03],[-.88,.09],[-.09,1.39]],.05,[0,.58,0],pale);
-    b.poly([[.09,.05],[.74,.1],[.1,1.17]],.06,[0,.58,0],coral);
+    sculptSails(b,pale,coral);
   },
   cross(b) {b.box([0,1,0],[.24,1.95,.24],brass);b.box([0,1.35,0],[1.12,.24,.24],brass);},
   music(b) {
@@ -325,7 +319,7 @@ const sculptures = {
   },
   plane(b){
     b.ball(center,[.14,.13,.82],silver);
-    b.poly([[0,.33],[-.98,-.1],[-.96,-.26],[0,-.12],[.96,-.26],[.98,-.1]],.06,center,silver,[Math.PI/2,0,0]);
+    sculptPlaneWings(b,silver);
     b.box([0,1.18,-.6],[.055,.35,.33],coral);
   },
   rope(b){b.path(Array.from({length:46},(_,i)=>{const a=i/45*tau*2;return [.66*Math.cos(a),.2+i/45*1.25,.66*Math.sin(a)]}),.07,wood);}
