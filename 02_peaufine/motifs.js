@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-4';
 import { addOrganicBody, enhanceAnimal } from './animal-detail.js?v=organic-4';
-import { buildSculpture } from './sculptures.js?v=organic-3';
-import { build2024 } from './motifs-2024.js?v=organic-4';
+import { buildSculpture } from './sculptures.js?v=organic-4';
+import { build2024 } from './motifs-2024.js?v=organic-6';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
@@ -513,6 +513,36 @@ function fish(ground,part,code,variant){
   }
 }
 
+// A single tapered tube carries the coiled snake into its raised head.
+// Its normals are continuous; markings are separate thin rings on the surface.
+function sculptedSnake(b,points){
+  const curve=new THREE.CatmullRomCurve3(points.map(vector)),steps=144,sides=12;
+  const frames=curve.computeFrenetFrames(steps,false),positions=[],indices=[];
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,center=curve.getPointAt(t),tail=THREE.MathUtils.smoothstep(t,0,.12);
+    let radius=.025+.085*tail;
+    if(t>.86) radius+=.085*Math.sin(Math.PI*Math.min(1,(t-.86)/.14));
+    for(let k=0;k<=sides;k++){
+      const a=k/sides*Math.PI*2;
+      const offset=frames.normals[i].clone().multiplyScalar(Math.cos(a)*radius)
+        .addScaledVector(frames.binormals[i],Math.sin(a)*radius);
+      positions.push(center.x+offset.x,center.y+offset.y,center.z+offset.z);
+      if(i<steps&&k<sides){const j=i*(sides+1)+k;indices.push(j,j+sides+1,j+1,j+1,j+sides+1,j+sides+2);}
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  b.add(geometry,identity,[1,1,1],'#7d915c');geometry.dispose();
+  const stripe=new THREE.TorusGeometry(.108,.012,8,24);
+  for(let i=3;i<26;i+=4){
+    const tangent=vector(points[i+1]).sub(vector(points[i-1])).normalize();
+    const orientation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),tangent);
+    b.add(stripe,points[i],[1,1,1],'#b99d62',identity,orientation);
+  }
+  stripe.dispose();
+}
+
 function reptile(b,code){
   if(code==='turtle'){
     addOrganicBody('turtle','',b);
@@ -524,10 +554,8 @@ function reptile(b,code){
   }else{
     const pts=[];
     for(let i=0;i<28;i++){const a=i*.265,r=.23+i*.022;pts.push([Math.cos(a)*r,.18+i*.009,Math.sin(a)*r*.78]);}
-    pts.push([.51,.66,.62],[.75,1.04,.45],[.92,1.20,.27]);
-    b.path(pts,.11,'#7d915c');
-    for(let i=3;i<26;i+=4) b.ball(pts[i],[.115,.115,.115],'#b99d62');
-    b.ball([1.01,1.20,.24],[.21,.12,.15],'#829767');
+    pts.push([.51,.66,.62],[.75,1.04,.45],[.92,1.20,.27],[1.01,1.20,.24],[1.17,1.18,.24]);
+    sculptedSnake(b,pts);
     b.ball([1.07,1.25,.365],[.031,.032,.02],ink);
     b.rod([1.18,1.18,.24],[1.37,1.17,.24],.019,.01,'#b8665d');
     b.rod([1.32,1.17,.24],[1.40,1.18,.32],.012,.002,'#b8665d');
