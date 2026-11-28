@@ -34,7 +34,15 @@ const featherGeometry=makeFeather();
 const organicBodies = new Map();
 function organicGeometry(kind) {
   if(organicBodies.has(kind)) return organicBodies.get(kind);
-  const shapes=kind==='bird' || kind==='raptor' || kind==='dragon' || kind==='owl' ? [
+  const shapes=kind==='limb-front' ? [
+    [0,0,0,.225,.43,.19],[.005,-.31,0,.155,.34,.15],
+    [.015,-.60,0,.125,.27,.125],[-.01,-.83,0,.105,.21,.11],
+    [.08,-.99,0,.21,.12,.136]
+  ] : kind==='limb-back' ? [
+    [0,0,0,.225,.43,.19],[-.095,-.30,0,.16,.35,.15],
+    [-.17,-.56,0,.13,.26,.125],[-.09,-.80,0,.11,.23,.11],
+    [.08,-.99,0,.21,.12,.136]
+  ] : kind==='bird' || kind==='raptor' || kind==='dragon' || kind==='owl' ? [
     [0,1.62,0,.32,.36,.68],[0,1.78,.50,kind==='owl'?.42:.28,kind==='owl'?.38:.29,.32]
   ] : kind==='butterfly' ? [
     [0,1.34,.03,.084,.37,.11],[0,1.72,.06,.105,.105,.105]
@@ -77,6 +85,7 @@ function organicGeometry(kind) {
     [-.06,1.33,0,1.02,.51,.41],[.52,1.53,0,.53,.49,.42],[.91,1.99,0,.43,.43,.42]
   ];
   let bounds=[-1.48,.62,-.70,3.10,2.04,1.40,32,23,17];
+  if(kind==='limb-front' || kind==='limb-back') bounds=[-.46,-1.18,-.29,.94,1.70,.58,16,26,12];
   if(kind==='gorilla') bounds=[-1.20,.25,-.80,2.55,2.70,1.60,28,29,18];
   if(kind==='bear') bounds=[-.70,.05,-.55,1.40,1.80,1.10,22,27,18];
   if(kind==='frog') bounds=[-.82,.22,-.90,1.64,1.08,2.0,24,17,29];
@@ -101,7 +110,7 @@ function organicGeometry(kind) {
     for(const [cx,cy,cz,rx,ry,rz] of shapes) {
       const a=(x-cx)/rx,b=(y-cy)/ry,c=(z-cz)/rz;
       const next=(Math.sqrt(a*a+b*b+c*c)-1)*Math.min(rx,ry,rz);
-      const k=.19,h=Math.max(k-Math.abs(d-next),0)/k;
+      const k=kind.startsWith('limb-')?.09:.19,h=Math.max(k-Math.abs(d-next),0)/k;
       d=Math.min(d,next)-h*h*k*.25;
     }
     return d;
@@ -144,6 +153,22 @@ function organicGeometry(kind) {
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));
   geometry.computeBoundingSphere();organicBodies.set(kind,geometry);return geometry;
+}
+
+// Continuous upper leg, ankle and paw, baked into the existing moving part.
+// The origin is the original shoulder/hip pivot; static figures can supply an offset.
+export function addOrganicLimb(back, color, b, {offset=origin, widthScale=1, footColor=color}={}) {
+  const geometry=organicGeometry(back?'limb-back':'limb-front');
+  const first=Array.isArray(b.colors)?b.colors.length:0;
+  b.add(geometry,offset,[widthScale,1,widthScale],color);
+  if(!Array.isArray(b.colors) || footColor===color) return;
+  const p=geometry.attributes.position, base=new THREE.Color(color), foot=new THREE.Color(footColor), shade=new THREE.Color();
+  for(let i=0;i<p.count;i++) {
+    // Blend the paw into the leg, without a hard seam or extra mesh.
+    const blend=1-THREE.MathUtils.smoothstep(p.getY(i),-.99,-.75);
+    shade.copy(base).lerp(foot,blend);
+    const j=first+i*3;b.colors[j]=shade.r;b.colors[j+1]=shade.g;b.colors[j+2]=shade.b;
+  }
 }
 
 // Call in place of the old torso / head spheres in feline and dog builders.
