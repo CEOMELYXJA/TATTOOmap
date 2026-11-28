@@ -66,7 +66,7 @@ function featherGeometry() {
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
-const feather=featherGeometry(),up=new THREE.Vector3(0,1,0),zero=[0,0,0];
+const feather=featherGeometry(),suckerRim=new THREE.TorusGeometry(1,.23,6,14),up=new THREE.Vector3(0,1,0),zero=[0,0,0];
 function taperedTube(b,points,base,tip,color) {
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
   const steps=Math.max(24,points.length*5),sides=8,frames=curve.computeFrenetFrames(steps,false);
@@ -142,9 +142,19 @@ function jellyfish(b) {
     const x=Math.cos(a)*r,z=Math.sin(a)*r;
     taperedTube(b,[[x,1.62,z],[x*1.12,1.2,z*1.1],[x-.09,.75,z+.08],[x+.11,.28,z-.05],[x,.06,z+.03]],i%3===0?.04:.025,.003,0xb99a9f);
   }
-  for(let i=0;i<8;i++) {
-    const a=i*Math.PI/4;
-    b.ball([Math.cos(a)*.55,1.58,Math.sin(a)*.48],[.13,.13,.12],0xc4aeb0);
+  // Fine ribs follow the bell's curved surface, and the scalloped edge
+  // gives the soft rim a continuous silhouette instead of separate spheres.
+  for(let i=0;i<12;i++) {
+    const a=i*Math.PI/6,c=Math.cos(a),s=Math.sin(a),rib=[];
+    for(const r of [.22,.36,.50,.65,.78,.91])
+      rib.push([c*.73*r,1.75+.365*Math.sqrt(1-r*r)+.008,s*.65*r]);
+    b.path(rib,.006,i%2?0xd4c0c2:0xc9adb5);
+    const rim=[];
+    for(let j=0;j<=4;j++) {
+      const t=j/4, angle=a+t*Math.PI/6, wave=Math.sin(t*Math.PI);
+      rim.push([Math.cos(angle)*(.70+.025*wave),1.60-.055*wave,Math.sin(angle)*(.62+.02*wave)]);
+    }
+    b.path(rim,.017,0xc8afb4);
   }
 }
 
@@ -159,7 +169,17 @@ function octopus(b) {
     const a=i*Math.PI/4, c=Math.cos(a), s=Math.sin(a);
     const pts=[[c*.34,1.15,s*.28],[c*.68,.90,s*.58],[c*.99,.58,s*.88],[c*1.13,.28,s*.98],[c*.89,.12,s*.80],[c*.73,.27,s*.68]];
     taperedTube(b,pts,.105,.035,stone);
-    for(let j=1;j<5;j++) b.ball([pts[j][0],pts[j][1]-.07,pts[j][2]],[.042,.026,.042],silver);
+    // Paired concave suckers follow the underside of each curved arm.
+    const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));
+    for(let j=1;j<=7;j++) {
+      const t=.10+j*.105,p=curve.getPoint(t),tangent=curve.getTangent(t);
+      const across=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
+      const radius=THREE.MathUtils.lerp(.085,.04,t*t),cup=THREE.MathUtils.lerp(.024,.014,t);
+      for(const side of [-1,1]) {
+        const x=p.x+across.x*radius*.40*side,z=p.z+across.z*radius*.40*side;
+        b.add(suckerRim,[x,p.y-radius*.83,z],[cup,cup,cup],silver,[Math.PI/2,0,0]);
+      }
+    }
   }
 }
 
@@ -171,8 +191,17 @@ function frog(b) {
     b.ball([side*.4,1.01,.81],[.075,.075,.06],ink);
     b.ball([side*.61,.46,-.31],[.25,.26,.39],0x61794b,[0,side*.2,0]);
     b.path([[side*.55,.56,.34],[side*.78,.29,.63],[side*.83,.16,.82]],.085,0x728854);
-    for(let j=-1;j<=1;j++)b.rod([side*.83,.16,.82],[side*(.91+j*.08),.09,1.05],.04,.015,0x91a76d);
+    for(let j=-1;j<=1;j++) {
+      const tip=[side*(.91+j*.08),.09,1.05];
+      taperedTube(b,[[side*.83,.16,.82],[side*(.88+j*.045),.105,.95],tip],.034,.012,0x91a76d);
+      b.ball(tip,[.028,.015,.03],0xa6bd86);
+    }
     b.path([[side*.56,.35,-.42],[side*.94,.18,-.66],[side*1.03,.12,-.43]],.1,0x61794b);
+    // Small tonal markings sit on the flanks without projecting a flat image.
+    for(let i=0;i<5;i++) {
+      const z=.22-i*.18,x=side*(.48+.025*Math.cos(i));
+      b.ball([x,.79-i*.018,z],[.032,.012,.047],i%2?0x819967:0x6f8959,[0,0,side*.28]);
+    }
   }
   b.path([[-.38,.68,.83],[0,.62,.91],[.38,.68,.83]],.025,ink);
 }

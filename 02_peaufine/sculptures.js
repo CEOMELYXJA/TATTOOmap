@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { addOrganicPortrait } from './portrait-detail.js?v=organic-4';
-import { sculptHeart, sculptLips, sculptSails, sculptPlaneWings } from './sculptural-forms.js?v=volume-1';
+import { sculptHeart, sculptLips, sculptSails, sculptPlaneWings } from './sculptural-forms.js?v=volume-2';
 
 // Three-dimensional ornaments for tattoos with symbolic, human or object motifs.
 // Coordinates are local to a motif, facing +Z. The shared builder batches the pieces.
