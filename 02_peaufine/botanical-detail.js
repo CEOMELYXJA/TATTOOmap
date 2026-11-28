@@ -3,13 +3,20 @@ const touchDetail=typeof globalThis.matchMedia==='function' && globalThis.matchM
 
 // Rounded, genuinely three-dimensional petal shells. Three short bands allow
 // a soft colour transition without a texture, transparent card or extra draw.
-function makePetalBand(from,to) {
-  const vertices=[], normals=[], indices=[], rows=touchDetail?3:4, columns=touchDetail?6:8;
+function makePetalBand(from,to,variation) {
+  const vertices=[], normals=[], indices=[], rows=touchDetail?4:6, columns=touchDetail?8:12;
+  const phase=variation*1.71;
   function point(t,u,back) {
-    const width=Math.pow(Math.sin(Math.PI*t),.68)*(.84+.16*t);
-    const bowl=(1-u*u)*Math.sin(Math.PI*t);
-    const shell=(back?-.020:.020)*Math.sin(Math.PI*t)*(1-u*u);
-    return new THREE.Vector3(u*width,t,.12*Math.sin(Math.PI*t)+.13*t*t+.075*bowl+shell);
+    const sinT=Math.sin(Math.PI*t);
+    const width=Math.pow(Math.max(0,sinT),.68)*(.84+.16*t);
+    // Small asymmetries, a curled lip and shallow lengthwise ribs turn each
+    // petal into a gently irregular sculpted shell rather than a flat fan.
+    const skew=.025*Math.sin(t*Math.PI)*Math.sin(phase+t*2.4);
+    const ripple=.022*Math.pow(t,2.8)*Math.sin(u*7.2+phase);
+    const bowl=(1-u*u)*sinT;
+    const ribs=.009*Math.cos(u*12+phase)*sinT*(1-u*u);
+    const shell=(back?-.020:.020)*sinT*(1-u*u);
+    return new THREE.Vector3(u*width+skew,t,.12*sinT+.13*t*t+.075*bowl+ripple+ribs+shell);
   }
   for(let back=0;back<2;back++) for(let row=0;row<=rows;row++) {
     const t=from+(to-from)*row/rows;
@@ -35,7 +42,9 @@ function makePetalBand(from,to) {
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
   geometry.setIndex(indices);return geometry;
 }
-const petals=[makePetalBand(0,1/3),makePetalBand(1/3,2/3),makePetalBand(2/3,1)];
+const petalShapes=Array.from({length:4},(_,variation)=>[
+  makePetalBand(0,1/3,variation),makePetalBand(1/3,2/3,variation),makePetalBand(2/3,1,variation)
+]);
 
 // A folded leaf shell with a raised centre, built along local +Y.
 function makeLeaf() {
@@ -94,11 +103,13 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
     const length=(rose?.53:sun?.63:lotus?.58:small?.34:.49)*scale*(1-layer*.15);
     const width=(shape.width || (rose?.19:sun?.073:lotus?.12:small?.11:.15))*scale*(1-layer*.12);
     for(let i=0;i<n;i++){
-      const angle=i*Math.PI*2/n+layer*.43+(rand()-.5)*.055;
+      const angle=i*Math.PI*2/n+layer*.43+(rand()-.5)*.09;
       const origin=[x+Math.sin(angle)*spread,y+Math.cos(angle)*spread*.82,z+layer*.045*scale];
-      const rotation=[-.24-layer*.13,Math.sin(angle)*.12,-angle];
-      const sizes=[width,length*(.95+rand()*.10),scale*.65];
-      for(let band=0;band<3;band++) b.add(petals[band],origin,sizes,mix(base,tip,.12+band*.12),rotation);
+      const rotation=[-.24-layer*.13+(rand()-.5)*.10,Math.sin(angle)*.12+(rand()-.5)*.08,-angle];
+      const sizes=[width*(.94+rand()*.12),length*(.91+rand()*.18),scale*(.60+rand()*.10)];
+      const shapeIndex=Math.floor(rand()*petalShapes.length), variation=(rand()-.5)*.08;
+      for(let band=0;band<3;band++)
+        b.add(petalShapes[shapeIndex][band],origin,sizes,mix(base,tip,THREE.MathUtils.clamp(.12+band*.12+variation,0,1)),rotation);
       // Fine organic grooves, strongest at the base, follow the petal face.
       if(!rose && i%2===0 && scale>.38){
         const r0=spread+.08*scale,r1=spread+length*.72;
@@ -110,9 +121,9 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
   const center=shape.blackwork?'#87827d':sun?'#704d2e':rose?mix(base,tip,.18):'#be9d64';
   b.ball([x,y+.015*scale,z+.12*scale],[scale*(sun?.20:.10),scale*(sun?.18:.095),.11*scale],center);
   if(!rose){
-    const num=sun?20:8;
+    const num=sun?42:12;
     for(let i=0;i<num;i++){
-      const a=i*2.399963,r=(sun?.035:.023)*Math.sqrt(i)*scale;
+      const a=i*2.399963,r=(sun?.024:.019)*Math.sqrt(i)*scale;
       const sx=x+Math.cos(a)*r,sy=y+Math.sin(a)*r*.85;
       b.rod([sx,sy,z+.14*scale],[sx,sy+.045*scale,z+.19*scale],.004*scale,.003*scale,center);
       b.add(antherGeometry,[sx,sy+.045*scale,z+.19*scale],[.012*scale,.012*scale,.012*scale],mix(center,'#e9d29b',.5));
