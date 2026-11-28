@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-4';
-import { addOrganicBody, enhanceAnimal } from './animal-detail.js?v=organic-4';
-import { buildSculpture } from './sculptures.js?v=organic-4';
-import { build2024 } from './motifs-2024.js?v=organic-6';
+import { addOrganicBody, addOrganicLimb, enhanceAnimal } from './animal-detail.js?v=organic-5';
+import { buildSculpture } from './sculptures.js?v=organic-5';
+import { build2024 } from './motifs-2024.js?v=organic-7';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
-} from './prototype-details.js?v=organic-4';
+} from './prototype-details.js?v=organic-5';
 
 // Each stationary body or animated limb is one draw, including all of its colours.
 // Recipes are baked once, then the geometry is shared between encounters.
@@ -156,20 +156,12 @@ class Batch {
 }
 
 function leg(b,x,z,back,color,thickness=.16) {
-  const knee = x+(back ? -.19 : .02);
-  b.ball([x,1.12,z],[thickness*1.45,.43,thickness*1.18],color,[0,0,back ? -.25 : .13]);
-  b.rod([x,.97,z],[knee,.54,z],thickness,thickness*.72,color);
-  b.rod([knee,.54,z],[x-.02,.17,z],thickness*.75,thickness*.54,color);
-  b.ball([x+.08,.13,z],[.21,.12,thickness*.85],color);
+  addOrganicLimb(back,color,b,{offset:[x,1.12,z],widthScale:thickness/.16});
 }
 
 // Four separate pivots let the animal move its legs without duplicating the body.
 function animatedLeg(b,back,color,thickness=.16) {
-  const knee=back?-.19:.02;
-  b.ball([0,0,0],[thickness*1.45,.43,thickness*1.18],color,[0,0,back?-.25:.13]);
-  b.rod([0,-.15,0],[knee,-.58,0],thickness,thickness*.72,color);
-  b.rod([knee,-.58,0],[-.02,-.95,0],thickness*.75,thickness*.54,color);
-  b.ball([.08,-.99,0],[.21,.12,thickness*.85],color);
+  addOrganicLimb(back,color,b,{widthScale:thickness/.16});
 }
 
 // A black-and-grey tiger inspired by the frontal portrait in 2026-035.
@@ -183,9 +175,7 @@ function tattooTiger(b,part) {
     for (const x of [-.86,.56]) {
       const z=side*.29;
       const limb=part(x<0?'leg-back':'leg-front',(x<0?-1:1)*side,[x,1.12,z]);
-      limb.ball([0,0,0],[.25,.42,.20],fur,[0,0,x<0?-.18:.06]);
-      limb.rod([0,-.08,0],[-.04,-.77,0],.18,.115,fur);
-      limb.ball([.08,-.92,0],[.25,.14,.19],light);
+      addOrganicLimb(x<0,fur,limb,{footColor:light});
       for(let toe=-1;toe<=1;toe++) limb.path([[.19,-.89,toe*.08],[.25,-.94,toe*.08]],.012,shade);
     }
     // Tapered black stripes follow the curved flank.
