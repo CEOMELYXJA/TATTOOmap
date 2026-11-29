@@ -209,28 +209,80 @@ function jellyfish(b) {
   }
 }
 
-function octopus(b) {
-  // Long rounded head, eye ridge, eight independent curling arms and suckers.
-  addOrganicBody('octopus','',b);
-  for(const side of [-1,1]) {
-    b.ball([side*.26,1.28,.37],[.15,.12,.12],silver);
-    b.ball([side*.27,1.29,.47],[.062,.066,.045],ink);
+// A continuous mantle and web connect the arms, following the silhouette of
+// the original tattoo. Curved surfaces are real geometry, never image planes.
+function octopusMantle() {
+  const profile=[[.96,.27,.27],[1.06,.36,.34],[1.18,.44,.40],[1.29,.46,.44],
+    [1.40,.43,.41],[1.52,.35,.32],[1.63,.34,.29],[1.75,.37,.30],
+    [1.89,.39,.31],[2.03,.35,.29],[2.16,.25,.23],[2.24,.10,.12],[2.26,0,0]];
+  const positions=[],indices=[],segments=32,rows=(profile.length-1)*3;
+  for(let i=0;i<=rows;i++) {
+    const u=i/3,j=Math.min(profile.length-2,Math.floor(u)),t=u-j;
+    const a=profile[j],d=profile[j+1],y=THREE.MathUtils.lerp(a[0],d[0],t);
+    const rx=THREE.MathUtils.lerp(a[1],d[1],t),rz=THREE.MathUtils.lerp(a[2],d[2],t);
+    for(let k=0;k<=segments;k++) {
+      const angle=k*Math.PI*2/segments, wave=1+.025*Math.cos(angle*3+y*4);
+      positions.push(Math.cos(angle)*rx*wave,y,Math.sin(angle)*rz*wave);
+      if(i<rows&&k<segments){const n=i*(segments+1)+k;indices.push(n,n+segments+1,n+1,n+1,n+segments+1,n+segments+2);}
+    }
   }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const octopusSkin=octopusMantle();
+function octopusWeb() {
+  const p=[],idx=[],segments=64,rings=6;
+  for(let face=0;face<2;face++) for(let r=0;r<=rings;r++) {
+    const t=r/rings, radius=.28+.46*t;
+    for(let k=0;k<=segments;k++) {
+      const a=k*Math.PI*2/segments;
+      const scallop=Math.pow(Math.abs(Math.cos(a*4)),2),reach=radius+(t*t)*.13*scallop;
+      p.push(Math.cos(a)*reach,1.14-.23*t+.065*Math.sin(t*Math.PI)+(face?-.008:.008),Math.sin(a)*reach*.88);
+      if(r<rings&&k<segments){const off=face*(rings+1)*(segments+1),n=off+r*(segments+1)+k,m=n+segments+1;
+        if(face)idx.push(n,m,n+1,n+1,m,m+1);else idx.push(n,n+1,m,n+1,m+1,m);}
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+}
+const octopusMembrane=octopusWeb();
+function octopus(b,workId) {
+  const dark=workId==='wix-upload-2024-029', skin=dark?0x78686d:0x928e8a;
+  const shade=dark?0x5a4a50:0x716e6d, highlight=dark?0x9e898b:0xb5aaa0;
+  b.add(octopusSkin,zero,[1,1,1],skin);
+  b.add(octopusMembrane,zero,[1,1,1],skin);
+  // Narrow, recessed eyes and sculpted brows sit where the animal's mantle
+  // meets its arms; the existing shared eye detail supplies subtle highlights.
+  for(const side of [-1,1]) {
+    b.ball([side*.27,1.29,.405],[.105,.09,.105],skin);
+    b.path([[side*.13,1.34,.414],[side*.22,1.37,.438],[side*.31,1.36,.414]],.018,shade);
+    b.path([[side*.19,1.21,.40],[side*.26,1.19,.415],[side*.32,1.21,.39]],.012,highlight);
+  }
+  // Asymmetric reach and spiral tips avoid identical, straight radial tubes.
   for(let i=0;i<8;i++) {
-    const a=i*Math.PI/4, c=Math.cos(a), s=Math.sin(a);
-    const pts=[[c*.34,1.15,s*.28],[c*.68,.90,s*.58],[c*.99,.58,s*.88],[c*1.13,.28,s*.98],[c*.89,.12,s*.80],[c*.73,.27,s*.68]];
-    taperedTube(b,pts,.105,.035,stone);
-    // Paired concave suckers follow the underside of each curved arm.
+    const a=i*Math.PI/4+.12,c=Math.cos(a),s=Math.sin(a),turn=i%2?1:-1;
+    const lift=[.05,.30,.18,.43,.08,.25,.12,.34][i],reach=[1.08,1.22,1.13,1.26,1.12,1.19,1.08,1.24][i];
+    const point=(r,t,y)=>[c*r-s*t,y,s*r+c*t];
+    const pts=[point(.30,0,1.15),point(.54,0,1.04),point(.80,turn*.10,.86+lift*.25),
+      point(reach,turn*.20,.51+lift),point(reach+.08,turn*.40,.45+lift),
+      point(reach-.10,turn*.53,.58+lift),point(reach-.18,turn*.42,.72+lift)];
+    taperedTube(b,pts,.155,.014,skin);
     const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));
-    for(let j=1;j<=7;j++) {
-      const t=.10+j*.105,p=curve.getPoint(t),tangent=curve.getTangent(t);
+    for(let j=0;j<12;j++) {
+      const t=.12+j*.064,pos=curve.getPointAt(t),tangent=curve.getTangentAt(t);
       const across=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
-      const radius=THREE.MathUtils.lerp(.085,.04,t*t),cup=THREE.MathUtils.lerp(.024,.014,t);
+      const radius=THREE.MathUtils.lerp(.145,.024,t*t),cup=THREE.MathUtils.lerp(.029,.012,t);
       for(const side of [-1,1]) {
-        const x=p.x+across.x*radius*.40*side,z=p.z+across.z*radius*.40*side;
-        b.add(suckerRim,[x,p.y-radius*.83,z],[cup,cup,cup],silver,[Math.PI/2,0,0]);
+        const x=pos.x+across.x*radius*.40*side,z=pos.z+across.z*radius*.40*side;
+        b.add(suckerRim,[x,pos.y-radius*.82,z],[cup,cup,cup],highlight,[Math.PI/2,0,0]);
       }
     }
+  }
+  // A small number of low-relief papillae break up the smooth mantle without
+  // adding draw calls or changing the interaction/photo association.
+  for(let j=0;j<42;j++) {
+    const y=1.56+(j%7)*.08,angle=j*2.399963,rx=.37,rz=.30;
+    b.ball([Math.cos(angle)*rx,y,Math.sin(angle)*rz],[.018,.013,.018],j%3?highlight:shade);
   }
 }
 
@@ -412,9 +464,9 @@ function vehicle(b) {
 
 const builders = { forest, mechanism, jellyfish, octopus, frog, vehicle, wings, scorpion, reaper, lioness, elk, anubis, windmill };
 
-export function build2024(code, builder) {
+export function build2024(code, builder, workId) {
   const build = builders[code];
   if (!build) return false;
-  build(builder);
+  build(builder,workId);
   return true;
 }

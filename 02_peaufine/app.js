@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-13';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-14';
+import { installPhotographicSkull } from './model-assets.js?v=skull-1';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
@@ -517,6 +518,7 @@ function refreshMotifs() {
     } else if (!current && distance < renderDistance) {
       const group = createMotif(works[point.index]);
       group.userData.artIndex = point.index;
+      installPhotographicSkull(group, works[point.index]);
       group.userData.campfireCompanion = Boolean(point.campfire);
       group.position.set(point.x, point.y, point.z);
       // Turn each principal motif toward the center of its clearing.
