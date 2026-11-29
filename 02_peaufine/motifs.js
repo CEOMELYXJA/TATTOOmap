@@ -4,7 +4,7 @@ import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-7';
 import { buildInsectSculpture } from './insect-sculptures.js?v=2';
 import { buildSculpture } from './sculptures.js?v=organic-9';
-import { build2024 } from './motifs-2024.js?v=organic-10';
+import { build2024 } from './motifs-2024.js?v=organic-11';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
@@ -777,7 +777,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     case 'palm': case 'sunflower': case 'lotus': buildDetailedPlant(body,code,variant,identitySeed,floralDesign); break;
     default:
       if(!supportedModels.includes(code)) throw new Error('Motif 3D inconnu : '+code);
-      if (!build2024(code,body) && !buildSculpture(code,body,identitySeed,workId)) throw new Error('Motif sans représentation : '+code);
+      if (!build2024(code,body,workId) && !buildSculpture(code,body,identitySeed,workId)) throw new Error('Motif sans représentation : '+code);
   }
   addSculpturalDetails(body,code,variant,identitySeed);
   if(code!=='face') enhanceAnimal({code,variant,workId,identitySeed,body,part});
