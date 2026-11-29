@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicPortrait } from './portrait-detail.js?v=organic-4';
+import { addOrganicPortrait } from './portrait-detail.js?v=organic-5';
 import { sculptHeart, sculptLips, sculptSails, sculptPlaneWings } from './sculptural-forms.js?v=volume-2';
 
 // Three-dimensional ornaments for tattoos with symbolic, human or object motifs.
@@ -156,7 +156,8 @@ function photographedFace(b,workId) {
   const cavities=isSkull?[[eyeX,eyeY,.41,.13,.11,.18]]:[];
   // Forehead, bridge and nose are one surface; a softer chin establishes age
   // and silhouette without a collection of floating facial spheres.
-  addOrganicPortrait(b,[[0,1.23,.015,width,height,.405],[0,1.16,.405,.12,.205,.13],
+  addOrganicPortrait(b,[[0,1.23,.015,width,height,.405],
+    [0,1.205,.420,.080,.240,.155], [0,1.09,.485,.072,.072,.070],
     [0,.81,.06,width*.72,.27,.36]],cavities,skin,
     isSkull?{sideColour:paleBone}:isTiger?{sideColour:'#c78c50'}:{});
   if(isElder) {
@@ -208,9 +209,15 @@ function photographedFace(b,workId) {
     for(let i=0;i<5;i++)b.box([.05+i*.065,.90,.39],[.045,.10,.07],paleBone);
   } else {
     const smile=isMan?.045:0;
-    b.path([[-.22,.97+smile,.39],[-.09,.945,.43],[.09,.945,.43],[.22,.97+smile,.39]],.010,inkLine);
-    b.path([[-.15,.920,.415],[0,.902,.44],[.15,.920,.415]],.009,isTiger?'#9b6b62':'#8a7e77');
-    for(const side of [-1,1])b.ball([side*.075,1.09,.485],[.024,.012,.012],'#665f5b');
+    // The lips and nostrils sit on the outside of the continuous facial
+    // surface. Their small sculpted volumes remain visible under scene light.
+    b.path([[-.20,.97+smile,.465],[-.11,.956+smile*.4,.515],
+      [0,.952+smile*.3,.535],[.11,.956+smile*.4,.515],[.20,.97+smile,.465]],.012,inkLine);
+    b.path([[-.14,.927,.49],[0,.918,.525],[.14,.927,.49]],.014,isTiger?'#9b6b62':'#8a7e77');
+    for(const side of [-1,1]) {
+      b.ball([side*.052,1.075,.552],[.016,.008,.006],'#756c68');
+      b.path([[side*.028,1.068,.550],[side*.052,1.060,.545],[side*.075,1.077,.53]],.005,isTiger?'#956a5b':'#817772');
+    }
   }
   return true;
 }

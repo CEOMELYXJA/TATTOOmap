@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicBody } from './animal-detail.js?v=organic-5';
+import { addOrganicBody } from './animal-detail.js?v=organic-6';
 // Volumetric interpretations of subjects identified in the 2024 archive.
 // Built with the shared geometry batcher so identical motifs can be reused.
 const ink = 0x29292c;
@@ -134,27 +134,78 @@ function mechanism(b) {
   }
 }
 
-function jellyfish(b) {
-  // A rounded bell and separate, curling hanging tentacles remain visible from all sides.
-  addOrganicBody('jellyfish','',b);
-  for (let i=0;i<12;i++) {
-    const a=i*Math.PI*2/12, r=.28+(i%3)*.12;
-    const x=Math.cos(a)*r,z=Math.sin(a)*r;
-    taperedTube(b,[[x,1.62,z],[x*1.12,1.2,z*1.1],[x-.09,.75,z+.08],[x+.11,.28,z-.05],[x,.06,z+.03]],i%3===0?.04:.025,.003,0xb99a9f);
-  }
-  // Fine ribs follow the bell's curved surface, and the scalloped edge
-  // gives the soft rim a continuous silhouette instead of separate spheres.
-  for(let i=0;i<12;i++) {
-    const a=i*Math.PI/6,c=Math.cos(a),s=Math.sin(a),rib=[];
-    for(const r of [.22,.36,.50,.65,.78,.91])
-      rib.push([c*.73*r,1.75+.365*Math.sqrt(1-r*r)+.008,s*.65*r]);
-    b.path(rib,.006,i%2?0xd4c0c2:0xc9adb5);
-    const rim=[];
-    for(let j=0;j<=4;j++) {
-      const t=j/4, angle=a+t*Math.PI/6, wave=Math.sin(t*Math.PI);
-      rim.push([Math.cos(angle)*(.70+.025*wave),1.60-.055*wave,Math.sin(angle)*(.62+.02*wave)]);
+// Rounded blackwork bell: one smooth, lobed 3D surface shaded per vertex.
+// Its muted rose and ink grooves follow the source tattoo rather than a
+// repeated row of separate spheres or a flat projection of the photograph.
+function jellyBell() {
+  const positions=[],indices=[],rings=18,segments=64;
+  for(let i=0;i<=rings;i++) {
+    const phi=(Math.PI*.5)*(i/rings), radial=Math.sin(phi);
+    for(let j=0;j<=segments;j++) {
+      const a=j*Math.PI*2/segments, lobe=1-.065*Math.pow(Math.cos(a*4),8)*radial;
+      positions.push(Math.cos(a)*.67*radial*lobe,1.56+.76*Math.cos(phi),Math.sin(a)*.59*radial*lobe);
+      if(i<rings&&j<segments){const k=i*(segments+1)+j;indices.push(k,k+1,k+segments+1,k+1,k+segments+2,k+segments+1);}
     }
-    b.path(rim,.017,0xc8afb4);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const jellyBellShape=jellyBell();
+function jellyOralArm() {
+  // A gently twisted, ruffled volume, not a flat panel; it is visible from
+  // either side and tapers organically toward the trailing end.
+  const positions=[],indices=[],rows=28,sides=12;
+  for(let i=0;i<=rows;i++) {
+    const t=i/rows, width=(.075+.08*Math.sin(Math.PI*t))*(1-.60*t);
+    const twist=t*1.8, sway=.08*Math.sin(t*7.5);
+    for(let j=0;j<=sides;j++) {
+      const a=j*Math.PI*2/sides, edge=Math.cos(a), thickness=Math.sin(a)*.025;
+      const ruffle=.035*Math.sin(t*23)*Math.abs(edge)*Math.sin(Math.PI*t);
+      const x=edge*(width+ruffle),z=thickness;
+      positions.push(sway+x*Math.cos(twist)-z*Math.sin(twist),-1.25*t,z*Math.cos(twist)+x*Math.sin(twist));
+      if(i<rows&&j<sides){const k=i*(sides+1)+j;indices.push(k,k+1,k+sides+1,k+1,k+sides+2,k+sides+1);}
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const jellyArmShape=jellyOralArm();
+function jellyfish(b) {
+  const first=b.colors.length;
+  b.add(jellyBellShape,zero,[1,1,1],0xae8089);
+  const p=jellyBellShape.attributes.position,ix=jellyBellShape.index;
+  const rose=new THREE.Color(0xb8878e),pink=new THREE.Color(0xd0a3a4),dark=new THREE.Color(0x55454f),shade=new THREE.Color();
+  for(let i=0;i<ix.count;i++) {
+    const j=ix.getX(i),x=p.getX(j),y=p.getY(j),z=p.getZ(j),a=Math.atan2(z/.59,x/.67);
+    const rim=1-THREE.MathUtils.smoothstep(y,1.56,1.72);
+    const groove=Math.pow(Math.abs(Math.cos(a*4)),18)*THREE.MathUtils.smoothstep(2.31-y,.02,.34);
+    shade.copy(rose).lerp(pink,.22+.2*Math.max(0,Math.sin(a*4))).lerp(dark,Math.min(.67,rim*.58+groove*.40));
+    const q=first+i*3;b.colors[q]=shade.r;b.colors[q+1]=shade.g;b.colors[q+2]=shade.b;
+  }
+  // Dark scalloped outline and delicate interior radial channels.
+  for(let i=0;i<8;i++) {
+    const a=i*Math.PI/4, rib=[];
+    for(const r of [.16,.30,.45,.60,.76,.90,.99]) {
+      const phi=Math.asin(r),lobe=1-.065*Math.pow(Math.cos(a*4),8)*r;
+      rib.push([Math.cos(a)*.672*r*lobe,1.56+.763*Math.cos(phi),Math.sin(a)*.592*r*lobe]);
+    }
+    b.path(rib,.011,0x6d535d);
+    const rim=[];
+    for(let j=0;j<=6;j++){
+      const angle=a+j*Math.PI/24,wave=Math.sin(j*Math.PI/6);
+      rim.push([Math.cos(angle)*(.64+.025*wave),1.56-.035*wave,Math.sin(angle)*(.56+.022*wave)]);
+    }
+    b.path(rim,.023,0x65535c);
+  }
+  // Three sculpted, frilled oral arms and many fine, trailing tentacles.
+  for(let i=0;i<3;i++) {
+    const a=i*Math.PI*2/3;
+    b.add(jellyArmShape,[Math.cos(a)*.11,1.54,Math.sin(a)*.10],[1,1,1],i%2?0xc5a0a2:0xb98d93,[0,a,0]);
+  }
+  for(let i=0;i<14;i++) {
+    const a=i*Math.PI*2/14,rad=.43+(i%3)*.05,x=Math.cos(a)*rad,z=Math.sin(a)*rad*.86;
+    const length=1.23+(i%5)*.075,wind=(i%2?1:-1)*(.10+(i%4)*.025);
+    taperedTube(b,[[x,1.55,z],[x*1.12,1.17,z*1.08],[x+wind,.78,z+.04],[x+wind*.6,1.55-length*.82,z-.08],[x+wind*1.4,1.55-length,z-.03]],.014,.0015,i%2?0x8d707a:0xb5969e);
   }
 }
 

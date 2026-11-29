@@ -49,7 +49,7 @@ function organicGeometry(kind) {
   ] : kind==='turtle' ? [
     [0,.44,0,.71,.45,.53],[.56,.43,0,.25,.17,.19],[.69,.43,0,.25,.15,.19]
   ] : kind==='seahorse' ? [
-    [0,.87,0,.26,.39,.17],[-.03,1.10,0,.15,.32,.14],[.03,1.37,0,.16,.24,.14],[.21,1.52,.01,.24,.165,.13]
+    [.06,.83,0,.24,.29,.16],[-.01,1.04,0,.14,.24,.13],[-.04,1.25,0,.12,.18,.12],[.035,1.43,0,.14,.15,.12],[.20,1.51,0,.16,.12,.11]
   ] : kind==='jellyfish' ? [
     [0,1.75,0,.73,.36,.65],[0,1.61,0,.66,.14,.57]
   ] : kind==='elk' ? [
@@ -110,7 +110,7 @@ function organicGeometry(kind) {
     for(const [cx,cy,cz,rx,ry,rz] of shapes) {
       const a=(x-cx)/rx,b=(y-cy)/ry,c=(z-cz)/rz;
       const next=(Math.sqrt(a*a+b*b+c*c)-1)*Math.min(rx,ry,rz);
-      const k=kind.startsWith('limb-')?.09:.19,h=Math.max(k-Math.abs(d-next),0)/k;
+      const k=kind==='seahorse'?.075:kind.startsWith('limb-')?.09:.19,h=Math.max(k-Math.abs(d-next),0)/k;
       d=Math.min(d,next)-h*h*k*.25;
     }
     return d;
@@ -180,7 +180,7 @@ export function addOrganicBody(code,variant,b) {
   const birdColour=variant==='raven'?'#292b30':variant==='hummingbird'?'#6e4f89':
     code==='owl'?'#917654':code==='dragon'?'#506f7e':code==='raptor'?'#755a44':'#5d8495';
   const colour=feathered?birdColour:wingedInsect?'#29282a':
-    code==='turtle'?'#668159':code==='seahorse'?'#d49f59':code==='jellyfish'?'#b69fa5':
+    code==='turtle'?'#668159':code==='seahorse'?'#aa9992':code==='jellyfish'?'#b69fa5':
     code==='elk'?'#726d64':code==='anubis'?'#34383a':code==='lioness'?'#aaa49c':code==='scorpion'?'#393a3b':
     code==='gorilla'?'#44454b':code==='bear'?'#e2a075':code==='frog'?'#7a915a':code==='octopus'?'#96928d':
     code==='anglerfish'?'#545868':code==='betta'?'#60899b':code==='swordfish'?'#60818d':code==='fish'?'#629c97':
@@ -345,8 +345,35 @@ function insectDetail(part,code,variant) {
 function swimmerDetail(part,code,variant) {
   const b=part.make('fish-body',1,[0,0,0]);
   if(code==='seahorse') {
-    dot(b,[.257,1.58,.151],[.015,.017,.008],pearl);
-    for(let i=0;i<5;i++) b.rod([-.11,1.26-i*.115,.145],[.10,1.28-i*.115,.15],.008,.004,'#f2d299');
+    // Raised blackwork plates follow the reference tattoo on both sides.
+    const edge='#514b50', light='#d1bbb4', rose='#aa8585';
+    for(const side of [-1,1]) {
+      const z=side*.205;
+      dot(b,[.25,1.56,side*.198],[.048,.051,.016],edge);
+      dot(b,[.262,1.57,side*.217],[.021,.023,.009],light);
+      dot(b,[.268,1.573,side*.227],[.011,.012,.004],black);
+      dot(b,[.272,1.58,side*.233],[.004,.005,.003],pearl);
+      for(let i=0;i<7;i++) {
+        const y=.64+i*.092, taper=1-Math.abs(y-.88)*1.4;
+        const left=-.13*taper-.015, right=.15*taper+.015, depth=side*(.175+.035*taper);
+        b.path([[left,y,depth*.84],[(left+right)*.5,y+.025,depth],[right,y+.035,depth*.85]],.010,edge);
+        if(i<6) b.rod([.035,y+.027,depth],[.05,y+.105,depth],.007,.006,rose);
+      }
+      b.path([[.08,1.66,z],[.01,1.63,side*.16],[-.02,1.52,side*.16],[.04,1.40,side*.16]],.014,edge);
+      b.path([[.12,1.66,z],[.17,1.68,z],[.22,1.65,z]],.009,light);
+      // Curved 3D fin with radiating ribs, not an image or a flat billboard.
+      b.add(featherGeometry,[-.16,1.25,side*.20],[.15,.045,.40],rose,[Math.PI/2,0,side*.12]);
+      for(let j=0;j<5;j++) {
+        const y=1.19-j*.055;
+        b.path([[-.14,y,side*.205],[-.24,y-.035,side*.21],[-.34,y-.075,side*.20]],.006,edge);
+      }
+      b.path([[.03,1.52,side*.15],[.08,1.47,side*.16],[.18,1.46,side*.13]],.012,edge);
+    }
+    // Crown-like dorsal ridges echo the ornamental silhouette in the tattoo.
+    for(let j=0;j<6;j++) {
+      const y=1.25+j*.069, x=-.12+j*.028;
+      b.path([[x,y,0],[x-.09,y+.035,0],[x-.035,y+.095,0]],.014,edge);
+    }
     return;
   }
   const tint=code==='anglerfish'?'#858391':code==='betta'?'#aec9c9':'#a1c1b6';
