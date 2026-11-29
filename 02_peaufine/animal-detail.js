@@ -74,6 +74,10 @@ function organicGeometry(kind) {
     [.41,.89,0,.32,.78*(kind==='anglerfish'?.44:.31),.22]
   ] : kind==='tiger-grey' ? [
     [-.27,1.42,0,1.05,.58,.45],[.48,1.49,0,.60,.70,.49],[.91,1.98,0,.48,.53,.49]
+  ] : kind==='mane' ? [
+    [.46,1.88,0,.47,.69,.76],[.62,1.93,0,.32,.57,.73],
+    [.45,1.45,0,.38,.41,.65],[.25,1.77,0,.28,.49,.61],
+    [.52,1.51,-.51,.31,.38,.23],[.52,1.51,.51,.31,.38,.23]
   ] : kind==='dog' || kind==='pug' ? [
     [0,1.28,0,.82,.49,.42],[.42,1.46,0,.48,.48,.40],[.67,1.82,0,.44,.45,.39],
     [kind==='pug'?.92:1.01,1.74,0,kind==='pug'?.18:.32,.19,.245]
@@ -82,12 +86,14 @@ function organicGeometry(kind) {
     [1.16,1.90,-.125,.15,.13,.15],[1.16,1.90,.125,.15,.13,.15],
     [1.18,1.90,0,.15,.13,.19]
   ] : [
-    [-.06,1.33,0,1.02,.51,.41],[.52,1.53,0,.53,.49,.42],[.91,1.99,0,.43,.43,.42]
+    [-.06,1.33,0,1.02,.51,.41],[.52,1.53,0,.53,.49,.42],[.91,1.99,0,.43,.43,.42],
+    [1.13,1.91,-.13,.20,.15,.16],[1.13,1.91,.13,.20,.15,.16],[1.18,1.87,0,.15,.13,.16]
   ];
   let bounds=[-1.48,.62,-.70,3.10,2.04,1.40,32,23,17];
   if(kind==='limb-front' || kind==='limb-back') bounds=[-.46,-1.18,-.29,.94,1.70,.58,16,26,12];
   if(kind==='gorilla') bounds=[-1.20,.25,-.80,2.55,2.70,1.60,28,29,18];
   if(kind==='bear') bounds=[-.70,.05,-.55,1.40,1.80,1.10,22,27,18];
+  if(kind==='mane') bounds=[-.18,.91,-.99,1.38,1.78,1.98,25,30,30];
   if(kind==='frog') bounds=[-.82,.22,-.90,1.64,1.08,2.0,24,17,29];
   if(kind==='octopus') bounds=[-.70,.82,-.63,1.40,1.80,1.26,24,28,20];
   if(['bird','raptor','dragon','owl'].includes(kind)) bounds=[-.62,1.05,-.90,1.24,1.30,1.90,20,21,30];
@@ -186,7 +192,7 @@ export function addOrganicBody(code,variant,b) {
     code==='anglerfish'?'#545868':code==='betta'?'#60899b':code==='swordfish'?'#60818d':code==='fish'?'#629c97':
     greyTiger?'#817f7c':tiger?'#ce8035':cat?(variant==='black'?'#35323c':
     variant==='sleepy'||variant==='cocotte'?'#898783':'#9d806a'):dog?(variant==='small-dog'?'#ab8365':'#99877e'):
-    pug?'#c9af86':'#bd965d';
+    pug?'#c9af86':code==='lion'&&variant==='crowned'?'#89827c':'#bd965d';
   const kind=greyTiger?'tiger-grey':dog?'dog':pug?'pug':cat?'cat':wingedInsect?'butterfly':
     ['bird','raptor','dragon','owl','turtle','seahorse','jellyfish','elk','anubis','lioness','scorpion',
       'gorilla','bear','frog','octopus','fish','betta','anglerfish','swordfish'].includes(code)?code:'feline';
@@ -258,6 +264,55 @@ function coat(b, centre, radii, shades, seed, count=160, floor=-Infinity, forwar
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.p,3));
     geometry.setIndex(data.i);geometry.computeVertexNormals();
     b.add(geometry,origin,unit,shades[i]);geometry.dispose();
+  }
+}
+
+// A continuous mane volume with small, curved overlapping locks.  It is
+// merged into the feline body batch; the animated legs stay separate.
+export function addOrganicMane(b, variant) {
+  const monochrome=variant==='crowned';
+  const colors=monochrome?['#403d3c','#5a5551','#746b62']:['#633b29','#805035','#a46b43'];
+  b.add(organicGeometry('mane'),origin,unit,colors[1]);
+  const count=touchDetail?260:410, rnd=random(hash('lion-mane:'+variant));
+  const groups=colors.map(()=>({p:[],i:[]}));
+  for(let k=0;k<count;k++) {
+    const x=.10+rnd()*.78, a=rnd()*Math.PI*2;
+    const t=(x-.50)/.55;
+    const span=Math.sqrt(Math.max(.12,1-t*t));
+    const y=1.83+.68*span*Math.cos(a), z=.77*span*Math.sin(a);
+    if(x>.78 && y>1.68 && Math.abs(z)<.32) continue;
+    const normal=new THREE.Vector3((x-.5)/(.55*.55),(y-1.83)/(.68*.68),z/(.77*.77)).normalize();
+    const p=new THREE.Vector3(x,y,z).addScaledVector(normal,.012);
+    const down=new THREE.Vector3(-.22,-.93,Math.sign(z)*.11).addScaledVector(normal,.14).normalize();
+    const tangent=new THREE.Vector3().crossVectors(down,normal).normalize();
+    const length=.14+rnd()*.18, width=.015+rnd()*.014;
+    const data=groups[Math.floor(rnd()*groups.length)], base=data.p.length/3;
+    for(let j=0;j<5;j++) {
+      const u=j/4, centre=p.clone().addScaledVector(down,length*u).addScaledVector(normal,.025*Math.sin(Math.PI*u));
+      const w=width*(1-u)*(.65+.35*Math.sin(Math.PI*u));
+      for(const sign of [-1,1]) {const q=centre.clone().addScaledVector(tangent,sign*w);data.p.push(q.x,q.y,q.z);}
+    }
+    for(let j=0;j<4;j++){const a=base+j*2;data.i.push(a,a+1,a+2,a+1,a+3,a+2,a+2,a+1,a,a+2,a+3,a+1);}
+  }
+  // Locks around the front outline frame the face when viewed head-on.
+  // These are individually curved, tapered solid ribbons in the same batch.
+  const frontCount=touchDetail?110:160;
+  for(let k=0;k<frontCount;k++) {
+    const a=2*Math.PI*k/frontCount, y=1.91+.58*Math.cos(a), z=.69*Math.sin(a);
+    if(Math.abs(z)<.35 && y<1.72) continue;
+    const data=groups[k%groups.length], base=data.p.length/3;
+    const len=.17+rnd()*.13, width=.025+rnd()*.013;
+    for(let j=0;j<5;j++) {
+      const u=j/4, angle=a+.07*Math.sin(Math.PI*u), spread=width*(1-u);
+      const cy=y-len*u, cz=z+Math.sign(z)*.055*u, cx=.95+.035*Math.sin(Math.PI*u);
+      for(const sign of [-1,1]) data.p.push(cx,cy+sign*spread*Math.sin(angle),cz+sign*spread*Math.cos(angle));
+    }
+    for(let j=0;j<4;j++){const n=base+j*2;data.i.push(n,n+1,n+2,n+1,n+3,n+2,n+2,n+1,n,n+2,n+3,n+1);}
+  }
+  for(let i=0;i<groups.length;i++) {
+    const data=groups[i],g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(data.p,3));g.setIndex(data.i);g.computeVertexNormals();
+    b.add(g,origin,unit,colors[i]);g.dispose();
   }
 }
 

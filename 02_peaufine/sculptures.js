@@ -21,28 +21,58 @@ function identityFactors(seed) {
 }
 
 function skull(b,identitySeed) {
+  // Keep the jaw above the dense grass without moving the scenery or changing
+  // how this tattoo's animation and selection are attached.
+  const target=b, lift=.48, raised=p=>[p[0],p[1]+lift,p[2]];
+  b={add:(geo,pos,scale,color,rotation,orientation)=>target.add(geo,raised(pos),scale,color,rotation,orientation),
+    ball:(pos,radii,color,rotation)=>target.ball(raised(pos),radii,color,rotation),
+    path:(points,radius,color)=>target.path(points.map(raised),radius,color)};
   const rand=identityFactors(identitySeed);
-  const width=.64+rand()*.17, height=.71+rand()*.15;
-  const jaw=.44+rand()*.13, eyeX=.26+rand()*.10, eyeY=1.36+rand()*.09;
-  const eyeW=.18+rand()*.08, eyeH=.18+rand()*.10, teeth=5+Math.floor(rand()*3);
-  const skullDepth=.54+rand()*.08, jawHeight=.37+rand()*.09;
-  const bones=[[0,1.45,0,width,height,skullDepth],[0,.9,.13,jaw,jawHeight,.43]], sockets=[];
+  const width=.57+rand()*.10, height=.73+rand()*.10;
+  const jaw=.37+rand()*.065, eyeX=.235+rand()*.035, eyeY=1.38+rand()*.035;
+  const eyeW=.17+rand()*.025, eyeH=.155+rand()*.025;
+  const depth=.49+rand()*.04, bone='#c8beb0', shadow='#37373b', edge='#8e867e';
+  // Cranium, upper palate, zygomatic arches and chin intersect as one bone.
+  // The mandible is narrower than the cranial vault, as in the source tattoos.
+  const bones=[[0,1.47,-.025,width,height,depth],
+    [0,1.06,.15,jaw,.30,.36], [0,.72,.08,jaw*.94,.19,.35],
+    [0,.86,.25,jaw*.88,.17,.29]], sockets=[];
   for(const side of [-1,1]) {
-    const tilt=side*(rand()-.5)*.24, cheekW=.12+rand()*.06, cheekH=.14+rand()*.05;
-    sockets.push([side*eyeX,eyeY,.50,eyeW*1.03,eyeH*1.04,.17]);
-    bones.push([side*(jaw+.01),1.04,.31,cheekW,cheekH,.18]);
-    b.ball([side*eyeX,eyeY,.445],[eyeW*.91,eyeH*.91,.095],ink,[0,0,tilt]);
+    bones.push([side*(jaw*.91),1.13,.19,.14,.20,.25]);
+    bones.push([side*(jaw*.86),.83,.15,.10,.23,.19]);
+    // Deep sockets are cut into the bone. Dark surfaces sit at the rear of
+    // those cavities instead of bulging outward like artificial eyeballs.
+    sockets.push([side*eyeX,eyeY,.47,eyeW,eyeH,.31]);
+    b.ball([side*eyeX,eyeY,.185],[eyeW*.86,eyeH*.86,.035],shadow);
   }
-  addOrganicPortrait(b,bones,sockets,pale);
-  const nose=.075+rand()*.07;
-  b.poly([[-nose,0],[nose,0],[0,.18+rand()*.1]],.05,[0,.92,.54],ink);
-  for(let i=0;i<teeth;i++) {
-    const x=(i-(teeth-1)/2)*(.73/teeth);
-    b.box([x,.71,.46],[.62/teeth,.16+rand()*.06,.13],pale);
+  // Nasal aperture and temporal hollows are recessed, with rounded edges.
+  sockets.push([0,1.09,.46,.105,.155,.29]);
+  b.ball([0,1.095,.185],[.083,.125,.035],shadow);
+  addOrganicPortrait(b,bones,sockets,bone);
+  // Subtle sculpted bone ridges run around sockets and into cheek arches.
+  for(const side of [-1,1]) {
+    const x=side*eyeX;
+    b.path([[x-side*eyeW*.86,eyeY+.075,.405],[x,eyeY+eyeH*.91,.42],
+      [x+side*eyeW*.85,eyeY+.07,.365]],.020,edge);
+    b.path([[side*.105,1.10,.43],[side*.18,1.01,.41],[side*.31,1.04,.35],
+      [side*.39,1.11,.28]],.018,edge);
+    b.path([[side*.36,1.03,.30],[side*.40,.88,.29],[side*.32,.70,.35]],.014,edge);
   }
-  // Fine bone fissures vary with the tattoo, without adding flat photo panels.
-  const side=rand()>.5?1:-1, x=side*(.12+rand()*.21), depth=.49;
-  b.path([[x,1.95,depth],[x+side*.07,1.84,depth+.025],[x+side*.02,1.74,depth+.04]],.012,ink);
+  // Two rows of independently rounded teeth follow the dental arch.
+  b.ball([0,.86,.505],[.32,.074,.035],shadow);
+  const toothCount=10;
+  for(let i=0;i<toothCount;i++) {
+    const t=(i-(toothCount-1)/2)/((toothCount-1)/2), x=t*.31;
+    const z=.548-.055*t*t, tw=(1-.24*Math.abs(t))*.032;
+    const toothTone=i%3===0?'#d5cbbb':'#c8beb0';
+    b.ball([x,.895,z],[tw,.072,.038],toothTone,[0,0,-t*.08]);
+    b.ball([x,.806,z-.002],[tw*.93,.047,.036],toothTone,[0,0,t*.06]);
+    b.path([[x,.85,z+.034],[x,.84,z+.036]],.0045,shadow);
+  }
+  // Vary fissures and proportions deterministically between different works.
+  const side=rand()>.5?1:-1, x=side*(.10+rand()*.16), front=depth*.88;
+  b.path([[x,1.99,front*.82],[x+side*.065,1.88,front*.97],
+    [x+side*.018,1.78,front*1.03]],.007,edge);
 }
 
 function web(b) {

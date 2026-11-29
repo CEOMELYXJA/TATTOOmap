@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-6';
-import { addOrganicBody, addOrganicLimb, enhanceAnimal } from './animal-detail.js?v=organic-6';
-import { buildInsectSculpture } from './insect-sculptures.js?v=1';
-import { buildSculpture } from './sculptures.js?v=organic-8';
-import { build2024 } from './motifs-2024.js?v=organic-9';
+import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-7';
+import { buildInsectSculpture } from './insect-sculptures.js?v=2';
+import { buildSculpture } from './sculptures.js?v=organic-9';
+import { build2024 } from './motifs-2024.js?v=organic-10';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
-} from './prototype-details.js?v=organic-6';
+} from './prototype-details.js?v=organic-7';
 
 // Each stationary body or animated limb is one draw, including all of its colours.
 // Recipes are baked once, then the geometry is shared between encounters.
@@ -254,7 +254,7 @@ function feline(b,part,code,variant) {
   if (code==='tiger' && variant==='blackwork') return tattooTiger(b,part);
   const stripes = code==='tiger', mane = code==='lion', kitten = code==='cat', cub = code==='cub';
   // The photographed back piece is black and grey, rather than an orange tiger.
-  const body = stripes ? (variant==='blackwork' ? '#8c8984' : '#ce8035') : kitten ? (variant==='black' ? '#35323c' : variant==='sleepy' || variant==='cocotte' ? '#898783' : '#9d806a') : '#bd965d';
+  const body = stripes ? (variant==='blackwork' ? '#8c8984' : '#ce8035') : kitten ? (variant==='black' ? '#35323c' : variant==='sleepy' || variant==='cocotte' ? '#898783' : '#9d806a') : mane && variant==='crowned' ? '#89827c' : '#bd965d';
   const headY = 1.99, hx = .91;
   addOrganicBody(code,variant,b);
   for (const s of [-1,1]) {
@@ -265,13 +265,7 @@ function feline(b,part,code,variant) {
   }
   b.path([[-.9,1.41,0],[-1.29,1.4,-.05],[-1.56,.91,.04],[-1.89,1.0,.12],[-1.96,1.31,.15]],.094,body);
   if (mane || stripes || cub) b.ball([-1.96,1.31,.15],[.12,.19,.12],mane?'#7e4a2d':ink);
-  if (mane) {
-    b.ball([.71,1.85,0],[.54,.67,.56],'#714328');
-    for(let i=0;i<12;i++){
-      const a=i*Math.PI/6;
-      b.ball([.75,1.83+.45*Math.cos(a),.39*Math.sin(a)],[.39,.29,.18],i%2?'#8e5129':'#a06137',[a,0,-.18]);
-    }
-  }
+  if (mane) addOrganicMane(b,variant);
   // The 2024 source is a crowned lion; the other lion portrait has no crown.
   if (mane && variant==='crowned') {
     b.poly([[-.34,0],[-.42,.32],[-.19,.18],[0,.39],[.19,.18],[.42,.32],[.34,0]],.16,[.92,2.36,-.08],'#bfa36b',[0,Math.PI/2,0]);
@@ -303,7 +297,8 @@ function feline(b,part,code,variant) {
         b.path([[hx+.23,2.015,s*.34],[hx+.28,2.008,s*.36],[hx+.32,2.025,s*.34]],.006,body);
       }
     }
-    if(!kitten) b.ball([hx+.33,1.9,s*.145],[.19,.15,.18],ivory);
+    if(stripes || cub) b.ball([hx+.33,1.9,s*.145],[.19,.15,.18],ivory);
+    if(mane) for(let j=0;j<3;j++) b.ball([1.29,1.89-j*.025,s*(.11+j*.035)],[.008,.007,.007],'#5f5751');
     if(stripes){
       // Curved tapering bands follow the side of the barrel and flank.
       for(let i=0;i<7;i++){
