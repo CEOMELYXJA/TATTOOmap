@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-5';
 import { addOrganicBody, addOrganicLimb, enhanceAnimal } from './animal-detail.js?v=organic-6';
+import { buildInsectSculpture } from './insect-sculptures.js?v=1';
 import { buildSculpture } from './sculptures.js?v=organic-7';
 import { build2024 } from './motifs-2024.js?v=organic-9';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
@@ -515,47 +516,6 @@ function flight(b,part,code,variant) {
   }
 }
 
-function butterfly(b,part,code,variant) {
-  const moth=code==='moth', delicate=code==='insect';
-  const outline='#29282a', colour=variant==='blackwork'?'#969493':moth?'#c5a67c':delicate?'#9bbcac':'#d58141';
-  addOrganicBody(code,variant,b);
-  if(variant==='mothdog') {
-    // The source butterfly encloses a small dog portrait between its wings.
-    b.ball([0,1.34,.14],[.15,.20,.07],'#aba7a0');
-    for(const side of [-1,1]) {
-      b.ball([side*.135,1.46,.14],[.065,.13,.04],outline);
-      b.ball([side*.07,1.40,.21],[.024,.025,.015],outline);
-    }
-    b.ball([0,1.29,.22],[.05,.035,.02],outline);
-  }
-  if(variant==='ornamental') {
-    b.ring([0,1.36,-.12],.48,.018,'#bfaa85');
-    for(const side of [-1,1]) b.path([[side*.12,1.05,0],[side*.44,.84,0],[side*.71,.72,0]],.018,outline);
-  }
-
-  for(const s of [-1,1]){
-    b.path([[s*.045,1.79,.07],[s*.095,1.94,.08],[s*.19,2.00,.055]],.014,outline);
-    const w=part('flutter',s,[s*.04,1.43,0]);
-    // The photographed wings are full, rounded and shaded, with dark veins.
-    // Layered shallow volumes keep the wings visible from both sides.
-    w.ball([s*.48,.25,0],[.58,.30,.055],outline,[0,0,s*.46]);
-    w.ball([s*.45,-.20,0],[.43,.28,.055],outline,[0,0,-s*.32]);
-    for(const face of [-1,1]) {
-      const z=face*.055;
-      w.ball([s*.47,.25,z],[.50,.245,.016],colour,[0,0,s*.46]);
-      w.ball([s*.44,-.20,z],[.35,.22,.016],colour,[0,0,-s*.32]);
-      // Radiating lines and spots echo the engraved wings of the reference.
-      const front=face*.077;
-      for(const end of [[.88,.51],[.90,.31],[.78,.11],[.66,-.03],[.69,-.22],[.54,-.39]]) {
-        w.path([[s*.08,0,front],[s*(end[0]*.49),end[1]*.52,front],[s*end[0],end[1],front]],.014,outline);
-      }
-      for(let j=0;j<4;j++) w.ball([s*(.75-j*.12),.41-j*.045,face*.08],[.045,.06,.009],j%2?outline:ivory);
-      w.ball([s*.58,-.20,face*.08],[.095,.12,.01],outline,[0,0,s*.2]);
-      w.ball([s*.58,-.20,face*.092],[.047,.06,.008],ivory,[0,0,s*.2]);
-    }
-  }
-}
-
 function pond(b) {
   b.ball([0,.064,0],[1.34,.075,.70],'#558d89');
   b.ball([-.63,.14,-.31],[.21,.10,.15],'#809286');
@@ -800,7 +760,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
       else buildSculpture(code,body);
       break;
     case 'bird': case 'owl': case 'raptor': case 'dragon': flight(body,part,code,variant); break;
-    case 'butterfly': case 'moth': case 'insect': butterfly(body,part,code,variant); break;
+    case 'butterfly': case 'moth': case 'insect': buildInsectSculpture(body,part,code,variant); break;
     case 'seahorse': case 'fish': case 'betta': case 'anglerfish': case 'swordfish': fish(body,part,code,variant); break;
     case 'snake': case 'turtle': reptile(body,code); break;
     case 'rose':
@@ -867,7 +827,7 @@ function variantFor(code,work,seed){
   if ((code==='rose' && work.id==='wix-upload-2026-062') ||
       (code==='skull' && work.id==='wix-upload-2026-065')) return 'prototype';
   if ((code==='tiger' && work.id==='wix-upload-2026-035') ||
-      (code==='butterfly' && work.id==='wix-upload-2025-027')) return 'blackwork';
+      (code==='butterfly' && ['wix-upload-2025-027','wix-upload-2026-064','wix-upload-2026-070'].includes(work.id))) return 'blackwork';
   if(code==='cat' && /noir/i.test(work.title||'')) return 'black';
   if(code==='flower' && seed%2) return 'plum';
   return '';
