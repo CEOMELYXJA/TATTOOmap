@@ -3,7 +3,7 @@ import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
 import { createMotif, animateMotif } from './motifs.js?v=organic-detail-14';
-import { installPhotographicSkull } from './model-assets.js?v=skull-1';
+import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
@@ -519,6 +519,7 @@ function refreshMotifs() {
       const group = createMotif(works[point.index]);
       group.userData.artIndex = point.index;
       installPhotographicSkull(group, works[point.index]);
+      installAnimatedCat(group, works[point.index]);
       group.userData.campfireCompanion = Boolean(point.campfire);
       group.position.set(point.x, point.y, point.z);
       // Turn each principal motif toward the center of its clearing.
@@ -734,7 +735,11 @@ function setupTouch(){
 function animateDecor(t){
   grassWind.value=prefersReducedMotion.matches ? 0 : t;
   updateGrassLOD(t);
-  for (const group of activeMotifs.values()) animateMotif(group, prefersReducedMotion.matches ? 0 : t, camera.position);
+  for (const group of activeMotifs.values()) {
+    const animationTime = prefersReducedMotion.matches ? 0 : t;
+    animateMotif(group, animationTime, camera.position);
+    updateDetailedAnimations(group, animationTime);
+  }
   const attr=fleckGeo.attributes.position;for(let i=0;i<flecks.length;i++)attr.setY(i,flecks[i].y+Math.sin(t*.85+flecks[i].offset)*.38);attr.needsUpdate=true;
 }
 let frameCounter=0,fpsLast=0,worldLast=0,miniLast=0,interactionLast=0;
