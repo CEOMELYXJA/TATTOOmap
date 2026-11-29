@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicBody } from './animal-detail.js?v=organic-6';
+import { addOrganicBody } from './animal-detail.js?v=organic-7';
 
 // Articulated, curved shells provide true depth to the wings. The geometry is
 // shared by variants and baked into the existing flutter batches.
