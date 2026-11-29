@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-5';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-6';
 import { addOrganicBody, addOrganicLimb, enhanceAnimal } from './animal-detail.js?v=organic-6';
 import { buildInsectSculpture } from './insect-sculptures.js?v=1';
-import { buildSculpture } from './sculptures.js?v=organic-7';
+import { buildSculpture } from './sculptures.js?v=organic-8';
 import { build2024 } from './motifs-2024.js?v=organic-9';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
 import {

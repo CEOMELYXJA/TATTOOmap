@@ -64,6 +64,46 @@ function makeLeaf() {
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
   g.setIndex(ix);g.computeVertexNormals();return g;
 }
+// Rose petals have broad, curled rims rather than the pointed petals used by
+// daisies. Two real surfaces and a rounded outer rim give them volume from
+// either side while their nested layers form the characteristic rose cup.
+function makeRoseBand(from,to,variation) {
+  const positions=[],indices=[], rows=touchDetail?5:8, cols=touchDetail?10:16;
+  const phase=variation*1.83;
+  const point=(t,u,back)=>{
+    const width=Math.pow(Math.sin(t*Math.PI*.5),.70);
+    const rim=Math.pow(Math.max(0,(t-.69)/.31),2);
+    const edge=Math.abs(u), flare=1+.12*rim;
+    const x=u*width*flare+.018*Math.sin(phase+t*4)*Math.sin(Math.PI*t);
+    const y=t-.10*edge*edge*Math.pow(t,4);
+    const z=.09*Math.sin(Math.PI*t)+.10*t*t+.065*(1-u*u)*Math.sin(Math.PI*t)
+      -.19*rim+.016*rim*Math.sin(u*7+phase)+(back?-.012:.012)*width;
+    return [x,y,z];
+  };
+  for(let back=0;back<2;back++) for(let row=0;row<=rows;row++){
+    const t=from+(to-from)*row/rows;
+    for(let col=0;col<=cols;col++) positions.push(...point(t,col/cols*2-1,back));
+  }
+  const layer=(rows+1)*(cols+1);
+  for(let back=0;back<2;back++) for(let row=0;row<rows;row++) for(let col=0;col<cols;col++){
+    const a=back*layer+row*(cols+1)+col,b=a+cols+1;
+    if(back) indices.push(a,b,a+1,a+1,b,b+1);
+    else indices.push(a,a+1,b,a+1,b+1,b);
+  }
+  for(let row=0;row<rows;row++)for(const col of [0,cols]){
+    const a=row*(cols+1)+col,b=a+cols+1;
+    indices.push(a,b,a+layer,b,b+layer,a+layer);
+  }
+  if(to===1)for(let col=0;col<cols;col++){
+    const a=rows*(cols+1)+col;indices.push(a,a+1,a+layer,a+1,a+layer+1,a+layer);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const rosePetals=Array.from({length:4},(_,v)=>[
+  makeRoseBand(0,1/3,v),makeRoseBand(1/3,2/3,v),makeRoseBand(2/3,1,v)
+]);
+
 const leafGeometry=makeLeaf(), antherGeometry=new THREE.SphereGeometry(1,8,6), UP=new THREE.Vector3(0,1,0);
 function mix(a,b,t){return new THREE.Color(a).lerp(new THREE.Color(b),t).getHex();}
 function randomFor(seed){let state=(seed||1)>>>0;return()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};}
@@ -91,7 +131,41 @@ function leaf(b,start,end,width,color) {
   }
 }
 
+// Multiple overlapping, asymmetrical cups give every rose a distinct spiral
+// centre and an open rim.  All petals are 3D shells in the same flower batch.
+function roseBlossom(b,x,y,z,scale,shape,rand) {
+  const base=shape.hue || '#b74455', tip=shape.tip || '#e48991';
+  const turn=(rand()-.5)*.48;
+  const layers=[
+    {count:7,length:.55,width:.28,offset:.025,depth:.015},
+    {count:7,length:.43,width:.25,offset:.018,depth:.10},
+    {count:6,length:.32,width:.20,offset:.012,depth:.18},
+    {count:5,length:.225,width:.155,offset:.004,depth:.245},
+    {count:3,length:.145,width:.103,offset:0,depth:.305}
+  ];
+  const countOffset=shape.petals?Math.max(-1,Math.min(1,Math.round((shape.petals-10)/3))):0;
+  layers.forEach((layer,li)=>{
+    const count=Math.max(3,layer.count+(li<3?countOffset:0));
+    for(let i=0;i<count;i++){
+      const angle=turn+li*.62+i*Math.PI*2/count+(rand()-.5)*.13;
+      const origin=[x+Math.sin(angle)*layer.offset*scale,
+        y+Math.cos(angle)*layer.offset*scale,z+layer.depth*scale];
+      const widths=layer.width*(.92+rand()*.16),length=layer.length*(.92+rand()*.16);
+      const sizes=[widths*scale,length*scale,scale*(.91+rand()*.12)];
+      // Slight rotation about X cups the outer petals backwards in depth.
+      const rotation=[(li<2?-.17:-.06)+(rand()-.5)*.07,0,-angle];
+      const petals=rosePetals[Math.floor(rand()*rosePetals.length)];
+      const shift=(rand()-.5)*.08;
+      for(let band=0;band<3;band++){
+        const blend=THREE.MathUtils.clamp(.07+band*.13+li*.024+shift,0,.78);
+        b.add(petals[band],origin,sizes,mix(base,tip,blend),rotation);
+      }
+    }
+  });
+}
+
 function blossom(b,x,y,z,scale,code,tint,shape,rand) {
+  if(code==='rose'){roseBlossom(b,x,y,z,scale,shape,rand);return;}
   const rose=code==='rose', sun=code==='sunflower', lotus=code==='lotus', small=code==='blossom';
   const base=shape.hue || (rose?'#b74455':sun?'#cf8f26':lotus?'#d78398':tint);
   const tip=shape.tip || (rose?'#e48991':sun?'#f2c05d':lotus?'#f2c8cf':'#eed0cf');

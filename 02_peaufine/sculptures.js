@@ -371,10 +371,42 @@ const sculptures = {
     b.rod([0,0,0],[0,1.95,0],.075,.04,brass); b.rod([-.82,1.76,0],[.82,1.76,0],.045,.045,brass);
     for(const s of [-1,1]){const x=s*.75; for(const d of [-.27,.27])b.rod([x,1.73,0],[x+d,.89,0],.018,.018,pale);b.ball([x,.87,0],[.36,.095,.29],brass);}
   },
-  hand(b){
-    b.ball([0,.83,0],[.4,.49,.21],pale);
-    for(let i=0;i<4;i++) {const x=(i-1.5)*.19;b.rod([x,1.03,0],[x*1.23,1.77-Math.abs(i-1)*.1,.05],.092,.066,pale);}
-    b.rod([-.28,.7,0],[-.57,1.18,.05],.12,.068,pale);
+  hand(b,identitySeed,workId){
+    // Connected implicit skin: palm, tapered wrist, five tapered digits and
+    // thumb pad blend into one surface rather than stacked cylinders.
+    const forms=[
+      [0,.70,0,.34,.31,.115], [0,.43,0,.175,.22,.095],
+      [-.22,.78,0,.13,.22,.105],[-.30,.91,0,.12,.11,.09],
+      [-.40,1.00,0,.15,.075,.075],[-.50,1.04,0,.09,.058,.06]
+    ];
+    const fingers=[[-.255,1.39,.29],[-.085,1.48,.37],[.09,1.45,.34],[.26,1.34,.25]];
+    for(const [x,tip,half] of fingers) {
+      forms.push([x,tip-half,0,.058,half+.055,.078]);
+      forms.push([x+(x<0?-.016:.016),tip-.026,.006,.052,.072,.068]);
+    }
+    function addHand(x,y,z,scale,angle){
+      const cos=Math.cos(angle),sin=Math.sin(angle);
+      const at=(p)=>[x+scale*(p[0]*cos-p[1]*sin),y+scale*(p[0]*sin+p[1]*cos),z+scale*p[2]];
+      const batch={colors:b.colors,add:(g,pos,size,color)=>b.add(g,[x,y,z],[scale,scale,scale],color,[0,0,angle])};
+      addOrganicPortrait(batch,forms,[],pale);
+      // Fine rounded nails and palm creases add scale without hard joints.
+      const nail='#d2bfb2',crease='#a9968d';
+      for(const [fx,tip] of fingers) {
+        const c=at([fx+(fx<0?-.016:.016),tip-.040,.073]);
+        b.ball(c,[scale*.039,scale*.050,scale*.009],nail,[0,0,angle]);
+        for(const yy of [tip-.17,tip-.27]) {
+          const pts=[at([fx-.033,yy,.075]),at([fx,yy-.005,.082]),at([fx+.033,yy,.075])];
+          b.path(pts,scale*.004,crease);
+        }
+      }
+      b.path([at([-.20,.69,.110]),at([-.10,.62,.12]),at([.05,.63,.12]),at([.18,.70,.105])],scale*.007,crease);
+      b.path([at([-.18,.84,.10]),at([-.03,.79,.12]),at([.17,.83,.10])],scale*.006,crease);
+    }
+    if(workId==='wix-upload-2025-008') {
+      // The source tattoo depicts two hands reaching towards one another.
+      addHand(-.24,.12,0,.68,-.25);
+      addHand(.30,1.89,0,.68,Math.PI-.25);
+    } else addHand(0,.18,0,1,0);
   },
   plane(b){
     b.ball(center,[.14,.13,.82],silver);
