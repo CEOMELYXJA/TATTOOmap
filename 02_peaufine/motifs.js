@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-5';
-import { addOrganicBody, addOrganicLimb, enhanceAnimal } from './animal-detail.js?v=organic-5';
-import { buildSculpture } from './sculptures.js?v=organic-6';
-import { build2024 } from './motifs-2024.js?v=organic-8';
+import { addOrganicBody, addOrganicLimb, enhanceAnimal } from './animal-detail.js?v=organic-6';
+import { buildSculpture } from './sculptures.js?v=organic-7';
+import { build2024 } from './motifs-2024.js?v=organic-9';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
-} from './prototype-details.js?v=organic-5';
+} from './prototype-details.js?v=organic-6';
 
 // Each stationary body or animated limb is one draw, including all of its colours.
 // Recipes are baked once, then the geometry is shared between encounters.
@@ -399,6 +399,49 @@ function primateOrBear(b,gorilla) {
   }
 }
 
+// Closed, rounded feather volume. Its slightly arched spine and tapered edge
+// remain three-dimensional from both sides as the articulated wings move.
+function flightFeather() {
+  return sharedShape('flight-feather-v2',()=>{
+    const points=[], faces=[], rings=10, sides=10;
+    for(let i=0;i<=rings;i++) {
+      const t=i/rings, width=Math.max(.008,Math.pow(Math.sin(Math.PI*t),.72)*(1-.28*t));
+      for(let j=0;j<=sides;j++) {
+        const a=j*Math.PI*2/sides;
+        points.push(Math.cos(a)*width, t, Math.sin(a)*width*.20+.09*Math.sin(Math.PI*t));
+      }
+    }
+    for(let i=0;i<rings;i++) for(let j=0;j<sides;j++) {
+      const a=i*(sides+1)+j,b=a+sides+1;
+      faces.push(a,b,a+1,a+1,b,b+1);
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    g.setIndex(faces);g.computeVertexNormals();return g;
+  });
+}
+function flightPlume(batch,root,tip,width,color) {
+  const direction=vector(tip).sub(vector(root)), length=direction.length();
+  const orientation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
+  batch.add(flightFeather(),root,[width,length,width],color,identity,orientation);
+}
+function birdBeak(hummingbird) {
+  return sharedShape(hummingbird?'hummingbird-beak-v2':'bird-beak-v2',()=>{
+    const points=[],faces=[],rings=9,sides=12;
+    for(let i=0;i<=rings;i++) {
+      const t=i/rings, r=Math.max(.006,Math.pow(1-t,.82));
+      for(let j=0;j<=sides;j++) {
+        const a=j*Math.PI*2/sides;
+        points.push(Math.cos(a)*r,Math.sin(a)*r*.72-(hummingbird?.10:.48)*t*t,t);
+      }
+    }
+    for(let i=0;i<rings;i++)for(let j=0;j<sides;j++){
+      const a=i*(sides+1)+j,b=a+sides+1;faces.push(a,a+1,b,a+1,b+1,b);
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    g.setIndex(faces);g.computeVertexNormals();return g;
+  });
+}
+
 function flight(b,part,code,variant) {
   const owl=code==='owl', eagle=code==='raptor', dragon=code==='dragon';
   const body=variant==='raven'?'#292b30':variant==='hummingbird'?'#6e4f89':owl?'#917654':dragon?'#506f7e':eagle?'#755a44':'#5d8495';
@@ -418,17 +461,32 @@ function flight(b,part,code,variant) {
       b.rod([s*.18,1.56,.31],[s*.31,1.24,.43],.092,.047,body);
     }
     const wing=part('wing',s,[s*.20,1.75,0]);
-    const outline=dragon?[[0,.16],[s*.71,.65],[s*1.52,.82],[s*1.17,.23],[s*1.06,.36],[s*.79,.01],[s*.62,.17],[s*.25,-.28],[0,-.22]]:
-      [[0,.10],[s*.77,.35],[s*1.59,.58],[s*1.27,.16],[s*.69,-.13],[s*.13,-.24]];
-    wing.poly(outline,.09,[0,0,0],dragon?'#778f9e':body,[-.42,0,0]);
     if(dragon) {
+      const outline=[[0,.16],[s*.71,.65],[s*1.52,.82],[s*1.17,.23],[s*1.06,.36],[s*.79,.01],[s*.62,.17],[s*.25,-.28],[0,-.22]];
+      wing.poly(outline,.09,[0,0,0],'#778f9e',[-.42,0,0]);
       for (const [x,y] of [[1.49,.8],[1.10,.28],[.78,.02],[.28,-.16]]) {
         wing.rod([s*.65,.54,-.08],[s*x,y,.055],.04,.014,body);
       }
     } else {
+      // A rounded leading edge carries individually tapered secondaries and
+      // primaries. Every plume is part of the original moving wing pivot.
+      const mid=new THREE.Color(body).lerp(new THREE.Color(light),.18);
+      wing.ball([s*.53,.14,-.04],[.59,.16,.17],body,[0,0,s*.19]);
+      wing.ball([s*.93,.26,-.12],[.40,.12,.12],mid,[0,0,s*.22]);
+      for(let j=0;j<10;j++) {
+        const x=.10+j*.095, y=.10+j*.024, length=.42+j*.018;
+        const start=[s*x,y,-.025-j*.010], end=[s*(x+.10+j*.016),y-length,-.20-j*.018];
+        flightPlume(wing,start,end,.105+j*.002,j%3?body:mid);
+      }
       for(let j=0;j<7;j++) {
-        const x=.4+j*.162, y=.01+j*.07;
-        wing.ball([s*x,y,-.11-j*.025],[.13,.105,.38-j*.012],j%2?light:body,[.31,s*(.13+j*.07),s*.25]);
+        const x=.80+j*.069, y=.27+j*.026;
+        const start=[s*x,y,-.09-j*.008],end=[s*(x+.25+j*.032),y-.27-j*.027,-.34-j*.022];
+        flightPlume(wing,start,end,.092-j*.004,j%3?body:mid);
+      }
+      // Overlapping coverts soften the transition into the flight feathers.
+      for(let j=0;j<8;j++) {
+        const x=.18+j*.125,y=.17+j*.029;
+        flightPlume(wing,[s*x,y,.055],[s*(x+.12),y-.25,-.07],.075,j%2?mid:body);
       }
     }
   }
@@ -443,8 +501,17 @@ function flight(b,part,code,variant) {
     b.path([[0,1.52,-.54],[.1,1.39,-.98],[.46,1.53,-1.40],[.59,1.77,-1.67]],.09,body);
     for(let j=0;j<6;j++) b.rod([0,1.92-j*.04,.34-j*.17],[0,2.10-j*.055,.25-j*.17],.065,.003,ivory);
   } else {
-    b.rod([0,1.74,.77],[0,1.66,variant==='hummingbird'?1.25:.99],variant==='hummingbird'?.045:.105,.008,variant==='raven'?ink:'#d9a850');
-    for(const side of [-1,0,1]) b.ball([side*.10,1.47,-.74],[.10,.045,.39],body,[-.15,side*.15,0]);
+    const hummingbird=variant==='hummingbird', beakColor=variant==='raven'?ink:'#d9a850';
+    b.add(birdBeak(hummingbird),[0,1.75,.765],[hummingbird?.045:.105,hummingbird?.045:.105,hummingbird?.52:.25],beakColor);
+    // A fan of separate rounded tail feathers replaces the three oval bars.
+    for(let j=-3;j<=3;j++) flightPlume(b,[j*.035,1.47,-.55],[j*.105,1.39,-1.13-Math.abs(j)*.025],.072,body);
+    for(const side of [-1,1]) {
+      const x=side*(owl?.17:.155), eye=owl?.096:.066;
+      b.ball([x,1.85,.817],[eye*.70,owl?.073:.048,.018],owl?'#bb8b43':'#8f7658');
+      b.ball([x,1.85,.833],[eye*.29,owl?.050:.033,.014],ink);
+      b.ball([x-eye*.17,1.872,.846],[.012,.015,.007],ivory);
+      b.path([[x-eye*.78,1.88,.816],[x,1.85+(owl?.10:.075),.82],[x+eye*.78,1.88,.816]],.014,body);
+    }
   }
 }
 
@@ -506,10 +573,10 @@ function fish(ground,part,code,variant){
   const fin=deep?'#a59080':betta?'#c77ba1':'#789baf', y=.85;
   if (code==='seahorse'){
     addOrganicBody('seahorse',variant,b);
-    b.rod([.39,1.49,0],[.60,1.37,0],.094,.061,'#c99252');
+    b.rod([.39,1.49,0],[.60,1.37,0],.094,.061,'#aa9992');
     b.ball([.25,1.56,.13],[.039,.04,.02],ink);
-    b.path([[0,.63,0],[-.18,.42,0],[-.43,.42,0],[-.47,.56,0],[-.37,.62,0],[-.31,.56,0]],.07,'#cd9858');
-    for(let j=0;j<5;j++) b.rod([-.13,1.28-j*.12,0],[-.29,1.31-j*.12,0],.048,.009,'#a97046');
+    b.path([[0,.63,0],[-.18,.42,0],[-.43,.42,0],[-.47,.56,0],[-.37,.62,0],[-.31,.56,0]],.07,'#aa9992');
+    for(let j=0;j<5;j++) b.rod([-.13,1.28-j*.12,0],[-.29,1.31-j*.12,0],.048,.009,'#615358');
     return;
   }
   addOrganicBody(code,variant,b);
