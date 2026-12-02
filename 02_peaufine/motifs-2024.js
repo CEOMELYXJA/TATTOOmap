@@ -329,21 +329,35 @@ function wings(b) {
 }
 
 function scorpion(b) {
-  const shell=0x393a3b, highlight=0x8c8880;
-  // Armoured body and eight jointed legs with two front pincers.
-  addOrganicBody('scorpion','',b);
+  // The reference is a pale, slender scorpion among flowers, rather than a
+  // generic black silhouette. Its armour stays in the existing crawling pivot.
+  const shell=0xa49673, light=0xc3b38c, shade=0x6d624e;
+  const first=b.colors.length;addOrganicBody('scorpion','',b);
+  const coat=new THREE.Color(shell);
+  for(let i=first;i<b.colors.length;i+=3){b.colors[i]=coat.r;b.colors[i+1]=coat.g;b.colors[i+2]=coat.b;}
+  for(let i=0;i<6;i++) {
+    const z=.41-i*.17,w=.28-i*.017;
+    b.path([[-w,.625,z],[0,.66-i*.003,z-.035],[w,.625,z]],.012,shade);
+  }
   for(const side of [-1,1]) {
     for(let i=0;i<4;i++) {
-      const z=.31-i*.23;
-      b.path([[side*.22,.43,z],[side*.55,.55,z-.12],[side*.8,.12,z-.24],[side*1.03,.07,z-.15]],.045,shell);
+      const z=.31-i*.23, end=side*(.93-i*.035);
+      taperedTube(b,[[side*.22,.43,z],[side*.46,.49,z-.06],[side*.65,.33,z-.16],[side*.77,.11,z-.22],[end,.075,z-.13]],.056,.012,shell);
+      b.ball([side*.46,.49,z-.06],[.065,.050,.055],light);
+      b.ball([side*.77,.11,z-.22],[.036,.031,.040],shade);
     }
-    b.path([[side*.2,.5,.64],[side*.52,.42,.88],[side*.77,.46,1.09]],.095,shell);
-    b.ball([side*.84,.46,1.13],[.20,.11,.16],shell);
-    b.rod([side*.85,.46,1.18],[side*1.04,.43,1.31],.07,.008,highlight);
-    b.rod([side*.76,.46,1.23],[side*.77,.44,1.41],.07,.008,highlight);
+    taperedTube(b,[[side*.20,.50,.64],[side*.48,.43,.81],[side*.72,.45,1.02],[side*.82,.46,1.13]],.11,.085,shell);
+    b.ball([side*.83,.46,1.11],[.19,.10,.16],shell);
+    taperedTube(b,[[side*.90,.46,1.16],[side*1.02,.45,1.22],[side*1.10,.43,1.34],[side*1.04,.43,1.39]],.072,.005,light);
+    taperedTube(b,[[side*.75,.46,1.20],[side*.76,.44,1.34],[side*.82,.43,1.42],[side*.88,.43,1.39]],.065,.005,light);
+    b.ball([side*.11,.65,.60],[.025,.018,.022],0x2f2b29);
   }
-  b.path([[0,.48,-.43],[.08,.72,-.70],[.18,1.07,-.78],[.18,1.45,-.70],[.12,1.72,-.43],[.04,1.73,-.18]],.095,shell);
-  b.rod([.04,1.73,-.18],[0,1.49,-.08],.09,.005,highlight);
+  const tail=[[0,.48,-.43],[.08,.72,-.70],[.18,1.07,-.78],[.18,1.45,-.70],[.12,1.72,-.43],[.04,1.73,-.18]];
+  taperedTube(b,tail,.12,.058,shell);
+  for(let i=1;i<5;i++) {
+    const p=tail[i];b.ball(p,[.105-i*.008,.095-i*.006,.105-i*.008],light);
+  }
+  taperedTube(b,[[.04,1.73,-.18],[.02,1.64,-.09],[0,1.48,-.08]],.063,.003,shade);
 }
 
 function reaper(b) {
@@ -380,39 +394,75 @@ function lioness(b) {
   b.path([[-.20,.87,.52],[0,.82,.57],[.20,.87,.52]],.022,ink);
 }
 
+// Thick, rounded palmate antler profile, modelled as a closed 3D object.
+function mooseAntler() {
+  const shape=new THREE.Shape();shape.moveTo(0,0);
+  shape.bezierCurveTo(.15,.05,.16,.20,.30,.29);
+  shape.bezierCurveTo(.37,.34,.40,.42,.42,.57);
+  shape.lineTo(.43,.93);shape.quadraticCurveTo(.49,.75,.53,.61);
+  shape.quadraticCurveTo(.60,.65,.63,.72);shape.lineTo(.70,1.05);
+  shape.quadraticCurveTo(.74,.83,.75,.65);shape.quadraticCurveTo(.82,.65,.86,.71);
+  shape.lineTo(.99,.98);shape.quadraticCurveTo(.99,.70,.97,.57);
+  shape.quadraticCurveTo(1.05,.57,1.09,.61);shape.lineTo(1.18,.78);
+  shape.quadraticCurveTo(1.18,.52,1.09,.38);shape.bezierCurveTo(.96,.22,.68,.13,.43,.11);
+  shape.bezierCurveTo(.24,.09,.17,-.02,0,0);
+  const g=new THREE.ExtrudeGeometry(shape,{depth:.12,bevelEnabled:true,bevelSize:.035,bevelThickness:.035,bevelSegments:3,curveSegments:8});
+  g.computeVertexNormals();return g;
+}
+const palmateAntler=mooseAntler();
 function elk(b) {
-  const coat=0x726d64, dark=0x464641;
+  // The photographed subject is a moose with broad palmate antlers.
+  const coat=0x726d64, dark=0x464641, antler=0xa39a87;
   addOrganicBody('elk','',b);
   for(const side of [-1,1]) {
     for(const x of [-.62,.49]) {
-      b.rod([x,1.05,side*.22],[x-.06,.50,side*.22],.095,.07,coat);
-      b.rod([x-.06,.50,side*.22],[x,.10,side*.22],.07,.045,dark);
-      b.ball([x+.06,.08,side*.22],[.15,.08,.10],dark);
+      taperedTube(b,[[x,1.08,side*.22],[x-.04,.76,side*.22],[x-.06,.51,side*.22],[x-.015,.25,side*.22],[x,.10,side*.22]],.105,.052,coat);
+      for(const toe of [-1,1]) b.ball([x+.05,.09,side*.22+toe*.045],[.14,.075,.047],dark);
     }
-    b.ball([.63,2.22,side*.23],[.12,.20,.10],dark,[side*.2,0,-.4]);
-    b.ball([.91,2.03,side*.23],[.045,.045,.035],ink);
-    // Broad antlers with separately modelled tines.
-    b.path([[.57,2.20,side*.18],[.36,2.48,side*.44],[.21,2.73,side*.71],[.08,2.85,side*.96]],.065,stone);
-    for(let i=0;i<4;i++) {
-      const t=i/3, x=.35-.25*t, z=side*(.43+.49*t), y=2.48+.34*t;
-      b.rod([x,y,z],[x+.10,y+.24+(1-t)*.12,z+side*.06],.052,.006,stone);
-    }
+    // Ears are rounded, hollow-looking volumes rather than sharp extrusions.
+    b.add(feather,[.62,2.12,side*.18],[.13,.34,.07],coat,[side*.18,0,-.38]);
+    b.add(feather,[.64,2.15,side*.25],[.07,.22,.018],0x9a867c,[side*.18,0,-.38]);
+    b.ball([.91,2.03,side*.23],[.060,.055,.039],dark);
+    b.ball([.949,2.04,side*.245],[.027,.027,.019],ink);
+    b.ball([.965,2.054,side*.254],[.009,.009,.006],0xeee7d4);
+    b.path([[.86,2.10,side*.24],[.95,2.11,side*.25],[1.02,2.08,side*.23]],.012,dark);
+    b.add(palmateAntler,[.54,2.19,side*.15],[1,.76,1],antler,[0,-side*Math.PI/2,0]);
+    b.path([[.54,2.19,side*.15],[.45,2.38,side*.32],[.37,2.49,side*.46]],.035,0x766d5d);
   }
+  // Heavy squared muzzle, nostrils and a short dewlap distinguish a moose.
+  b.ball([1.06,1.84,0],[.18,.11,.22],0x5d5953);
+  for(const side of [-1,1])b.ball([1.19,1.88,side*.12],[.027,.020,.025],ink);
+  taperedTube(b,[[.59,1.58,0],[.68,1.34,0],[.71,1.15,0]],.10,.012,coat);
 }
 
 function anubis(b) {
-  const dark=0x34383a, gold=0xb79a5b;
-  // Tall upright jackal ears, elongated muzzle and striped Egyptian collar.
+  // Restrained black-and-grey treatment follows the photographed Anubis tattoo.
+  const dark=0x34383a,mid=0x777574,light=0xb6b0a8;
   addOrganicBody('anubis','',b);
   for(const side of [-1,1]) {
-    b.poly([[0,0],[side*.22,.04],[side*.10,.77]],.18,[side*.23,1.83,-.1],dark);
-    b.poly([[0,0],[side*.09,.03],[side*.055,.48]],.04,[side*.25,1.94,.1],gold);
-    b.ball([side*.22,1.67,.29],[.11,.055,.04],gold);
-    b.ball([side*.23,1.68,.33],[.045,.035,.022],ink);
+    // Three-dimensional upright ear shells with inset inner surfaces.
+    b.add(feather,[side*.22,1.80,-.01],[.18,.76,.14],dark,[0,0,-side*.12]);
+    b.add(feather,[side*.24,1.91,.075],[.085,.52,.035],mid,[0,0,-side*.12]);
+    b.path([[side*.10,1.87,.27],[side*.23,1.91,.29],[side*.38,1.79,.23]],.024,light);
+    b.ball([side*.22,1.67,.30],[.12,.055,.038],mid,[0,0,-side*.13]);
+    b.ball([side*.23,1.68,.33],[.047,.031,.022],ink);
+    b.ball([side*.245,1.69,.349],[.012,.009,.005],0xe7e1d6);
+    // Curved hanging headdress with engraved alternating bands.
+    taperedTube(b,[[side*.38,1.65,-.02],[side*.52,1.35,.01],[side*.58,.94,.05],[side*.69,.46,.08]],.13,.105,mid);
+    for(let i=0;i<5;i++) {
+      const y=1.46-i*.19,x=side*(.46+i*.043);
+      b.path([[x-side*.105,y,.105],[x,y-.015,.14],[x+side*.10,y,.105]],.018,dark);
+    }
+    b.path([[side*.12,1.70,.35],[side*.19,1.49,.42],[side*.12,1.36,.54]],.014,light);
   }
   b.ball([0,1.34,.72],[.14,.10,.08],ink);
-  b.poly([[-.55,0],[-.74,-.55],[0,-.77],[.74,-.55],[.55,0]],.23,[0,1.09,-.12],gold);
-  for(let i=0;i<3;i++)b.path([[-.52-i*.04,.99-i*.14,.14],[0,.79-i*.14,.18],[.52+i*.04,.99-i*.14,.14]],.035,dark);
+  b.path([[-.17,1.18,.58],[0,1.12,.63],[.17,1.18,.58]],.012,light);
+  // Sculpted collar layers remain curved around the bust, not a flat plaque.
+  for(let i=0;i<4;i++) {
+    const r=.42+i*.095,y=1.06-i*.12;
+    b.path([[-r,y,.08],[-r*.62,y-.15,.19],[0,y-.24,.26],[r*.62,y-.15,.19],[r,y,.08]],.055,i%2?dark:mid);
+  }
+  b.path([[-.08,1.81,.29],[0,1.93,.30],[.08,1.81,.29],[0,1.73,.33],[-.08,1.81,.29]],.014,light);
 }
 
 function windmill(b) {

@@ -3,10 +3,8 @@ const touchDetail=typeof globalThis.matchMedia==='function' && globalThis.matchM
 
 // Rounded, genuinely three-dimensional petal shells. Three short bands allow
 // a soft colour transition without a texture, transparent card or extra draw.
-function makePetalBand(from,to,variation) {
-  const vertices=[], normals=[], indices=[], rows=touchDetail?4:6, columns=touchDetail?8:12;
+function petalPoint(t,u,variation,back=false) {
   const phase=variation*1.71;
-  function point(t,u,back) {
     const sinT=Math.sin(Math.PI*t);
     const width=Math.pow(Math.max(0,sinT),.68)*(.84+.16*t);
     // Small asymmetries, a curled lip and shallow lengthwise ribs turn each
@@ -17,7 +15,10 @@ function makePetalBand(from,to,variation) {
     const ribs=.009*Math.cos(u*12+phase)*sinT*(1-u*u);
     const shell=(back?-.020:.020)*sinT*(1-u*u);
     return new THREE.Vector3(u*width+skew,t,.12*sinT+.13*t*t+.075*bowl+ripple+ribs+shell);
-  }
+}
+function makePetalBand(from,to,variation) {
+  const vertices=[], normals=[], indices=[], rows=touchDetail?5:8, columns=touchDetail?8:14;
+  const point=(t,u,back)=>petalPoint(t,u,variation,back);
   for(let back=0;back<2;back++) for(let row=0;row<=rows;row++) {
     const t=from+(to-from)*row/rows;
     for(let col=0;col<=columns;col++) {
@@ -47,13 +48,20 @@ const petalShapes=Array.from({length:4},(_,variation)=>[
 ]);
 
 // A folded leaf shell with a raised centre, built along local +Y.
+function leafPoint(t,u,back=false) {
+  const s=Math.sin(Math.PI*t), w=Math.pow(Math.max(0,s),.82);
+  const fold=.12*s*(1-u*u)+.13*t*t;
+  const fineRibs=.006*Math.cos(t*27-Math.abs(u)*8)*s*(1-u*u);
+  return new THREE.Vector3(u*w*(1+.015*Math.sin(t*17)*u*u),t,
+    fold+fineRibs+(back?-.015:.015)*w);
+}
 function makeLeaf() {
-  const p=[],ix=[],rows=touchDetail?7:10,cols=touchDetail?4:6;
+  const p=[],ix=[],rows=touchDetail?9:16,cols=touchDetail?6:10;
   for(let back=0;back<2;back++) for(let y=0;y<=rows;y++) {
-    const t=y/rows,w=Math.pow(Math.sin(Math.PI*t),.82);
+    const t=y/rows;
     for(let x=0;x<=cols;x++) {
       const u=x/cols*2-1;
-      p.push(u*w,t,.12*Math.sin(Math.PI*t)*(1-u*u)+.13*t*t+(back?-.015:.015)*w);
+      const point=leafPoint(t,u,back); p.push(point.x,point.y,point.z);
     }
   }
   const layer=(rows+1)*(cols+1);
@@ -116,15 +124,14 @@ function leaf(b,start,end,width,color) {
   // Follow the curved shell in its own frame so the raised veins stay on the
   // leaf when it tilts in any direction. Small palm leaflets stay lightweight.
   const point=(t,u)=>{
-    const w=Math.pow(Math.sin(Math.PI*t),.82);
-    const local=new THREE.Vector3(u*w*width,t*len,
-      (.12*Math.sin(Math.PI*t)*(1-u*u)+.13*t*t+.015*w)*width*.65+.006);
+    const local=leafPoint(t,u).multiply(new THREE.Vector3(width,len,width*.65));
+    local.z+=.004;
     return local.applyQuaternion(q).add(a).toArray();
   };
   const veinColor=mix(color,'#d9ddae',.22);
   b.path([point(.04,0),point(.5,0),point(.96,0)],Math.max(.0025,width*.018),veinColor);
   if(len>.42){
-    for(const t of [.34,.56,.75]) for(const side of [-1,1]){
+    for(const t of [.22,.38,.54,.70]) for(const side of [-1,1]){
       b.path([point(t,0),point(t+.08,side*.42),point(t+.13,side*.78)],
         Math.max(.0018,width*.010),veinColor);
     }
@@ -169,7 +176,7 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
   const rose=code==='rose', sun=code==='sunflower', lotus=code==='lotus', small=code==='blossom';
   const base=shape.hue || (rose?'#b74455':sun?'#cf8f26':lotus?'#d78398':tint);
   const tip=shape.tip || (rose?'#e48991':sun?'#f2c05d':lotus?'#f2c8cf':'#eed0cf');
-  const layers=shape.layers || (rose?3:lotus?2:sun?2:1);
+  const layers=shape.layers || (rose?3:lotus?3:sun?2:1);
   const count=shape.petals || (rose?10:sun?17:lotus?10:small?5:7);
   for(let layer=0;layer<layers;layer++) {
     const n=Math.max(4,count-layer*(rose?2:1));
@@ -184,23 +191,38 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
       const shapeIndex=Math.floor(rand()*petalShapes.length), variation=(rand()-.5)*.08;
       for(let band=0;band<3;band++)
         b.add(petalShapes[shapeIndex][band],origin,sizes,mix(base,tip,THREE.MathUtils.clamp(.12+band*.12+variation,0,1)),rotation);
-      // Fine organic grooves, strongest at the base, follow the petal face.
-      if(!rose && i%2===0 && scale>.38){
-        const r0=spread+.08*scale,r1=spread+length*.72;
-        b.path([[x+Math.sin(angle)*r0,y+Math.cos(angle)*r0*.82,z+.065*scale],
-          [x+Math.sin(angle)*r1,y+Math.cos(angle)*r1*.82,z+.14*scale]],.0045*scale,mix(base,tip,.58));
+      // Trace the actual curved shell, in its own frame, rather than drawing
+      // straight lines in world space that can float above tilted petals.
+      if(i%2===0 && scale>.38){
+        const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation));
+        const offset=new THREE.Vector3(...origin),size=new THREE.Vector3(...sizes);
+        const rib=(u,t)=>{
+          const p=petalPoint(t,u,shapeIndex).multiply(size);p.z+=.003*scale;
+          return p.applyQuaternion(q).add(offset).toArray();
+        };
+        const veins=touchDetail?[0]:[-.38,0,.38];
+        for(const u of veins) b.path([rib(u*.2,.14),rib(u*.7,.38),rib(u,.65),rib(u*.7,.88)],
+          .0018*scale,mix(base,tip,.46));
       }
     }
   }
   const center=shape.blackwork?'#87827d':sun?'#704d2e':rose?mix(base,tip,.18):'#be9d64';
   b.ball([x,y+.015*scale,z+.12*scale],[scale*(sun?.20:.10),scale*(sun?.18:.095),.11*scale],center);
   if(!rose){
-    const num=sun?42:12;
+    const num=sun?(touchDetail?64:104):12;
     for(let i=0;i<num;i++){
-      const a=i*2.399963,r=(sun?.024:.019)*Math.sqrt(i)*scale;
+      const a=i*2.399963,r=(sun?.168*Math.sqrt((i+.5)/num):.019*Math.sqrt(i))*scale;
       const sx=x+Math.cos(a)*r,sy=y+Math.sin(a)*r*.85;
-      b.rod([sx,sy,z+.14*scale],[sx,sy+.045*scale,z+.19*scale],.004*scale,.003*scale,center);
-      b.add(antherGeometry,[sx,sy+.045*scale,z+.19*scale],[.012*scale,.012*scale,.012*scale],mix(center,'#e9d29b',.5));
+      if(sun){
+        // A convex, densely packed seed head; the relief follows the disc.
+        const localR=r/(.20*scale), depth=.12+.108*Math.sqrt(Math.max(0,1-localR*localR));
+        const seed=mix(center,shape.blackwork?'#c4bdb2':'#c6a56e',.16+(i%5)*.055);
+        b.add(antherGeometry,[sx,sy+.015*scale,z+depth*scale],
+          [.013*scale,.013*scale,.009*scale],seed);
+      } else {
+        b.rod([sx,sy,z+.14*scale],[sx,sy+.045*scale,z+.19*scale],.004*scale,.003*scale,center);
+        b.add(antherGeometry,[sx,sy+.045*scale,z+.19*scale],[.012*scale,.012*scale,.012*scale],mix(center,'#e9d29b',.5));
+      }
     }
   }
 }
