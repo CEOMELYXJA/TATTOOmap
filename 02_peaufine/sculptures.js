@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicPortrait } from './portrait-detail.js?v=organic-5';
+import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-7';
 import { sculptHeart, sculptLips, sculptSails, sculptPlaneWings } from './sculptural-forms.js?v=volume-2';
 
 // Three-dimensional ornaments for tattoos with symbolic, human or object motifs.
@@ -8,6 +8,30 @@ const brass = 0xc59b54, pale = 0xf1dfb4, ink = 0x303340, silver = 0xa9c6c8;
 const coral = 0xb45351, wood = 0x805438;
 const tau = Math.PI * 2;
 const center = [0, 1, 0];
+
+// Reusable, curved three-dimensional surfaces for crafted tattoo subjects.
+// Their meshes are baked into the existing artwork batch, preserving selection.
+function roundedSolid(width,height,depth,radius) {
+  const x=-width/2,y=-height/2,r=Math.min(radius,width/2,height/2),shape=new THREE.Shape();
+  shape.moveTo(x+r,y);shape.lineTo(x+width-r,y);shape.quadraticCurveTo(x+width,y,x+width,y+r);
+  shape.lineTo(x+width,y+height-r);shape.quadraticCurveTo(x+width,y+height,x+width-r,y+height);
+  shape.lineTo(x+r,y+height);shape.quadraticCurveTo(x,y+height,x,y+height-r);
+  shape.lineTo(x,y+r);shape.quadraticCurveTo(x,y,x+r,y);
+  const g=new THREE.ExtrudeGeometry(shape,{depth:depth*.82,bevelEnabled:true,bevelSegments:3,
+    bevelSize:Math.min(.025,r*.28),bevelThickness:depth*.09,curveSegments:8,steps:1});
+  g.translate(0,0,-depth*.41);g.computeVertexNormals();return g;
+}
+const cassetteShell=roundedSolid(1.98,1.20,.38,.13);
+const cassetteInset=roundedSolid(1.67,.63,.055,.10);
+const cassetteLabel=roundedSolid(1.31,.24,.025,.035);
+const balanceBowl=new THREE.LatheGeometry([
+  new THREE.Vector2(.025,-.105),new THREE.Vector2(.12,-.10),new THREE.Vector2(.23,-.075),
+  new THREE.Vector2(.31,-.035),new THREE.Vector2(.35,.025),new THREE.Vector2(.35,.050),
+  new THREE.Vector2(.31,.030),new THREE.Vector2(.23,-.005),new THREE.Vector2(.12,-.035),
+  new THREE.Vector2(.025,-.045)
+],32);
+const balanceRim=new THREE.TorusGeometry(.35,.014,8,36);
+const helmetCrown=new THREE.SphereGeometry(1,36,22,0,Math.PI*2,0,Math.PI*.57);
 
 function heart(b) {
   sculptHeart(b,coral);
@@ -186,18 +210,22 @@ function photographedFace(b,workId) {
   const cavities=isSkull?[[eyeX,eyeY,.41,.13,.11,.18]]:[];
   // Forehead, bridge and nose are one surface; a softer chin establishes age
   // and silhouette without a collection of floating facial spheres.
-  addOrganicPortrait(b,[[0,1.23,.015,width,height,.405],
-    [0,1.205,.420,.080,.240,.155], [0,1.09,.485,.072,.072,.070],
-    [0,.81,.06,width*.72,.27,.36]],cavities,skin,
-    isSkull?{sideColour:paleBone}:isTiger?{sideColour:'#c78c50'}:{});
+  addSculptedFace(b,width,height,skin,
+    isSkull?{sideColour:paleBone}:isTiger?{sideColour:'#c78c50'}:isMan?{beardColour:'#45413e'}:{});
   if(isElder) {
     b.ball([0,1.36,-.23],[.74,.94,.32],hair);
     for(const side of [-1,1])b.path([[side*.44,1.91,.02],[side*.67,1.61,.03],[side*.61,.75,.09]],.12,hair);
   } else {
-    // The male has short, swept-up hair; the others have longer dark hair.
-    b.ball([0,1.72,-.17],[width*1.10,.43,.33],hair);
-    if(!isMan) for(const side of [-1,1])
-      b.path([[side*.42,1.81,-.02],[side*.59,1.46,0],[side*.62,.70,.04]],.10,hair);
+    // The man's short hair sits close to the scalp; longer hair retains the
+    // silhouette of the corresponding photographed subjects.
+    if(isMan) {
+      const cap=new THREE.SphereGeometry(1,48,28,0,Math.PI*2,0,Math.PI*.47);
+      b.add(cap,[0,1.69,-.08],[width*1.02,.27,.38],hair);cap.dispose();
+    } else {
+      b.ball([0,1.72,-.17],[width*1.10,.43,.33],hair);
+      for(const side of [-1,1])
+        b.path([[side*.42,1.81,-.02],[side*.59,1.46,0],[side*.62,.70,.04]],.10,hair);
+    }
   }
   portraitHair(b,isMan?'man':isElder?'elder':isTiger?'tiger':'skull');
   for(const side of [-1,1]) {
@@ -208,6 +236,12 @@ function photographedFace(b,workId) {
     }
     if(isElder) {
       b.path([[side*(eyeX-.10),eyeY,.40],[side*eyeX,eyeY-.025,.425],[side*(eyeX+.10),eyeY,.39]],.018,inkLine);
+    } else if(isMan) {
+      // Half-closed eyes and understated highlights match the smiling portrait.
+      b.ball([side*eyeX,eyeY,.347],[.092,.029,.022],'#aaa29c');
+      b.ball([side*eyeX,eyeY,.367],[.026,.025,.010],'#55504d');
+      b.ball([side*eyeX,eyeY,.377],[.012,.020,.006],inkLine);
+      b.ball([side*(eyeX-.008),eyeY+.008,.383],[.004,.005,.003],'#d8d1c8');
     } else {
       b.ball([side*eyeX,eyeY,.37],[.105,.052,.06],'#d5cec0');
       b.ball([side*eyeX,eyeY,.427],[.038,.041,.015],isTiger?'#6b9b78':'#514d48');
@@ -215,20 +249,37 @@ function photographedFace(b,workId) {
       b.ball([side*(eyeX-.012),eyeY+.016,.449],[.008,.010,.005],'#f1eee3');
     }
     if(!isElder) {
-      b.path([[side*(eyeX-.10),eyeY+.012,.407],[side*eyeX,eyeY+.057,.413],
-        [side*(eyeX+.10),eyeY+.008,.37]],.009,isTiger?'#846b5d':'#78716b');
-      b.path([[side*(eyeX-.085),eyeY-.025,.402],[side*eyeX,eyeY-.050,.41],
-        [side*(eyeX+.085),eyeY-.020,.37]],.006,isTiger?'#a27a69':'#8f8780');
+      const depth=isMan?.373:.407, thick=isMan?.005:.009;
+      b.path([[side*(eyeX-.095),eyeY+.004,depth],[side*eyeX,eyeY+(isMan?.030:.057),depth+.006],
+        [side*(eyeX+.095),eyeY+.004,depth-.025]],thick,isMan?'#655d59':isTiger?'#846b5d':'#78716b');
+      b.path([[side*(eyeX-.080),eyeY-.018,depth],[side*eyeX,eyeY-(isMan?.030:.050),depth+.005],
+        [side*(eyeX+.080),eyeY-.016,depth-.025]],isMan?.004:.006,isMan?'#8d8079':isTiger?'#a27a69':'#8f8780');
     }
-    b.path([[side*.09,eyeY+.14,.38],[side*eyeX,eyeY+.18,.36],[side*.40,eyeY+.12,.25]],isMan?.016:.012,hair);
+    if(!isMan) b.path([[side*.09,eyeY+.14,.38],[side*eyeX,eyeY+.18,.36],[side*.40,eyeY+.12,.25]],.012,hair);
     if(isElder)for(let i=0;i<2;i++)b.path([[side*.13,eyeY-.10-i*.04,.39],[side*.27,eyeY-.12-i*.04,.37],[side*.38,eyeY-.07-i*.04,.28]],.008,'#77736e');
   }
-  if(isMan||isElder) {
-    // Beard follows the jaw and is textured with short, curved strands.
-    const beard=isElder?'#88847e':'#454343', y=isElder?.62:.70;
-    b.ball([0,y,.08],[isElder?.49:.43,isElder?.38:.25,.35],beard);
+  if(isElder) {
+    // The older subject's long beard remains distinct from the short beard.
+    b.ball([0,.62,.08],[.49,.38,.35],'#88847e');
     for(const side of [-1,1])b.path([[side*.035,1.035,.46],[side*.13,1.025,.46],
-      [side*.24,1.00,.42]],isElder?.018:.014,beard);
+      [side*.24,1.00,.42]],.018,'#88847e');
+  }
+  if(isMan) {
+    // Hundreds of fine individual eyebrow and moustache hairs sit close to
+    // the surface, instead of two dark tubular strokes.
+    const strands=[], rand=identityFactors(17419);
+    for(const side of [-1,1]) {
+      for(let j=0;j<115;j++) {
+        const x=.12+rand()*.26, y=1.565+.035*Math.sin((x-.12)/.26*Math.PI)+(rand()-.5)*.024;
+        const z=.35-.11*(x/.45)**2, dx=.014+rand()*.015;
+        strands.push([[side*x,y,z],[side*(x+dx*.5),y+.012,z-.002],[side*(x+dx),y+.015,z-.004],.0014+rand()*.001]);
+      }
+      for(let j=0;j<90;j++) {
+        const x=.018+rand()*.19, y=1.02+rand()*.035,z=.465-.09*(x/.25)**2;
+        strands.push([[side*x,y,z],[side*(x+.008),y-.015,z+.002],[side*(x+.014),y-.025,z-.003],.001+rand()*.001]);
+      }
+    }
+    portraitStrands(b,strands,'#514b48');
   }
   if(isTiger) for(let i=0;i<5;i++){
     const y=1.83-i*.11;
@@ -242,14 +293,51 @@ function photographedFace(b,workId) {
     // The lips and nostrils sit on the outside of the continuous facial
     // surface. Their small sculpted volumes remain visible under scene light.
     b.path([[-.20,.97+smile,.465],[-.11,.956+smile*.4,.515],
-      [0,.952+smile*.3,.535],[.11,.956+smile*.4,.515],[.20,.97+smile,.465]],.012,inkLine);
-    b.path([[-.14,.927,.49],[0,.918,.525],[.14,.927,.49]],.014,isTiger?'#9b6b62':'#8a7e77');
+      [0,.952+smile*.3,.535],[.11,.956+smile*.4,.515],[.20,.97+smile,.465]],isMan?.006:.012,isMan?'#6e615c':inkLine);
+    b.path([[-.14,.927,.49],[0,.918,.525],[.14,.927,.49]],isMan?.006:.014,isTiger?'#9b6b62':'#8a7e77');
     for(const side of [-1,1]) {
       b.ball([side*.052,1.075,.552],[.016,.008,.006],'#756c68');
       b.path([[side*.028,1.068,.550],[side*.052,1.060,.545],[side*.075,1.077,.53]],.005,isTiger?'#956a5b':'#817772');
     }
   }
   return true;
+}
+
+// Distinct sculpted green character based on the original tattoo: swept tuft,
+// narrowed eyes and an expressive curved muzzle instead of a generic head.
+function greenCharacter(b) {
+  const green='#788f54', light='#a0af72', dark='#425540', stroke='#303e30';
+  const shapes=[[0,1.19,0,.55,.68,.35],[0,.89,.08,.43,.32,.30],
+    [-.29,1.04,.20,.22,.18,.16],[.29,1.04,.20,.22,.18,.16],
+    [0,1.13,.29,.20,.15,.13]];
+  addOrganicPortrait(b,shapes,[],green);
+  for(const side of [-1,1]) {
+    const x=side*.25;
+    b.ball([x,1.42,.315],[.13,.072,.040],'#d6c785',[0,0,side*-.22]);
+    b.ball([x,1.42,.354],[.035,.045,.014],dark);
+    b.ball([x+side*.007,1.43,.367],[.011,.015,.007],'#1f2920');
+    b.ball([x-side*.010,1.44,.373],[.007,.009,.004],'#f4e9be');
+    b.path([[side*.09,1.48,.36],[side*.23,1.47,.37],[side*.40,1.52,.28]],.035,green);
+    b.path([[side*.06,1.57,.32],[side*.23,1.63,.34],[side*.43,1.67,.23]],.055,dark);
+    b.path([[side*.14,1.62,.34],[side*.30,1.69,.29],[side*.46,1.74,.17]],.018,light);
+    b.ball([side*.49,1.18,.035],[.10,.18,.08],green,[0,0,side*-.25]);
+  }
+  b.ball([0,1.18,.41],[.13,.09,.06],dark);
+  b.path([[-.39,1.04,.275],[-.28,.92,.36],[0,.86,.41],[.28,.92,.36],[.39,1.04,.275]],.030,stroke);
+  b.path([[-.28,.86,.29],[0,.78,.35],[.28,.86,.29]],.016,light);
+  for(const side of [-1,1])b.path([[side*.33,1.06,.27],[side*.42,1.10,.22],[side*.46,1.17,.16]],.018,dark);
+  // Raised hair ridges with many fine, tapering 3D strands follow the swept crest.
+  const hair=[];const rand=identityFactors(8675309);
+  for(let i=0;i<530;i++) {
+    const u=rand(),x=(rand()-.5)*.90,z=-.02+rand()*.21;
+    const y=1.68+.11*Math.cos(x*2), length=.25+.38*u;
+    hair.push([[x,y,z],[x-.06,y+length*.55,z+.035],[x-.13-u*.10,y+length,z-.015],.0025+rand()*.003]);
+  }
+  portraitStrands(b,hair,dark);
+  for(let j=0;j<6;j++) {
+    const x=-.37+j*.145;
+    b.path([[x,1.72,.03],[x-.05,1.94,.04],[x-.16,2.13+(j%3)*.08,0]],.028,green);
+  }
 }
 
 function face(b,green=false,identitySeed,workId) {
@@ -325,7 +413,7 @@ function lips(b) {
 
 const sculptures = {
   heart, skull, web, eye, compass, lettering, lips, tribal,
-  face: (b,seed,workId)=>face(b,false,seed,workId), greenfigure: b=>face(b,true),
+  face: (b,seed,workId)=>face(b,false,seed,workId), greenfigure: b=>greenCharacter(b),
   symbols(b,seed) {
     const random=identityFactors(seed), count=4+Math.floor(random()*3);
     for(let i=0;i<count;i++) {
@@ -367,22 +455,75 @@ const sculptures = {
     addOrganicPortrait(b,[[0,1.03,0,1,1,.24]],[[.75,1.19,0,.88,.90,.50]],pale);
   },
   paw(b) {
-    b.ball([0,.77,0],[.5,.38,.15],ink);
-    for(let i=0;i<4;i++){const a=(i-1.5)*.48;b.ball([Math.sin(a)*.78,.91+Math.cos(a)*.56,0],[.16,.21,.13],ink,[0,0,-a]);}
+    // A single connected cushion with rounded toes, readable from all sides.
+    const shapes=[[0,.77,0,.45,.33,.16],[-.32,1.16,0,.16,.20,.14],[-.11,1.30,0,.15,.21,.14],
+      [.12,1.30,0,.15,.21,.14],[.33,1.16,0,.16,.20,.14]];
+    addOrganicPortrait(b,shapes,[],'#343238');
+    b.path([[-.31,.71,.145],[-.18,.59,.165],[0,.56,.17],[.18,.59,.165],[.31,.71,.145]],.012,'#666067');
+    for(const x of [-.32,-.11,.12,.33]) {
+      const y=Math.abs(x)>.2?1.16:1.30;
+      b.path([[x-.075,y,.13],[x,y-.09,.158],[x+.075,y,.13]],.009,'#615b60');
+    }
   },
   helmet(b) {
-    b.ball([0,1.23,0],[.63,.64,.51],0x947353);
-    b.ball([0,1.14,.41],[.48,.31,.16],ink);
-    b.path([[-.55,1.28,.31],[-.27,1.4,.55],[0,1.31,.6],[.29,1.4,.55],[.55,1.28,.31]],.065,brass);
-    b.rod([0,1.4,.55],[0,.86,.55],.085,.04,brass);
-    for (const side of [-1,1]) b.poly([[-.16,.2],[.16,.25],[.14,-.4],[-.1,-.56]],.11,[side*.47,1,.31],brass,[0,side*.32,side*-.15]);
-    b.poly([[-.61,-.12],[-.41,.41],[0,.6],[.48,.34],[.62,-.23],[.15,.1],[-.32,.1]],.15,[0,1.74,0],coral,[0,Math.PI/2,0]);
+    // Sculpted warrior bust: rounded crown, cheek guards and a raised crest.
+    const bronze='#8d786a',light='#b39d87',dark='#3b3739';
+    addOrganicPortrait(b,[[0,1.16,.02,.43,.58,.34],[-.18,.91,.12,.20,.18,.20],
+      [.18,.91,.12,.20,.18,.20]],[], '#81716a');
+    b.add(helmetCrown,[0,1.52,0],[.60,.59,.48],bronze);
+    b.path([[-.58,1.40,.12],[-.48,1.47,.35],[-.26,1.53,.47],[0,1.52,.51],
+      [.26,1.53,.47],[.48,1.47,.35],[.58,1.40,.12]],.035,light);
+    for(const side of [-1,1]) {
+      // Swept three-dimensional bronze cheek guards, rims and rivets.
+      b.path([[side*.51,1.42,.22],[side*.51,1.23,.34],[side*.43,.96,.39],
+        [side*.29,.79,.34],[side*.25,1.00,.41]],.070,bronze);
+      b.path([[side*.48,1.42,.29],[side*.42,1.20,.40],[side*.33,.98,.43]],.014,light);
+      b.ball([side*.47,1.29,.36],[.038,.038,.023],light);
+      b.path([[side*.20,1.31,.355],[side*.28,1.34,.34],[side*.36,1.30,.28]],.017,dark);
+    }
+    b.path([[0,1.52,.50],[0,1.32,.52],[0,1.02,.49]],.052,bronze);
+    b.path([[-.28,.91,.27],[-.19,.78,.31],[0,.73,.34],[.19,.78,.31],[.28,.91,.27]],.10,dark);
+    // Curving 3D crest fibres suggest the comb in the source tattoo.
+    for(let j=0;j<55;j++) {
+      const z=(j/54-.5)*.28,shift=Math.sin(j*2.37)*.012;
+      b.path([[-.42,1.72,z],[-.32,1.98,z],[-.04,2.18+shift,z],
+        [.27,2.10+shift,z],[.48,1.82,z]],.010+(j%3)*.002,j%4?'#534a48':'#a8574d');
+    }
+    for(const side of [-1,1]) {
+      b.path([[side*.48,.83,.06],[side*.67,.70,.01],[side*.83,.42,-.01]],.08,bronze);
+      b.path([[side*.48,.83,.16],[side*.66,.73,.18],[side*.79,.52,.16]],.019,light);
+    }
   },
   cassette(b) {
-    b.box(center,[1.98,1.18,.42],ink);
-    b.box([0,1.17,.23],[1.57,.50,.06],silver);
-    for(const x of [-.49,.49]) {b.ring([x,1.17,.31],.18,.045,pale); b.ball([x,1.17,.27],[.12,.12,.025],ink);}
-    b.path([[-.62,.45,0],[-.79,.23,.08],[-.33,.09,.19],[.31,.26,.09],[.81,.03,.04]],.04,wood);
+    // Three-dimensional shell, inset reels and a loose curved ribbon echo the
+    // photographed cassette without turning it into a flat image.
+    const body='#45434a',edge='#a5a0a0',label='#c6bdb1',dark='#24252a';
+    b.add(cassetteShell,[0,1.02,0],[1,1,1],body);
+    b.add(cassetteInset,[0,1.17,.215],[1,1,1],'#797777');
+    b.add(cassetteLabel,[0,.95,.257],[1,1,1],label);
+    for(const x of [-.48,.48]) {
+      b.ball([x,1.22,.255],[.245,.245,.035],dark);
+      b.ring([x,1.22,.294],.205,.023,edge);
+      b.ring([x,1.22,.299],.105,.020,label);
+      for(let j=0;j<6;j++) {
+        const a=j*tau/6;
+        b.ball([x+.073*Math.cos(a),1.22+.073*Math.sin(a),.304],[.018,.018,.009],dark);
+      }
+    }
+    for(const side of [-1,1])for(const y of [.56,1.49]) {
+      b.ball([side*.83,y,.215],[.035,.035,.014],edge);
+      b.rod([side*.815,y-.011,.232],[side*.845,y+.011,.232],.005,.005,dark);
+    }
+    b.path([[-.72,.61,.16],[-.53,.55,.20],[0,.53,.22],[.53,.55,.20],[.72,.61,.16]],.014,edge);
+    for(let j=0;j<4;j++)b.path([[-.49,.91+j*.035,.279],[.49,.91+j*.035,.279]],.004,'#857c76');
+    b.path([[-.61,.47,.08],[-.78,.27,.13],[-.49,.09,.24],[.02,.11,.18],
+      [.57,.28,.09],[.88,.13,.04],[.80,-.02,.08]],.032,'#6c5951');
+    // Small raised hexagonal details allude to the surrounding honeycomb.
+    for(const side of [-1,1])for(let j=0;j<3;j++) {
+      const x=side*(.90+j*.18),y=.87+j*.22;
+      const pts=Array.from({length:7},(_,k)=>[x+.11*Math.cos(k*tau/6),y+.11*Math.sin(k*tau/6),-.13]);
+      b.path(pts,.009,edge);
+    }
   },
   sailboat(b) {
     b.poly([[-1,.03],[-.72,-.32],[.56,-.36],[1.02,.08]],.43,[0,.42,0],wood);
@@ -398,8 +539,25 @@ const sculptures = {
     b.rod([-.5,1.58,0],[.52,1.78,0],.10,.10,brass);
   },
   scales(b) {
-    b.rod([0,0,0],[0,1.95,0],.075,.04,brass); b.rod([-.82,1.76,0],[.82,1.76,0],.045,.045,brass);
-    for(const s of [-1,1]){const x=s*.75; for(const d of [-.27,.27])b.rod([x,1.73,0],[x+d,.89,0],.018,.018,pale);b.ball([x,.87,0],[.36,.095,.29],brass);}
+    // Curved, double-sided pans hang from a slender sculptural beam.
+    const metal='#aa987b',highlight='#d2c0a0',dark='#625d59';
+    b.rod([0,.15,0],[0,1.91,0],.065,.035,metal);
+    b.ball([0,1.92,0],[.085,.085,.085],highlight);
+    b.path([[-.86,1.73,0],[-.48,1.80,0],[0,1.85,0],[.48,1.80,0],[.86,1.73,0]],.039,metal);
+    b.ring([0,1.79,.025],.105,.016,highlight);
+    for(const side of [-1,1]) {
+      const x=side*.74;
+      b.ball([x,1.75,0],[.055,.055,.055],highlight);
+      for(let j=0;j<3;j++) {
+        const a=j*tau/3,dx=.28*Math.cos(a),dz=.25*Math.sin(a);
+        b.path([[x,1.70,0],[x+dx*.48,1.32,dz*.48],[x+dx,.91,dz]],.012,metal);
+      }
+      b.add(balanceBowl,[x,.88,0],[1,1,1],metal);
+      b.add(balanceRim,[x,.93,0],[1,1,1],highlight,[Math.PI/2,0,0]);
+      b.ball([x,.76,0],[.035,.045,.035],dark);
+      b.path([[x,.74,.01],[x-side*.045,.67,.01],[x,.60,.01],[x+side*.045,.67,.01],[x,.74,.01]],.009,metal);
+    }
+    b.path([[-.22,.15,0],[0,.22,.03],[.22,.15,0]],.028,metal);
   },
   hand(b,identitySeed,workId){
     // Connected implicit skin: palm, tapered wrist, five tapered digits and

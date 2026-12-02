@@ -2,8 +2,15 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-14';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-19';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
+import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
+import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=1';
+import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?v=1';
+import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
+import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=1';
+import { installDetailedRose } from './rose-asset.js?v=3';
+import { installUniqueSkull } from './skull-assets.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
@@ -520,6 +527,13 @@ function refreshMotifs() {
       group.userData.artIndex = point.index;
       installPhotographicSkull(group, works[point.index]);
       installAnimatedCat(group, works[point.index]);
+      installAnimatedCrow(group, works[point.index]);
+      installAnimatedPug(group, works[point.index]);
+      installAnimatedDragon(group, works[point.index]);
+      installAnimatedOwl(group, works[point.index]);
+      installAnimatedTiger(group, works[point.index]);
+      installDetailedRose(group, works[point.index]);
+      installUniqueSkull(group, works[point.index]);
       group.userData.campfireCompanion = Boolean(point.campfire);
       group.position.set(point.x, point.y, point.z);
       // Turn each principal motif toward the center of its clearing.
@@ -739,6 +753,11 @@ function animateDecor(t){
     const animationTime = prefersReducedMotion.matches ? 0 : t;
     animateMotif(group, animationTime, camera.position);
     updateDetailedAnimations(group, animationTime);
+    updateCrowAnimation(group, animationTime);
+    updatePugAnimation(group, animationTime);
+    updateDragonAnimation(group, animationTime);
+    updateOwlAnimation(group, animationTime);
+    updateTigerAnimation(group, animationTime);
   }
   const attr=fleckGeo.attributes.position;for(let i=0;i<flecks.length;i++)attr.setY(i,flecks[i].y+Math.sin(t*.85+flecks[i].offset)*.38);attr.needsUpdate=true;
 }

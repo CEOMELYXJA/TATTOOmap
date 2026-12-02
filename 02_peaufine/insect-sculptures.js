@@ -14,13 +14,14 @@ function point(kind,lower,side,u,v,face=1) {
   const width=(narrow?(lower?.105:.12):(lower?.24:.27))*Math.pow(Math.max(.0001,Math.sin(Math.PI*u)),.62);
   const scallop=ornament?.027*Math.sin(u*5*Math.PI)*(u>.3?1:0):.012*Math.sin(u*4*Math.PI);
   const y=centre+v*(width+scallop);
-  const z=face*.014+.055*Math.sin(Math.PI*u)*(1-v*v)+.035*u*u;
+  const ripple=.004*Math.sin((v+1)*Math.PI*5+u*3)*Math.sin(Math.PI*u)*(1-v*v);
+  const z=face*(.009+ripple)+.055*Math.sin(Math.PI*u)*(1-v*v)+.035*u*u;
   return [x,y,z];
 }
 function surface(kind,lower,side) {
   const key=kind+':'+lower+':'+side;
   if(wingCache.has(key))return wingCache.get(key);
-  const p=[],uv=[],indices=[],rows=touchDetail?16:24,cols=touchDetail?10:14,plane=(rows+1)*(cols+1);
+  const p=[],uv=[],indices=[],rows=touchDetail?20:36,cols=touchDetail?12:24,plane=(rows+1)*(cols+1);
   for(let face=0;face<2;face++)for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++) {
     const u=i/rows,v=j/cols*2-1;
     p.push(...point(kind,lower,side,u,v,face?-1:1));uv.push(u,v);
@@ -43,8 +44,11 @@ function addWing(batch,kind,lower,side,color) {
   for(let i=0;i<indices.count;i++){
     const j=indices.getX(i),u=uvs.getX(j),v=uvs.getY(j);
     const border=Math.max(THREE.MathUtils.smoothstep(u,.78,.99),THREE.MathUtils.smoothstep(Math.abs(v),.78,.99));
-    const glow=.08*(1-Math.abs(v))*Math.sin(Math.PI*u);
-    shade.copy(base).lerp(light,glow).lerp(dark,border*.82);
+    const glow=.13*(1-Math.abs(v))*Math.sin(Math.PI*u);
+    // Soft pigmented channels are embedded in the membrane, not an image.
+    const channels=Math.pow(Math.max(0,Math.cos(v*12+u*2)),10)*.16*Math.sin(Math.PI*u);
+    const cloud=.035*(1+Math.sin(u*22+v*9)*Math.sin(v*16-u*5));
+    shade.copy(base).lerp(light,glow+cloud).lerp(dark,Math.min(.86,border*.75+channels));
     const n=first+i*3;batch.colors[n]=shade.r;batch.colors[n+1]=shade.g;batch.colors[n+2]=shade.b;
   }
 }
@@ -54,7 +58,65 @@ function vein(batch,kind,lower,side,endV,color,face) {
     const u=.08+j*.135,v=endV*Math.pow(u,.75),p=point(kind,lower,side,u,v,face);
     p[2]+=face*.007;pts.push(p);
   }
-  batch.path(pts,.009,color);
+  batch.path(pts,kind==='insect'?.004:.006,color);
+}
+// A continuous abdomen with bands painted into its surface. The curved wing
+// pivots stay independent, so the existing flying animation still drives them.
+function beeBody(b) {
+  const g=new THREE.SphereGeometry(1,touchDetail?32:48,touchDetail?24:36);
+  const a=g.attributes.position, first=b.colors.length;
+  b.add(g,[0,1.27,0],[.18,.35,.16],'#a58a5b');
+  const idx=g.index, gold=new THREE.Color('#bfa574'), dark=new THREE.Color('#534c45'), c=new THREE.Color();
+  for(let i=0;i<idx.count;i++) {
+    const y=a.getY(idx.getX(i));
+    const stripes=(Math.cos((y+.78)*Math.PI*3.5)+1)*.5;
+    const band=THREE.MathUtils.smoothstep(stripes,.34,.68)*THREE.MathUtils.smoothstep(y,-.95,-.70);
+    c.copy(gold).lerp(dark,band*.75);
+    b.colors[first+i*3]=c.r;b.colors[first+i*3+1]=c.g;b.colors[first+i*3+2]=c.b;
+  }
+  g.dispose();
+  b.ball([0,1.60,.025],[.205,.225,.18],'#8e795f');
+  b.ball([0,1.80,.06],[.15,.14,.12],'#76695b');
+  for(const side of [-1,1]) {
+    // Compound eyes follow the head surface; highlights are embedded shallowly.
+    b.ball([side*.105,1.81,.137],[.059,.078,.037],'#302e30',[0,0,side*.12]);
+    b.ball([side*.115,1.835,.166],[.013,.017,.004],'#b9b0a2');
+    b.path([[side*.052,1.88,.10],[side*.12,1.98,.09],[side*.21,2.015,.06]],.008,'#4d4542');
+    for(let j=0;j<3;j++) {
+      const y=1.55-j*.105;
+      b.path([[side*.16,y,.005],[side*(.25+j*.018),y-.04,.035],
+        [side*(.31+j*.02),y-.18,.08],[side*(.34+j*.025),y-.20,.10]],.010,'#4c4540');
+    }
+  }
+  b.path([[0,.96,0],[0,.87,.012],[0,.81,.01]],.014,'#4b4542');
+  // Fine, individual 3D setae on the thorax, grouped into one buffer.
+  const vertices=[];
+  for(let i=0;i<(touchDetail?85:150);i++) {
+    const angle=i*2.399963, y=1.45+((i*37)%101)/100*.30;
+    const radius=.19*Math.sqrt(Math.max(0,1-((y-1.60)/.23)**2));
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius+.025;
+    const dx=Math.cos(angle)*.025,dz=Math.sin(angle)*.025;
+    vertices.push(x-.002,y,z,x+.002,y,z,x+dx,y+.035,z+dz);
+  }
+  const hairs=new THREE.BufferGeometry();hairs.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  hairs.computeVertexNormals();b.add(hairs,[0,0,0],[1,1,1],'#b29a7e');hairs.dispose();
+}
+
+function butterflyAnatomy(b,code) {
+  const light=code==='moth'?'#b7a89c':'#bcb5aa';
+  for(const side of [-1,1]) {
+    b.ball([side*.075,1.73,.137],[.038,.046,.025],'#373438');
+    b.ball([side*.084,1.744,.157],[.008,.010,.004],light);
+    for(let j=0;j<3;j++) {
+      const y=1.48-j*.08;
+      b.path([[side*.06,y,.06],[side*.14,y-.035,.10],[side*.19,y-.13,.13]],.006,'#464044');
+    }
+  }
+  // Alternating raised, curved plates provide depth to the segmented abdomen.
+  for(let j=0;j<5;j++) {
+    const y=1.14+j*.09, w=.065+.012*j;
+    b.path([[-w,y,.095],[-w*.48,y-.012,.14],[0,y-.015,.155],[w*.48,y-.012,.14],[w,y,.095]],.005,'#605a58');
+  }
 }
 function mothPortrait(wing) {
   // The spotted dog's head is part of the right wing of this tattoo, and
@@ -91,11 +153,14 @@ function ornament(b) {
 export function buildInsectSculpture(b,part,code,variant) {
   const kind=code==='insect'?'insect':variant==='ornamental'?'ornamental':'butterfly';
   const color=variant==='blackwork'||variant==='mothdog'||variant==='ornamental'||code==='insect'?'#a39a9a':code==='moth'?'#b7a49a':'#cb906a';
-  addOrganicBody(code,variant,b);
+  if(code==='insect') beeBody(b);
+  else { addOrganicBody(code,variant,b); butterflyAnatomy(b,code); }
   if(variant==='ornamental')ornament(b);
   for(const side of [-1,1]) {
-    b.path([[side*.045,1.79,.07],[side*.11,1.94,.08],[side*.19,2.02,.055]],.010,ink);
-    b.ball([side*.19,2.02,.055],[.015,.015,.015],ink);
+    if(code!=='insect') {
+      b.path([[side*.045,1.79,.07],[side*.11,1.94,.08],[side*.19,2.02,.055]],.008,ink);
+      b.ball([side*.19,2.02,.055],[.012,.012,.012],ink);
+    }
     const wing=part('flutter',side,[side*.04,1.43,0]);
     for(const lower of [false,true]) {
       addWing(wing,kind,lower,side,color);

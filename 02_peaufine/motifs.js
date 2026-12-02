@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-6';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-7';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-7';
-import { buildInsectSculpture } from './insect-sculptures.js?v=2';
-import { buildSculpture } from './sculptures.js?v=organic-9';
-import { build2024 } from './motifs-2024.js?v=organic-11';
+import { buildInsectSculpture } from './insect-sculptures.js?v=3';
+import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=1';
+import { buildSculpture } from './sculptures.js?v=organic-11';
+import { build2024 } from './motifs-2024.js?v=organic-12';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
-} from './prototype-details.js?v=organic-7';
+} from './prototype-details.js?v=organic-9';
 
 // Each stationary body or animated limb is one draw, including all of its colours.
 // Recipes are baked once, then the geometry is shared between encounters.
@@ -541,14 +542,7 @@ function fish(ground,part,code,variant){
     b.ball([.05,y-.11,s*.23],[.18,.045,.16],fin,[s*.35,0,-.25]);
   }
   const tail=part('tail',1,[-.47,y,0]);
-  if (betta) {
-    tail.poly([[.04,.12],[-.25,.32],[-.65,.53],[-.81,.41],[-.86,.1],[-.82,-.14],[-.63,-.48],[-.31,-.39],[.04,-.10]],.045,identity,fin);
-    for(let j=-2;j<=2;j++) tail.path([[0,0,.06],[-.31,j*.08,.055],[-.67,j*.18,.065]],.015,'#a75d87');
-    b.poly([[-.4,0],[-.37,-.23],[-.10,-.48],[.25,-.31],[.32,-.12]],.05,[0,y-.13,0],fin);
-  } else {
-    tail.poly([[.10,0],[-.54,.42],[-.35,.02],[-.57,-.34]],.055,identity,fin);
-  }
-  b.poly([[-.48,0],[-.08,sword?.61:.35],[.10,0]],.045,[0,y+(sword?.15:.24),0],fin);
+  addFishFins(b,tail,code,fin);
   if(sword) b.rod([.61,y+.05,0],[1.55,y+.14,0],.089,.002,body);
   if(deep && variant==='spiny') {
     for(let j=0;j<7;j++) {
@@ -594,13 +588,15 @@ function sculptedSnake(b,points){
   stripe.dispose();
 }
 
-function reptile(b,code){
+function reptile(b,code,part){
   if(code==='turtle'){
     addOrganicBody('turtle','',b);
-    for(const s of [-1,1]){
-      b.ball([.77,.49,s*.14],[.033,.035,.025],ink);
-      for(const x of [-.43,.43]) b.ball([x,.22,s*.38],[.19,.13,.14],'#879259');
-      for(let j=0;j<3;j++) b.ball([-.31+j*.31,.76,s*.16],[.135,.066,.14],'#8e995e');
+    addTurtleShellAndFlippers(b,part);
+    for(const side of [-1,1]) {
+      b.ball([.77,.49,side*.14],[.043,.046,.032],'#e4d5a9');
+      b.ball([.80,.50,side*.16],[.026,.028,.020],ink);
+      b.ball([.816,.512,side*.169],[.008,.009,.006],'#f4ead5');
+      b.path([[.66,.40,side*.12],[.76,.38,side*.13],[.84,.40,side*.09]],.009,'#596348');
     }
   }else{
     const pts=[];
@@ -757,7 +753,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     case 'bird': case 'owl': case 'raptor': case 'dragon': flight(body,part,code,variant); break;
     case 'butterfly': case 'moth': case 'insect': buildInsectSculpture(body,part,code,variant); break;
     case 'seahorse': case 'fish': case 'betta': case 'anglerfish': case 'swordfish': fish(body,part,code,variant); break;
-    case 'snake': case 'turtle': reptile(body,code); break;
+    case 'snake': case 'turtle': reptile(body,code,part); break;
     case 'rose':
       if (variant === 'prototype') buildPrototypeRose(body);
       else buildDetailedPlant(body,code,variant,identitySeed,floralDesign);

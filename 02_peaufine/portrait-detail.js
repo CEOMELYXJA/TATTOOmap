@@ -1,6 +1,54 @@
 import * as THREE from 'three';
 const touchDetail=typeof globalThis.matchMedia==='function' && globalThis.matchMedia('(pointer: coarse)').matches;
 
+// Parametric face sculpture: one continuous, smoothly shaded skin surface.
+// The deformations define cheekbones, sockets, nose, lips and a tapered jaw;
+// the caller adds the particular person's hair and other identifying details.
+export function addSculptedFace(batch, width, height, colour, options={}) {
+  const g=new THREE.SphereGeometry(1,touchDetail?48:72,touchDetail?36:56);
+  const a=g.attributes.position, side=options.sideColour?new THREE.Color(options.sideColour):null;
+  const beard=options.beardColour?new THREE.Color(options.beardColour):null;
+  const base=new THREE.Color(colour),tone=new THREE.Color(),first=Array.isArray(batch.colors)?batch.colors.length:0;
+  const gaussian=(x,y,cx,cy,sx,sy)=>Math.exp(-(((x-cx)/sx)**2)-(((y-cy)/sy)**2));
+  for(let i=0;i<a.count;i++) {
+    const ux=a.getX(i),uy=a.getY(i),uz=a.getZ(i);
+    const taper=1-.16*Math.max(0,-uy),x=ux*width*taper,y=1.23+uy*height;
+    let z=uz*.405+.015;
+    const front=Math.pow(Math.max(0,uz),1.2);
+    if(front>0) {
+      let relief=.09*gaussian(x,y,0,1.32,.105,.27)+.105*gaussian(x,y,0,1.115,.105,.09);
+      relief+=.024*gaussian(x,y,0,.97,.21,.07)+.025*gaussian(x,y,0,.78,.25,.10);
+      for(const sign of [-1,1]) {
+        relief-=.045*gaussian(x,y,sign*.235,1.43,.14,.085);
+        relief+=.023*gaussian(x,y,sign*.26,1.20,.17,.15);
+        relief+=.022*gaussian(x,y,sign*.235,1.54,.16,.075);
+        relief+=.024*gaussian(x,y,sign*.070,1.105,.060,.055);
+      }
+      z+=front*relief;
+    }
+    a.setXYZ(i,x,y,z);
+  }
+  a.needsUpdate=true;g.computeVertexNormals();
+  const ix=g.index,p=g.attributes.position;batch.add(g,[0,0,0],[1,1,1],colour);
+  if((side || beard) && Array.isArray(batch.colors)) for(let i=0;i<ix.count;i++) {
+    const v=ix.getX(i), x=p.getX(v), y=p.getY(v), z=p.getZ(v);
+    tone.copy(base);
+    if(side) tone.lerp(side,THREE.MathUtils.smoothstep(x,-.025,.105));
+    if(beard && z>-.05) {
+      // Short beard follows the jawline and blends into the skin rather than
+      // becoming a second, disconnected chin-shaped volume.
+      const edge=.67+.32*Math.min(1,Math.abs(x)/(width*.9));
+      const jaw=1-THREE.MathUtils.smoothstep(y,edge-.11,edge+.045);
+      const sideFade=THREE.MathUtils.smoothstep(Math.abs(x),width*.24,width*.85);
+      const stubble=.70*jaw+.10*sideFade*jaw;
+      tone.lerp(beard,Math.min(.80,stubble));
+    }
+    const j=first+i*3;
+    batch.colors[j]=tone.r;batch.colors[j+1]=tone.g;batch.colors[j+2]=tone.b;
+  }
+  g.dispose();
+}
+
 // Closed, smoothly blended portrait volumes retain the original subject's
 // per-tattoo proportions. Cavities are cut into the same surface as the bone.
 export function addOrganicPortrait(batch, shapes, cavities, colour, options={}) {
