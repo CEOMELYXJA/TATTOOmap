@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicBody } from './animal-detail.js?v=organic-9';
+import { addOrganicBody } from './animal-detail.js?v=organic-10';
 import { addOrganicPortrait } from './portrait-detail.js?v=organic-10';
 
 // Keep the characteristic silhouettes of the 2026 compositions when seen

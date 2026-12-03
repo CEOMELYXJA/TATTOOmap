@@ -97,6 +97,15 @@ function tribalBlade(variant) {
     bevelThickness:.025,bevelSegments:3,curveSegments:16});g.translate(0,0,-.085);g.computeVertexNormals();return g;
 }
 const tribalBlades=[tribalBlade(0),tribalBlade(1)];
+function mandalaPetalGeometry() {
+  const s=new THREE.Shape();s.moveTo(0,0);
+  s.bezierCurveTo(.13,.06,.16,.19,0,.35);
+  s.bezierCurveTo(-.16,.19,-.13,.06,0,0);
+  const g=new THREE.ExtrudeGeometry(s,{depth:.065,bevelEnabled:true,bevelSize:.012,
+    bevelThickness:.012,bevelSegments:3,curveSegments:14});g.translate(0,0,-.032);
+  g.computeVertexNormals();return g;
+}
+const mandalaPetal=mandalaPetalGeometry();
 
 function heart(b,seed,workId) {
   const first=b.colors.length;
@@ -612,7 +621,25 @@ function lips(b) {
 const sculptures = {
   heart, skull, web, eye, compass, lettering, lips, tribal,
   face: (b,seed,workId)=>face(b,false,seed,workId), greenfigure: b=>greenCharacter(b),
-  symbols(b,seed) {
+  symbols(b,seed,workId) {
+    if(workId==='wix-upload-2026-036') {
+      // The photo combines a sun, a crescent, an interlaced star and loops.
+      // Each emblem is an open, dimensional sculpture, not an image panel.
+      const metal='#93877a',bright='#c4b9a9';
+      b.ring([0,1.40,0],.24,.026,metal);
+      for(let i=0;i<12;i++){
+        const a=i*tau/12,c=Math.cos(a),s=Math.sin(a);
+        b.rod([c*.28,1.40+s*.28,0],[c*.42,1.40+s*.42,0],.014,.008,bright);
+      }
+      b.ring([-.53,.61,.05],.20,.022,metal);
+      b.path([[-.73,.84,.06],[-.66,.73,.08],[-.53,.69,.09],[-.40,.73,.08],[-.33,.84,.06]],.022,metal);
+      for(let i=0;i<6;i++){
+        const a=i*tau/6,beta=(i+2)*tau/6;
+        b.rod([.48+Math.sin(a)*.23,.64+Math.cos(a)*.23,.04],
+          [.48+Math.sin(beta)*.23,.64+Math.cos(beta)*.23,.04],.014,.014,metal);
+      }
+      return;
+    }
     const random=identityFactors(seed), count=4+Math.floor(random()*3);
     for(let i=0;i<count;i++) {
       const x=(i-(count-1)/2)*.29, y=.35+(i%2)*.23;
@@ -620,7 +647,42 @@ const sculptures = {
     }
   },
   geometry(b,seed,workId) {
-    if(workId==='wix-upload-2024-026') {
+    if(workId==='wix-upload-2024-009') {
+      // Two-layer sculpted mandala echoes the petal geometry of this tattoo.
+      const dark='#524e50',light='#a09a92';
+      b.ball([0,1.04,0],[.12,.12,.09],light);
+      for(const [count,radius,scale,z] of [[12,.13,1.05,.03],[12,.43,1.22,-.01],[16,.77,.92,-.05]])
+        for(let i=0;i<count;i++){
+          const a=i*tau/count,origin=[Math.sin(a)*radius,1.04+Math.cos(a)*radius,z];
+          b.add(mandalaPetal,origin,[scale,scale,1],i%2?dark:light,[0,0,-a]);
+        }
+      for(const r of [.40,.73])b.ring([0,1.04,-.04],r,.012,dark);
+    } else if(workId==='wix-upload-2026-080') {
+      // Radiating marks and a suspended crescent reproduce the structure of
+      // the photographed composition in slender rods and rounded joints.
+      const dark='#504b4b',bright='#a49b90',cy=1.49;
+      b.ring([0,cy,0],.11,.025,bright);
+      for(let i=0;i<8;i++){
+        const a=i*tau/8,c=Math.sin(a),s=Math.cos(a),px=s,py=-c;
+        b.rod([c*.13,cy+s*.13,0],[c*.70,cy+s*.70,0],.014,.009,dark);
+        for(const r of [.46,.54,.62]) b.rod([c*r-px*.10,cy+s*r-py*.10,.006],
+          [c*r+px*.10,cy+s*r+py*.10,.006],.010,.010,dark);
+        b.ball([c*.75,cy+s*.75,0],[.025,.025,.025],bright);
+      }
+      b.path([[-.56,1.18,.02],[-.46,.90,.05],[0,.76,.06],[.46,.90,.05],[.56,1.18,.02]],.026,bright);
+      b.rod([0,.76,0],[0,.06,0],.015,.008,dark);
+      for(const y of [.22,.37,.52])b.path([[-.24,y,.01],[0,y+.14,.03],[.24,y,.01]],.014,dark);
+    } else if(workId==='wix-upload-2024-030') {
+      // Interlinked circles and struts follow the geometric motif underneath
+      // the tree in the photo, retaining an open three-dimensional structure.
+      const dark='#655e5d',bright='#b3a99d',points=[];
+      for(let i=0;i<6;i++){
+        const a=i*tau/6,point=[Math.sin(a)*.65,1.04+Math.cos(a)*.65,0];points.push(point);
+        b.ring(point,.18,.014,bright);b.ball(point,[.035,.035,.035],dark);
+      }
+      for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)b.rod(points[i],points[j],.009,.009,dark);
+      b.ring([0,1.04,0],.29,.014,bright);
+    } else if(workId==='wix-upload-2024-026') {
       // Fine, curved ornament in the reference, with a pendant.
       b.path([[0,.08,0],[-.34,.46,0],[-.44,.94,0],[-.15,1.30,0],[0,1.70,0],[.20,1.37,0],[.42,.98,0],[.29,.55,0],[0,.30,0]],.035,ink);
       for(const side of [-1,1]) b.path([[0,1.25,.03],[side*.44,1.56,.03],[side*.64,1.31,.03],[side*.40,1.09,.03]],.025,ink);
