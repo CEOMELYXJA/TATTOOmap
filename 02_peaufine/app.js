@@ -10,6 +10,7 @@ import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=1';
 import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?v=1';
 import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
 import { installAnimatedEagle, updateEagleAnimation } from './eagle-asset.js?v=3';
+import { installAnimatedButterfly, updateButterflyAnimation } from './butterfly-asset.js?v=1';
 import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=1';
 import { installDetailedRose } from './rose-asset.js?v=3';
 import { installUniqueSkull } from './skull-assets.js?v=2';
@@ -535,6 +536,7 @@ function refreshMotifs() {
       installAnimatedDragon(group, works[point.index]);
       installAnimatedOwl(group, works[point.index]);
       installAnimatedEagle(group, works[point.index]);
+      installAnimatedButterfly(group, works[point.index]);
       installAnimatedTiger(group, works[point.index]);
       installDetailedRose(group, works[point.index]);
       installUniqueSkull(group, works[point.index]);
@@ -763,6 +765,7 @@ function animateDecor(t){
     updateDragonAnimation(group, animationTime);
     updateOwlAnimation(group, animationTime);
     updateEagleAnimation(group, animationTime);
+    updateButterflyAnimation(group, animationTime);
     updateTigerAnimation(group, animationTime);
   }
   const attr=fleckGeo.attributes.position;for(let i=0;i<flecks.length;i++)attr.setY(i,flecks[i].y+Math.sin(t*.85+flecks[i].offset)*.38);attr.needsUpdate=true;
