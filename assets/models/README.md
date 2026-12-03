@@ -118,3 +118,10 @@
 - License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - File: golden-eagle.glb
 - Adapted in scale, placement and monochrome colour for one tattoo artwork.
+
+## Grey Impartiality Butterfly
+
+- Source: https://sketchfab.com/3d-models/7e75289a6dbf4a0997a99f773418f11f
+- Author: dylansburner
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- Optimized by paprika3D, adapted in scale and placement. File: butterfly-grey.glb.
