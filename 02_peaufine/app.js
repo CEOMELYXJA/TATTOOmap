@@ -4,6 +4,7 @@ import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
 import { createMotif, animateMotif } from './motifs.js?v=organic-detail-23';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
+import { installCocotte, updateCocotte } from './cocotte-asset.js?v=2';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
 import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=1';
 import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?v=1';
@@ -527,6 +528,7 @@ function refreshMotifs() {
       group.userData.artIndex = point.index;
       installPhotographicSkull(group, works[point.index]);
       installAnimatedCat(group, works[point.index]);
+      installCocotte(group, works[point.index]);
       installAnimatedCrow(group, works[point.index]);
       installAnimatedPug(group, works[point.index]);
       installAnimatedDragon(group, works[point.index]);
@@ -753,6 +755,7 @@ function animateDecor(t){
     const animationTime = prefersReducedMotion.matches ? 0 : t;
     animateMotif(group, animationTime, camera.position);
     updateDetailedAnimations(group, animationTime);
+    updateCocotte(group, animationTime);
     updateCrowAnimation(group, animationTime);
     updatePugAnimation(group, animationTime);
     updateDragonAnimation(group, animationTime);
