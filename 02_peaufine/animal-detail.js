@@ -242,45 +242,84 @@ function hash(value) {
   return h >>> 0;
 }
 
-// Short individual, tapered filaments follow an ellipsoid rather than forming
-// a visible outer shell. Their triangles are merged with the animal body.
-function coat(b, centre, radii, shades, seed, count=160, floor=-Infinity, forwardLimit=Infinity) {
+// Surface-area sampling puts each filament on the actual blended skin instead
+// of on an approximated ellipsoid. The lookup is shared by each body kind.
+const coatSurfaceCache=new WeakMap();
+function coatSurface(geometry) {
+  if(coatSurfaceCache.has(geometry)) return coatSurfaceCache.get(geometry);
+  const p=geometry.attributes.position, cumulative=[], triangles=[];
+  let total=0;
+  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  for(let i=0;i<p.count;i+=3) {
+    a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);c.fromBufferAttribute(p,i+2);
+    const area=b.sub(a).cross(c.sub(a)).length()*.5;
+    if(area<=1e-9) continue;
+    total+=area;triangles.push(i);cumulative.push(total);
+  }
+  const surface={triangles,cumulative,total};coatSurfaceCache.set(geometry,surface);return surface;
+}
+
+// Fine, tapered solid hairs grow tangentially from that surface. They are
+// baked into the same body batch and move with the original animated model.
+function surfaceCoat(b, geometry, shades, seed, count, code) {
   if(touchDetail) count=Math.ceil(count*.7);
-  const rnd=random(seed), groups=shades.map(()=>({p:[],i:[]}));
-  for(let k=0;k<count;k++) {
-    const u=rnd()*1.80-.90, around=rnd()*Math.PI*2, v=Math.sqrt(1-u*u);
-    const p=new THREE.Vector3(centre[0]+radii[0]*u,centre[1]+radii[1]*v*Math.cos(around),centre[2]+radii[2]*v*Math.sin(around));
-    if(p.y<floor || p.x>forwardLimit) continue;
-    const normal=new THREE.Vector3(u/radii[0],v*Math.cos(around)/radii[1],v*Math.sin(around)/radii[2]).normalize();
-    const direction=new THREE.Vector3(-.78,-.16,0).addScaledVector(normal,.30).normalize();
-    const side=new THREE.Vector3().crossVectors(direction,normal).normalize();
-    const length=.035+rnd()*.055, width=.0024+rnd()*.0022;
-    p.addScaledVector(normal,.004);
-    const g=groups[Math.floor(rnd()*groups.length)], base=g.p.length/3;
-    // A curved tapered filament has a rounder silhouette and follows the
-    // coat, unlike a flat card or a single conspicuous straight triangle.
-    const bend=(rnd()-.5)*.018;
+  const surface=coatSurface(geometry),p=geometry.attributes.position,n=geometry.attributes.normal;
+  if(!surface.total)return;
+  const rnd=random(seed),groups=shades.map(()=>({p:[],i:[]}));
+  const read=(attr,i)=>new THREE.Vector3().fromBufferAttribute(attr,i);
+  let accepted=0;
+  for(let attempt=0;attempt<count*8&&accepted<count;attempt++) {
+    const target=rnd()*surface.total;let lo=0,hi=surface.cumulative.length-1;
+    while(lo<hi){const m=(lo+hi)>>1;if(surface.cumulative[m]<target)lo=m+1;else hi=m;}
+    const i=surface.triangles[lo],root=Math.sqrt(rnd()),v=rnd();
+    const weights=[1-root,root*(1-v),root*v];
+    const point=new THREE.Vector3(),normal=new THREE.Vector3();
+    for(let k=0;k<3;k++){
+      point.addScaledVector(read(p,i+k),weights[k]);
+      normal.addScaledVector(read(n,i+k),weights[k]);
+    }
+    normal.normalize();
+    // Leave bare the face, eyes and feet; the coat follows the body and crown.
+    const feline=['tiger','lion','cub','cat'].includes(code),dog=code==='dog'||code==='pug';
+    if(feline&&(point.y<1.10 || (point.x>.99 && point.y<2.20)))continue;
+    if(dog&&(point.y<1.04 || (point.x>.75&&point.y<1.97)))continue;
+    if(code==='gorilla'&&(point.y<.90 || (point.x>.63&&point.y<2.35)))continue;
+    if(code==='bear'&&(point.y<.55 || (point.z>.22&&point.y>1.05&&point.y<1.46)))continue;
+    if(code==='elk'&&(point.y<.94 || point.x>.72))continue;
+    accepted++;
+    // Natural growth follows the back and slopes down the flanks. Projecting
+    // it to the tangent prevents stray spikes and intersections with the skin.
+    const growth=(code==='gorilla'||code==='bear')?new THREE.Vector3(-.25,-.95,0):new THREE.Vector3(-.88,-.27,0);
+    growth.addScaledVector(normal,-growth.dot(normal));
+    if(growth.lengthSq()<.001){
+      const axis=Math.abs(normal.y)<.9?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0);
+      growth.crossVectors(axis,normal);
+    }
+    growth.normalize().addScaledVector(normal,.22).normalize();
+    const across=new THREE.Vector3().crossVectors(growth,normal).normalize();
+    const length=(code==='gorilla'?.035:.043)+rnd()*(code==='cat'?.075:.055);
+    const width=.0018+rnd()*.0018,bend=(rnd()-.5)*.018;
+    const data=groups[Math.floor(rnd()*groups.length)],base=data.p.length/3;
+    point.addScaledVector(normal,.0015);
     for(let row=0;row<=3;row++){
-      const t=row/3,r=width*(1-t)+.00015;
-      const c=p.clone().addScaledVector(direction,length*t)
-        .addScaledVector(normal,.012*t*t).addScaledVector(side,bend*t*t);
+      const t=row/3,r=width*(1-t)+.00012;
+      const centre=point.clone().addScaledVector(growth,length*t)
+        .addScaledVector(normal,.006*t*t).addScaledVector(across,bend*t*t);
       for(let corner=0;corner<3;corner++){
         const a=corner*Math.PI*2/3;
-        const q=c.clone().addScaledVector(side,Math.cos(a)*r).addScaledVector(normal,Math.sin(a)*r);
-        g.p.push(q.x,q.y,q.z);
+        const q=centre.clone().addScaledVector(across,Math.cos(a)*r).addScaledVector(normal,Math.sin(a)*r);
+        data.p.push(q.x,q.y,q.z);
       }
     }
     for(let row=0;row<3;row++)for(let corner=0;corner<3;corner++){
       const a=base+row*3+corner,c=base+row*3+(corner+1)%3;
-      g.i.push(a,c,a+3,c,c+3,a+3);
+      data.i.push(a,c,a+3,c,c+3,a+3);
     }
   }
-  for(let i=0;i<groups.length;i++) {
-    const data=groups[i];if(!data.p.length) continue;
-    const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.p,3));
-    geometry.setIndex(data.i);geometry.computeVertexNormals();
-    b.add(geometry,origin,unit,shades[i]);geometry.dispose();
+  for(let i=0;i<groups.length;i++){
+    const data=groups[i];if(!data.p.length)continue;
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.p,3));
+    geometry.setIndex(data.i);geometry.computeVertexNormals();b.add(geometry,origin,unit,shades[i]);geometry.dispose();
   }
 }
 
@@ -366,15 +405,11 @@ function furDetails(code,variant,b,workId) {
   else if(code==='bear') { centre=[0,.66,0];radii=[.40,.48,.28];shade=['#cd906f','#e2a075','#f0b58b']; }
   else { centre=[-.13,1.15,0];radii=[.83,.48,.36];shade=['#676159','#817970','#928b80']; }
   const seed=hash(`${workId}:${code}:${variant}`);
-  coat(b,centre,radii,shade,seed,feline||dog?410:260,centre[1]-.24);
-  // A shorter layer follows the forehead and neck; the eyes and muzzle stay clear.
-  if(feline) {
-    const head=code==='tiger'&&variant==='blackwork'?[.91,1.98,0]:[.91,1.99,0];
-    const size=code==='tiger'&&variant==='blackwork'?[.48,.53,.49]:[.43,.43,.42];
-    coat(b,head,size,shade,seed^0x873abc,180,head[1]-.13,head[0]+.12);
-  } else if(dog) coat(b,[.67,1.82,0],[.44,.45,.39],shade,seed^0x873abc,150,1.69,.79);
-  else if(code==='gorilla') coat(b,[.53,2.18,0],[.42,.48,.415],shade,seed^0x873abc,180,2.31,.72);
-  else if(code==='bear') coat(b,[0,1.29,.035],[.46,.40,.315],shade,seed^0x873abc,160,1.39);
+  const kind=code==='tiger'&&variant==='blackwork'?'tiger-grey':dog||code==='cat'?code:
+    feline?'feline':code;
+  // Keep the previous approximate triangle budget while using the continuous
+  // body's true surface and a stable, tattoo-specific random seed.
+  surfaceCoat(b,organicGeometry(kind),shade,seed,feline?590:dog?560:440,code);
   if(code==='tiger'&&variant==='blackwork') sideEye(b,1.362,2.09,.294,'#aaa9a2',.85);
   else if(feline&&code!=='cat'&&variant!=='sleepy') sideEye(b,1.11,2.065,.377,code==='cat'?'#b2bd78':'#b89151',1.08);
   else if(dog) sideEye(b,.918,1.908,.329,'#80634a',.96);
