@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-7';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-8';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-8';
 import { buildInsectSculpture } from './insect-sculptures.js?v=4';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=1';
