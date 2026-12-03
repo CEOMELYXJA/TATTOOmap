@@ -220,7 +220,11 @@ export function addOrganicBody(code,variant,b) {
     else if(code==='cat') blend=.48*smooth(1.00,1.32,x)*(1-smooth(2.02,2.20,y));
     else if(dog||pug) blend=.70*smooth(.74,1.18,x)*(1-smooth(1.90,2.10,y));
     shaded.copy(base).lerp(tint,blend);
-    const variation=.96+.08*smooth(.4,2.1,y);
+    const furred=tiger||cat||dog||pug||['lion','cub','gorilla','bear','lioness'].includes(code);
+    // Low-amplitude tonal variation is baked into the curved skin instead of
+    // adding a second, floating surface or obscuring tattoo-specific colours.
+    const fleck=furred?Math.sin(x*29+y*19+Math.cos(z*17))*Math.sin(z*31-y*23)*.022:0;
+    const variation=.96+.08*smooth(.4,2.1,y)+fleck;
     const j=first+i*3;b.colors[j]=shaded.r*variation;b.colors[j+1]=shaded.g*variation;b.colors[j+2]=shaded.b*variation;
   }
 }
@@ -250,13 +254,26 @@ function coat(b, centre, radii, shades, seed, count=160, floor=-Infinity, forwar
     const normal=new THREE.Vector3(u/radii[0],v*Math.cos(around)/radii[1],v*Math.sin(around)/radii[2]).normalize();
     const direction=new THREE.Vector3(-.78,-.16,0).addScaledVector(normal,.30).normalize();
     const side=new THREE.Vector3().crossVectors(direction,normal).normalize();
-    const length=.035+rnd()*.070, width=.0024+rnd()*.0022;
+    const length=.035+rnd()*.055, width=.0024+rnd()*.0022;
     p.addScaledVector(normal,.004);
-    const tip=p.clone().addScaledVector(direction,length).addScaledVector(normal,.014);
-    const a=p.clone().addScaledVector(side,width), c=p.clone().addScaledVector(side,-width), d=p.clone().addScaledVector(normal,width*1.3);
     const g=groups[Math.floor(rnd()*groups.length)], base=g.p.length/3;
-    for(const q of [a,c,d,tip]) g.p.push(q.x,q.y,q.z);
-    g.i.push(base,base+1,base+3,base+1,base+2,base+3,base+2,base,base+3);
+    // A curved tapered filament has a rounder silhouette and follows the
+    // coat, unlike a flat card or a single conspicuous straight triangle.
+    const bend=(rnd()-.5)*.018;
+    for(let row=0;row<=3;row++){
+      const t=row/3,r=width*(1-t)+.00015;
+      const c=p.clone().addScaledVector(direction,length*t)
+        .addScaledVector(normal,.012*t*t).addScaledVector(side,bend*t*t);
+      for(let corner=0;corner<3;corner++){
+        const a=corner*Math.PI*2/3;
+        const q=c.clone().addScaledVector(side,Math.cos(a)*r).addScaledVector(normal,Math.sin(a)*r);
+        g.p.push(q.x,q.y,q.z);
+      }
+    }
+    for(let row=0;row<3;row++)for(let corner=0;corner<3;corner++){
+      const a=base+row*3+corner,c=base+row*3+(corner+1)%3;
+      g.i.push(a,c,a+3,c,c+3,a+3);
+    }
   }
   for(let i=0;i<groups.length;i++) {
     const data=groups[i];if(!data.p.length) continue;
@@ -356,19 +373,52 @@ function furDetails(code,variant,b,workId) {
     const size=code==='tiger'&&variant==='blackwork'?[.48,.53,.49]:[.43,.43,.42];
     coat(b,head,size,shade,seed^0x873abc,180,head[1]-.13,head[0]+.12);
   } else if(dog) coat(b,[.67,1.82,0],[.44,.45,.39],shade,seed^0x873abc,150,1.69,.79);
+  else if(code==='gorilla') coat(b,[.53,2.18,0],[.42,.48,.415],shade,seed^0x873abc,180,2.31,.72);
+  else if(code==='bear') coat(b,[0,1.29,.035],[.46,.40,.315],shade,seed^0x873abc,160,1.39);
   if(code==='tiger'&&variant==='blackwork') sideEye(b,1.362,2.09,.294,'#aaa9a2',.85);
   else if(feline&&code!=='cat'&&variant!=='sleepy') sideEye(b,1.11,2.065,.377,code==='cat'?'#b2bd78':'#b89151',1.08);
   else if(dog) sideEye(b,.918,1.908,.329,'#80634a',.96);
-  else if(code==='gorilla') sideEye(b,.79,2.29,.308,'#846e5a',.84);
-  else if(code==='bear') frontEye(b,.15,1.33,.352,'#755f51',.64);
+  else if(code==='gorilla') {
+    sideEye(b,.79,2.29,.308,'#846e5a',.84);
+    for(const side of [-1,1]){
+      // Nostril and rounded lid details sit on the existing muzzle and brow.
+      dot(b,[1.095,2.16,side*.077],[.012,.018,.024],'#29282a');
+      b.path([[.78,2.36,side*.275],[.82,2.37,side*.285],[.855,2.35,side*.26]],.009,'#6b6060');
+      b.path([[.93,2.02,side*.17],[.98,2.00,side*.11],[1.015,2.015,side*.05]],.006,'#494348');
+    }
+  } else if(code==='bear') {
+    frontEye(b,.15,1.33,.352,'#755f51',.64);
+    for(const side of [-1,1]){
+      b.path([[side*.015,1.18,.381],[side*.05,1.145,.370],[side*.10,1.16,.354]],.006,'#80565d');
+      for(let i=0;i<3;i++)dot(b,[side*(.055+i*.027),1.22-i*.013,.366],[.004,.004,.003],'#9f7870');
+    }
+  }
   else if(code==='elk') sideEye(b,.91,2.03,.266,'#95816b',.45);
 }
 
 function featherDetail(part,code,variant) {
   const owl=code==='owl',dragon=code==='dragon';
+  if(dragon) {
+    dragonDetails(part);
+    return;
+  }
   frontEye(part.body,owl?.17:.155,1.85,.825,owl?'#bc8840':'#8e755d',owl?.72:.52);
-  if(dragon) return;
-  const stroke=variant==='raven'?'#575a5d':owl?'#c3aa84':'#adb4a4';
+  const stroke=variant==='raven'?'#575a5d':variant==='hummingbird'?'#b195bf':owl?'#c3aa84':code==='raptor'?'#cfbf9e':'#adb4a4';
+  const b=part.body;
+  // Overlapping, curved covert feathers follow the rounded back and breast;
+  // they are genuine raised shells, merged into the body rather than cards.
+  for(let row=0;row<7;row++){
+    const z=.25-row*.125, section=Math.sqrt(Math.max(.08,1-(z/.68)**2));
+    for(let j=0;j<9;j++){
+      const a=-1.16+j*.29+(row%2)*.09;
+      const x=.32*section*Math.sin(a), y=1.62+.36*section*Math.cos(a);
+      const normal=new THREE.Vector3(Math.sin(a)/.32,Math.cos(a)/.36,0).normalize();
+      const along=new THREE.Vector3(0,0,-1),across=new THREE.Vector3().crossVectors(normal,along).normalize();
+      const orientation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(across,normal,along));
+      b.add(featherGeometry,[x+normal.x*.004,y+normal.y*.004,z],
+        [.042,.022,.12+row*.004],stroke,[0,0,0],orientation);
+    }
+  }
   for(const side of [-1,1]) {
     const wing=part.make('wing',side,[side*.20,1.75,0]);
     for(let j=0;j<7;j++) {
@@ -380,6 +430,42 @@ function featherDetail(part,code,variant) {
         const dz=-.21+k*.10;
         wing.rod([side*x,y+.095,z+dz],[side*(x+.075),y+.09,z+dz+.075],.006,.002,stroke);
       }
+    }
+  }
+}
+
+function dragonDetails(part) {
+  const b=part.body, highlights=['#789c9f','#6b9193','#93b3ad'];
+  // Recessed slit pupils, small highlights and ridged upper lids make the
+  // creature's face distinct from the round eyes of the birds.
+  for(const side of [-1,1]){
+    dot(b,[side*.155,1.85,.825],[.046,.051,.012],'#b8b88a');
+    dot(b,[side*.155,1.85,.838],[.010,.037,.007],black);
+    dot(b,[side*.144,1.87,.846],[.007,.009,.004],pearl);
+    dot(b,[side*.085,1.775,1.021],[.017,.011,.008],'#354a4e');
+    b.path([[side*.10,1.91,.795],[side*.155,1.925,.80],[side*.21,1.905,.785]],.012,'#668786');
+    b.path([[side*.035,1.67,1.005],[side*.09,1.66,.98],[side*.15,1.68,.94]],.007,'#365358');
+    const wing=part.make('wing',side,[side*.20,1.75,0]);
+    // Extra curved spars retain the exact original wing pivot and animate
+    // with its membrane; narrow ridges add structure without a new mesh.
+    for(let i=0;i<3;i++){
+      const t=i/3, x=.33+i*.22;
+      wing.path([[side*x,.26+i*.095,-.12-i*.04],
+        [side*(x+.27),.25+i*.08,-.105-i*.035],
+        [side*(x+.50),.18+i*.07,-.075-i*.03]],.009,'#a1b8b2');
+    }
+  }
+  // Small rounded scales follow the torso's elliptical surface in rows.
+  // Both sides retain a soft highlight, with no floating graphic layer.
+  for(let row=0;row<9;row++){
+    const z=.30-row*.105, section=Math.sqrt(Math.max(.06,1-(z/.68)**2));
+    for(let j=0;j<11;j++){
+      const a=-1.30+j*.26+(row%2)*.12;
+      const x=.32*section*Math.sin(a),y=1.62+.36*section*Math.cos(a);
+      const normal=new THREE.Vector3(Math.sin(a)/.32,Math.cos(a)/.36,0).normalize();
+      const at=new THREE.Vector3(x,y,z).addScaledVector(normal,.004);
+      const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+      b.add(bead,at.toArray(),[.027,.034,.008],highlights[(row+j)%3],[0,0,0],q);
     }
   }
 }

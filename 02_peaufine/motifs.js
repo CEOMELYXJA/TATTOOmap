@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-1';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-7';
-import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-7';
-import { buildInsectSculpture } from './insect-sculptures.js?v=3';
+import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-8';
+import { buildInsectSculpture } from './insect-sculptures.js?v=4';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=1';
-import { buildSculpture } from './sculptures.js?v=organic-11';
-import { build2024 } from './motifs-2024.js?v=organic-12';
+import { buildSculpture } from './sculptures.js?v=organic-13';
+import { build2024 } from './motifs-2024.js?v=organic-14';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
-} from './prototype-details.js?v=organic-9';
+} from './prototype-details.js?v=organic-11';
 
 // Each stationary body or animated limb is one draw, including all of its colours.
 // Recipes are baked once, then the geometry is shared between encounters.
@@ -884,11 +884,12 @@ export function createMotif(work){
   if(!Array.isArray(models)||!models.length) throw new Error('Cette œuvre demande au moins un motif.');
   models.forEach((code,i)=>{
     const variant=variantFor(code,work,seed);
-    // Faces and skulls belong to a particular tattoo, even when the same
-    // type is used as a companion in another composition.
-    const individual=code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || flora.has(code);
-    const identitySeed=individual?hash(String(work.id || work.title)+':'+code+':'+i):0;
-    const key=code+':'+variant+(individual?':'+String(work.id || work.title)+':'+i:'');
+    // Retain work-specific sculptures where the builder uses the artwork's
+    // identity; otherwise reuse geometry for smoother navigation.
+    const individual=code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='octopus' || flora.has(code);
+    const identity=String(work.id || work.title)+':'+code+':'+i;
+    const identitySeed=individual?hash(identity):0;
+    const key=code+':'+variant+(individual?':'+identity:'');
     if(!templates.has(key)) templates.set(key,makeTemplate(code,variant,identitySeed,work.id));
     const piece=templates.get(key).clone(), pivot=new THREE.Group();
     pivot.add(piece); group.add(pivot);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicBody } from './animal-detail.js?v=organic-7';
+import { addOrganicBody } from './animal-detail.js?v=organic-8';
 // Volumetric interpretations of subjects identified in the 2024 archive.
 // Built with the shared geometry batcher so identical motifs can be reused.
 const ink = 0x29292c;
@@ -151,6 +151,20 @@ function jellyBell() {
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
 const jellyBellShape=jellyBell();
+function jellyUnderside() {
+  const positions=[],indices=[],rings=12,segments=64;
+  for(let i=0;i<=rings;i++){
+    const t=i/rings;
+    for(let j=0;j<=segments;j++){
+      const a=j*Math.PI*2/segments,scallop=1-.065*Math.pow(Math.cos(a*4),8)*t;
+      positions.push(Math.cos(a)*.67*t*scallop,1.56-.105*(1-t*t),Math.sin(a)*.59*t*scallop);
+      if(i<rings&&j<segments){const k=i*(segments+1)+j;indices.push(k,k+segments+1,k+1,k+1,k+segments+1,k+segments+2);}
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const jellyUndersideShape=jellyUnderside();
 function jellyOralArm() {
   // A gently twisted, ruffled volume, not a flat panel; it is visible from
   // either side and tapers organically toward the trailing end.
@@ -182,6 +196,8 @@ function jellyfish(b) {
     shade.copy(rose).lerp(pink,.22+.2*Math.max(0,Math.sin(a*4))).lerp(dark,Math.min(.67,rim*.58+groove*.40));
     const q=first+i*3;b.colors[q]=shade.r;b.colors[q+1]=shade.g;b.colors[q+2]=shade.b;
   }
+  // A shallow domed underside makes the bell a complete volume from below.
+  b.add(jellyUndersideShape,zero,[1,1,1],0x997781);
   // Dark scalloped outline and delicate interior radial channels.
   for(let i=0;i<8;i++) {
     const a=i*Math.PI/4, rib=[];
@@ -190,6 +206,14 @@ function jellyfish(b) {
       rib.push([Math.cos(a)*.672*r*lobe,1.56+.763*Math.cos(phi),Math.sin(a)*.592*r*lobe]);
     }
     b.path(rib,.011,0x6d535d);
+    for(const side of [-1,1]){
+      const branch=[];
+      for(const r of [.40,.53,.66,.79,.91]){
+        const angle=a+side*(r-.40)*.23,phi=Math.asin(r),lobe=1-.065*Math.pow(Math.cos(angle*4),8)*r;
+        branch.push([Math.cos(angle)*.672*r*lobe,1.56+.763*Math.cos(phi),Math.sin(angle)*.592*r*lobe]);
+      }
+      b.path(branch,.0035,0x95727e);
+    }
     const rim=[];
     for(let j=0;j<=6;j++){
       const angle=a+j*Math.PI/24,wave=Math.sin(j*Math.PI/6);
@@ -198,9 +222,10 @@ function jellyfish(b) {
     b.path(rim,.023,0x65535c);
   }
   // Three sculpted, frilled oral arms and many fine, trailing tentacles.
-  for(let i=0;i<3;i++) {
-    const a=i*Math.PI*2/3;
-    b.add(jellyArmShape,[Math.cos(a)*.11,1.54,Math.sin(a)*.10],[1,1,1],i%2?0xc5a0a2:0xb98d93,[0,a,0]);
+  for(let i=0;i<4;i++) {
+    const a=i*Math.PI*2/4;
+    b.add(jellyArmShape,[Math.cos(a)*.11,1.51,Math.sin(a)*.10],
+      [1+i%2*.1,.88+i*.06,1],i%2?0xc5a0a2:0xb98d93,[0,a,0]);
   }
   for(let i=0;i<14;i++) {
     const a=i*Math.PI*2/14,rad=.43+(i%3)*.05,x=Math.cos(a)*rad,z=Math.sin(a)*rad*.86;
@@ -211,15 +236,14 @@ function jellyfish(b) {
 
 // A continuous mantle and web connect the arms, following the silhouette of
 // the original tattoo. Curved surfaces are real geometry, never image planes.
-function octopusMantle() {
-  const profile=[[.96,.27,.27],[1.06,.36,.34],[1.18,.44,.40],[1.29,.46,.44],
+const octopusProfile=[[.96,.27,.27],[1.06,.36,.34],[1.18,.44,.40],[1.29,.46,.44],
     [1.40,.43,.41],[1.52,.35,.32],[1.63,.34,.29],[1.75,.37,.30],
     [1.89,.39,.31],[2.03,.35,.29],[2.16,.25,.23],[2.24,.10,.12],[2.26,0,0]];
-  const positions=[],indices=[],segments=32,rows=(profile.length-1)*3;
+const octopusContour=new THREE.CatmullRomCurve3(octopusProfile.map(([y,rx,rz])=>new THREE.Vector3(y,rx,rz)));
+function octopusMantle() {
+  const positions=[],indices=[],segments=48,rows=72;
   for(let i=0;i<=rows;i++) {
-    const u=i/3,j=Math.min(profile.length-2,Math.floor(u)),t=u-j;
-    const a=profile[j],d=profile[j+1],y=THREE.MathUtils.lerp(a[0],d[0],t);
-    const rx=THREE.MathUtils.lerp(a[1],d[1],t),rz=THREE.MathUtils.lerp(a[2],d[2],t);
+    const contour=octopusContour.getPoint(i/rows),y=contour.x,rx=Math.max(0,contour.y),rz=Math.max(0,contour.z);
     for(let k=0;k<=segments;k++) {
       const angle=k*Math.PI*2/segments, wave=1+.025*Math.cos(angle*3+y*4);
       positions.push(Math.cos(angle)*rx*wave,y,Math.sin(angle)*rz*wave);
@@ -249,7 +273,16 @@ const octopusMembrane=octopusWeb();
 function octopus(b,workId) {
   const dark=workId==='wix-upload-2024-029', skin=dark?0x78686d:0x928e8a;
   const shade=dark?0x5a4a50:0x716e6d, highlight=dark?0x9e898b:0xb5aaa0;
+  const first=b.colors.length;
   b.add(octopusSkin,zero,[1,1,1],skin);
+  const p=octopusSkin.attributes.position,ix=octopusSkin.index;
+  const base=new THREE.Color(skin),lighter=new THREE.Color(highlight),darker=new THREE.Color(shade),tone=new THREE.Color();
+  for(let i=0;i<ix.count;i++){
+    const j=ix.getX(i),x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+    const pattern=(Math.sin(x*23+y*17+Math.cos(z*14))*Math.sin(z*19-y*13)+1)*.5;
+    tone.copy(base).lerp(lighter,.06+pattern*.18).lerp(darker,.07*(1-pattern));
+    const k=first+i*3;b.colors[k]=tone.r;b.colors[k+1]=tone.g;b.colors[k+2]=tone.b;
+  }
   b.add(octopusMembrane,zero,[1,1,1],skin);
   // Narrow, recessed eyes and sculpted brows sit where the animal's mantle
   // meets its arms; the existing shared eye detail supplies subtle highlights.
@@ -270,19 +303,25 @@ function octopus(b,workId) {
     const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));
     for(let j=0;j<12;j++) {
       const t=.12+j*.064,pos=curve.getPointAt(t),tangent=curve.getTangentAt(t);
-      const across=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
+      const down=new THREE.Vector3(0,-1,0).addScaledVector(tangent,tangent.y).normalize();
+      const across=new THREE.Vector3().crossVectors(tangent,down).normalize();
       const radius=THREE.MathUtils.lerp(.145,.024,t*t),cup=THREE.MathUtils.lerp(.029,.012,t);
       for(const side of [-1,1]) {
-        const x=pos.x+across.x*radius*.40*side,z=pos.z+across.z*radius*.40*side;
-        b.add(suckerRim,[x,pos.y-radius*.82,z],[cup,cup,cup],highlight,[Math.PI/2,0,0]);
+        const normal=down.clone().multiplyScalar(.82).addScaledVector(across,.40*side).normalize();
+        const location=pos.clone().addScaledVector(normal,radius*.98);
+        const orientation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+        b.add(suckerRim,location.toArray(),[cup,cup,cup*.7],highlight,zero,orientation);
+        b.ball(location.clone().addScaledVector(normal,-.002).toArray(),[cup*.52,cup*.52,cup*.18],shade,
+          new THREE.Euler().setFromQuaternion(orientation).toArray().slice(0,3));
       }
     }
   }
   // A small number of low-relief papillae break up the smooth mantle without
   // adding draw calls or changing the interaction/photo association.
   for(let j=0;j<42;j++) {
-    const y=1.56+(j%7)*.08,angle=j*2.399963,rx=.37,rz=.30;
-    b.ball([Math.cos(angle)*rx,y,Math.sin(angle)*rz],[.018,.013,.018],j%3?highlight:shade);
+    const contour=octopusContour.getPoint(.48+(j%7)*.060),y=contour.x,angle=j*2.399963;
+    const wave=1+.025*Math.cos(angle*3+y*4),rx=contour.y*wave,rz=contour.z*wave;
+    b.ball([Math.cos(angle)*rx,y,Math.sin(angle)*rz],[.012,.010,.012],j%3?highlight:shade);
   }
 }
 

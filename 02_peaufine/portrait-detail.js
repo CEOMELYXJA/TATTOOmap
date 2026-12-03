@@ -12,17 +12,24 @@ export function addSculptedFace(batch, width, height, colour, options={}) {
   const gaussian=(x,y,cx,cy,sx,sy)=>Math.exp(-(((x-cx)/sx)**2)-(((y-cy)/sy)**2));
   for(let i=0;i<a.count;i++) {
     const ux=a.getX(i),uy=a.getY(i),uz=a.getZ(i);
-    const taper=1-.16*Math.max(0,-uy),x=ux*width*taper,y=1.23+uy*height;
+    const taper=beard?1-.15*Math.max(0,-uy):1-.16*Math.max(0,-uy);
+    const x=ux*width*taper;
+    // A broader lower jaw and a gently flattened chin avoid an egg-shaped
+    // silhouette while keeping the eyes and mouth at their original height.
+    const facialY=beard && uy<-.76 ? -.76+(uy+.76)*.90 : uy;
+    const y=1.23+facialY*height;
     let z=uz*.405+.015;
     const front=Math.pow(Math.max(0,uz),1.2);
     if(front>0) {
-      let relief=.09*gaussian(x,y,0,1.32,.105,.27)+.105*gaussian(x,y,0,1.115,.105,.09);
+      let relief=(beard?.12:.09)*gaussian(x,y,0,1.32,.10,.25)
+        +(beard?.13:.105)*gaussian(x,y,0,1.13,.09,.085);
       relief+=.024*gaussian(x,y,0,.97,.21,.07)+.025*gaussian(x,y,0,.78,.25,.10);
       for(const sign of [-1,1]) {
         relief-=.045*gaussian(x,y,sign*.235,1.43,.14,.085);
         relief+=.023*gaussian(x,y,sign*.26,1.20,.17,.15);
         relief+=.022*gaussian(x,y,sign*.235,1.54,.16,.075);
-        relief+=.024*gaussian(x,y,sign*.070,1.105,.060,.055);
+        relief+=(beard?.045:.024)*gaussian(x,y,sign*.075,1.105,.05,.045);
+        if(beard) relief-=.035*gaussian(x,y,sign*.10,1.07,.035,.028);
       }
       z+=front*relief;
     }
@@ -47,6 +54,41 @@ export function addSculptedFace(batch, width, height, colour, options={}) {
     batch.colors[j]=tone.r;batch.colors[j+1]=tone.g;batch.colors[j+2]=tone.b;
   }
   g.dispose();
+  if(beard) addShortSculptedHair(batch,width,height);
+}
+
+// Swept cap and tapered 3D locks cover the crown as a single continuous
+// sculpture. This is limited to the short-bearded reference portrait.
+function addShortSculptedHair(batch,width,height) {
+  const p=[],idx=[],rows=24,cols=64;
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++) {
+    const phi=i/cols*Math.PI*2,theta=(j/rows)*(.81+.32*Math.abs(Math.cos(phi)));
+    const ripple=.009*Math.sin(phi*15+theta*9)*Math.sin(theta*2);
+    p.push(-Math.cos(phi)*Math.sin(theta)*width*1.075,
+      1.23+Math.cos(theta)*height*1.055+ripple,
+      Math.sin(phi)*Math.sin(theta)*.435-.015);
+    if(i<cols&&j<rows) {
+      const a=j*(cols+1)+i,c=a+cols+1;
+      idx.push(a,c,a+1,a+1,c,c+1);
+    }
+  }
+  const cap=new THREE.BufferGeometry();cap.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  cap.setIndex(idx);cap.computeVertexNormals();batch.add(cap,[0,0,0],[1,1,1],'#383637');cap.dispose();
+  let seed=5319;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const strands=[];
+  for(let i=0;i<(touchDetail?260:520);i++) {
+    const phi=.12+random()*(Math.PI-.24), t0=.55+random()*.47, t1=Math.max(.08,t0-(.18+random()*.28));
+    const v=[];
+    for(let s=0;s<=5;s++) {
+      const u=s/5,theta=THREE.MathUtils.lerp(t0,t1,u),sweep=phi-.19*u;
+      const r=1.083+.012*Math.sin(u*Math.PI),x=-Math.cos(sweep)*Math.sin(theta)*width*r,
+        y=1.23+Math.cos(theta)*height*1.060+.008,z=Math.sin(sweep)*Math.sin(theta)*.445-.015;
+      const w=(.0015+random()*.0015)*(1-u*.8);v.push([x-w,y,z],[x+w,y,z]);
+    }
+    for(let s=0;s<5;s++)strands.push(...v[s*2],...v[s*2+1],...v[s*2+2],...v[s*2+1],...v[s*2+3],...v[s*2+2]);
+  }
+  const locks=new THREE.BufferGeometry();locks.setAttribute('position',new THREE.Float32BufferAttribute(strands,3));
+  locks.computeVertexNormals();batch.add(locks,[0,0,0],[1,1,1],'#79716d');locks.dispose();
 }
 
 // Closed, smoothly blended portrait volumes retain the original subject's
