@@ -219,7 +219,7 @@ function portraitHair(b,style) {
     groups[i%2].push([[x,y,.045],[x+side*.025,y-length*.5,.075],
       [x+side*(rand()-.25)*.06,y-length,.055],.002+rand()*.002]);
   }
-  if(man||elder)for(let i=0;i<(man?170:185);i++) {
+  if(man)for(let i=0;i<170;i++) {
     const x=(rand()-.5)*(man?.67:.77), t=Math.abs(x)/(man?.335:.385);
     const y=(man?.88:.82)-rand()*(man?.20:.28)-.08*t;
     const z=(man?.42:.38)-.09*t, length=(man?.035:.10)+rand()*(man?.055:.13);
@@ -228,6 +228,37 @@ function portraitHair(b,style) {
   }
   const shades=elder?['#aaa59d','#77736e']:man?['#514d4b','#68615d']:['#514742','#6a5b52'];
   groups.forEach((strands,i)=>portraitStrands(b,strands,shades[i]));
+}
+
+// A tapered beard surface with swept strands, attached to the photographed
+// older face. It replaces the disconnected round mass below the mouth.
+function elderBeard(b) {
+  const p=[],index=[],rows=28,cols=24,layer=(rows+1)*(cols+1);
+  const point=(u,t,back=false)=>{
+    const width=.46*(1-.30*t),x=u*width,y=1.01-.72*t+.035*t*Math.cos(u*5);
+    const z=.24+.19*(1-u*u)-.07*t+.009*Math.sin(u*27+t*8)+(back?-.045:0);
+    return [x,y,z];
+  };
+  for(let side=0;side<2;side++)for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    p.push(...point(i/cols*2-1,j/rows,side===1));
+    if(i<cols&&j<rows){const a=side*layer+j*(cols+1)+i,c=a+cols+1;
+      if(side)index.push(a,a+1,c,a+1,c+1,c);else index.push(a,c,a+1,a+1,c,c+1);}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setIndex(index);g.computeVertexNormals();b.add(g,[0,0,0],[1,1,1],'#756f6b');g.dispose();
+  const hairs=[[],[]],random=identityFactors(190421);
+  for(let i=0;i<450;i++){
+    const u=(random()-.5)*1.9,t=random()*.84,end=Math.min(.98,t+.12+random()*.17);
+    const v=Math.max(-.98,Math.min(.98,u+Math.sin(t*4+u*3)*.06));
+    const a=point(u,t),m=point((u+v)/2,(t+end)/2),z=point(v,end);
+    a[2]+=.008;m[2]+=.012;z[2]+=.008;
+    hairs[i%2].push([a,m,z,.0015+random()*.002]);
+  }
+  portraitStrands(b,hairs[0],'#aaa29a');portraitStrands(b,hairs[1],'#514c4b');
+  for(const side of [-1,1]) {
+    b.path([[side*.035,1.035,.46],[side*.13,1.025,.46],[side*.24,1.00,.42]],.014,'#8f8982');
+    b.path([[side*.21,1.34,.37],[side*.25,1.28,.38],[side*.24,1.18,.38]],.008,'#6b625e');
+  }
 }
 
 // Reference-specific interpretation of the photographed subject: no 2D photo
@@ -322,10 +353,7 @@ function photographedFace(b,workId) {
     if(isElder)for(let i=0;i<2;i++)b.path([[side*.13,eyeY-.10-i*.04,.39],[side*.27,eyeY-.12-i*.04,.37],[side*.38,eyeY-.07-i*.04,.28]],.008,'#77736e');
   }
   if(isElder) {
-    // The older subject's long beard remains distinct from the short beard.
-    b.ball([0,.62,.08],[.49,.38,.35],'#88847e');
-    for(const side of [-1,1])b.path([[side*.035,1.035,.46],[side*.13,1.025,.46],
-      [side*.24,1.00,.42]],.018,'#88847e');
+    elderBeard(b);
   }
   if(isMan) {
     // Hundreds of fine individual eyebrow and moustache hairs sit close to
@@ -398,13 +426,17 @@ function greenCharacter(b) {
   b.path([[-.28,.86,.29],[0,.78,.35],[.28,.86,.29]],.016,light);
   for(const side of [-1,1])b.path([[side*.33,1.06,.27],[side*.42,1.10,.22],[side*.46,1.17,.16]],.018,dark);
   // Raised hair ridges with many fine, tapering 3D strands follow the swept crest.
-  const hair=[];const rand=identityFactors(8675309);
+  const hair=[[],[]];const rand=identityFactors(8675309);
   for(let i=0;i<530;i++) {
     const u=rand(),x=(rand()-.5)*.90,z=-.02+rand()*.21;
     const y=1.68+.11*Math.cos(x*2), length=.25+.38*u;
-    hair.push([[x,y,z],[x-.06,y+length*.55,z+.035],[x-.13-u*.10,y+length,z-.015],.0025+rand()*.003]);
+    hair[i%2].push([[x,y,z],[x-.06,y+length*.55,z+.035],[x-.13-u*.10,y+length,z-.015],.0025+rand()*.003]);
   }
-  portraitStrands(b,hair,dark);
+  portraitStrands(b,hair[0],dark);portraitStrands(b,hair[1],'#a48277');
+  for(let i=0;i<14;i++) {
+    const x=(i%7-3)*.045,y=1.11+Math.floor(i/7)*.035;
+    b.ball([x,y,.457],[.008,.007,.004],dark);
+  }
   for(let j=0;j<6;j++) {
     const x=-.37+j*.145;
     b.path([[x,1.72,.03],[x-.05,1.94,.04],[x-.16,2.13+(j%3)*.08,0]],.028,green);
