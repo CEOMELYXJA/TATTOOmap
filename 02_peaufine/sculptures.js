@@ -725,8 +725,10 @@ function compass(b,seed,workId) {
       [Math.sin(a)*.642,1+Math.cos(a)*.642,.09],major?.010:.005,major?.010:.005,dark);
   }
   const positions=[];
-  for(let i=0;i<8;i++) {
-    const a=i*tau/8, length=i%2?.31:.49, width=i%2?.048:.067;
+  const points=workId==='wix-upload-2024-018'?16:8;
+  for(let i=0;i<points;i++) {
+    const a=i*tau/points, major=i%(points/4)===0;
+    const length=major?.49:(points===16&&i%2===0?.37:.27),width=major?.067:.038;
     const dx=Math.sin(a),dy=Math.cos(a),px=Math.cos(a),py=-Math.sin(a);
     const tip=[dx*length,1+dy*length,.106],left=[px*width,1+py*width,.105],
       right=[-px*width,1-py*width,.105],ridge=[dx*.10,1+dy*.10,.16];
@@ -736,6 +738,12 @@ function compass(b,seed,workId) {
   const rose=new THREE.BufferGeometry();rose.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   rose.computeVertexNormals();b.add(rose,[0,0,0],[1,1,1],dark);rose.dispose();
   b.ball([0,1,.15],[.055,.055,.035],edge);
+  if(workId==='wix-upload-2024-003') {
+    // Layered bezel corresponds to the cased compass beside the gears.
+    b.ring([0,1,-.035],.78,.018,dark);
+    b.ring([0,1,.01],.80,.012,edge);
+    b.ring([0,1,.038],.72,.009,metal);
+  }
   if(workId==='wix-upload-2024-041') {
     // Longer alternating points distinguish the ornate compass framing the
     // bearded portrait from the enclosed navigation dials in other works.
@@ -1091,6 +1099,25 @@ const sculptures = {
     }
     b.path([[-.72,.61,.16],[-.53,.55,.20],[0,.53,.22],[.53,.55,.20],[.72,.61,.16]],.014,edge);
     for(let j=0;j<4;j++)b.path([[-.49,.91+j*.035,.279],[.49,.91+j*.035,.279]],.004,'#857c76');
+    // The inscription belongs to the photographed cassette. Its strokes are
+    // tiny pieces of relief geometry, never a projected image or UI label.
+    const font={
+      s:['111','100','111','001','111'],u:['101','101','101','101','111'],
+      p:['110','101','110','100','100'],e:['111','100','110','100','111'],
+      r:['110','101','110','101','101'],m:['101','111','111','101','101'],
+      a:['010','101','111','101','101'],n:['101','111','111','111','101'],
+      b:['110','101','110','101','110'],y:['101','101','010','010','010'],
+      i:['111','010','010','010','111'],k:['101','101','110','101','101'],
+      h:['101','101','111','101','101']
+    };
+    const caption='superman by mike herrera',pixel=.011,start=-.53;
+    for(let col=0;col<caption.length;col++){
+      const letter=font[caption[col]];if(!letter)continue;
+      for(let row=0;row<letter.length;row++)for(let j=0;j<3;j++) if(letter[row][j]==='1') {
+        const x=start+(col*4+j)*pixel,y=1.000-row*pixel;
+        b.rod([x,y,.288],[x+pixel*.72,y,.288],.0018,.0018,'#514947');
+      }
+    }
     b.path([[-.61,.47,.08],[-.78,.27,.13],[-.49,.09,.24],[.02,.11,.18],
       [.57,.28,.09],[.88,.13,.04],[.80,-.02,.08]],.032,'#6c5951');
     // Small raised hexagonal details allude to the surrounding honeycomb.
@@ -1158,11 +1185,18 @@ const sculptures = {
       for(let j=0;j<3;j++) {
         const a=j*tau/3,dx=.28*Math.cos(a),dz=.25*Math.sin(a);
         b.path([[x,1.70,0],[x+dx*.48,1.32,dz*.48],[x+dx,.91,dz]],.012,metal);
+        // Alternating rounded chain links add depth without extra draw calls.
+        if(j!==1)for(let k=1;k<=5;k++) {
+          const t=k/6;
+          b.ring([x+dx*t,1.70-.79*t,dz*t],.024,.006,k%2?metal:highlight,
+            [k%2?Math.PI/2:0,0,0]);
+        }
       }
       b.add(balanceBowl,[x,.88,0],[1,1,1],metal);
       b.add(balanceRim,[x,.93,0],[1,1,1],highlight,[Math.PI/2,0,0]);
       b.ball([x,.76,0],[.035,.045,.035],dark);
       b.path([[x,.74,.01],[x-side*.045,.67,.01],[x,.60,.01],[x+side*.045,.67,.01],[x,.74,.01]],.009,metal);
+      b.ball([x,.58,.01],[.018,.028,.018],highlight);
     }
     b.path([[-.22,.15,0],[0,.22,.03],[.22,.15,0]],.028,metal);
   },
