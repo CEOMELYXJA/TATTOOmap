@@ -24,6 +24,8 @@ function roundedSolid(width,height,depth,radius) {
 const cassetteShell=roundedSolid(1.98,1.20,.38,.13);
 const cassetteInset=roundedSolid(1.67,.63,.055,.10);
 const cassetteLabel=roundedSolid(1.31,.24,.025,.035);
+const crossStem=roundedSolid(.30,1.85,.23,.11);
+const crossArms=roundedSolid(1.16,.27,.23,.11);
 const balanceBowl=new THREE.LatheGeometry([
   new THREE.Vector2(.025,-.105),new THREE.Vector2(.12,-.10),new THREE.Vector2(.23,-.075),
   new THREE.Vector2(.31,-.035),new THREE.Vector2(.35,.025),new THREE.Vector2(.35,.050),
@@ -120,12 +122,39 @@ function web(b) {
   }
 }
 
-function eye(b) {
+function eye(b,seed,workId) {
+  if(workId==='wix-upload-2024-018') {
+    // The photographed compass has an anatomical eye with a clock iris,
+    // rather than the separate Egyptian symbol used by another tattoo.
+    const skin='#9e928b', crease='#504a49',white='#d6d0c4',iris='#928578',dark='#343235';
+    b.ball([0,1.05,0],[.72,.39,.18],skin);
+    b.ball([0,1.08,.10],[.58,.25,.15],white);
+    b.ball([0,1.08,.225],[.225,.225,.055],iris);
+    b.ring([0,1.08,.27],.21,.012,dark);
+    for(let i=0;i<32;i++) {
+      const a=i*tau/32,major=i%4===0, r1=major?.139:.163;
+      b.rod([Math.sin(a)*r1,1.08+Math.cos(a)*r1,.277],
+        [Math.sin(a)*.195,1.08+Math.cos(a)*.195,.277],major?.008:.004,major?.008:.004,dark);
+    }
+    b.ball([0,1.08,.28],[.075,.080,.018],dark);
+    b.ball([-.034,1.13,.30],[.018,.024,.008],white);
+    b.path([[-.63,1.08,.12],[-.39,1.30,.24],[0,1.38,.25],[.39,1.30,.24],[.63,1.08,.12]],.033,crease);
+    b.path([[-.63,1.08,.12],[-.35,.88,.22],[0,.83,.24],[.35,.88,.22],[.63,1.08,.12]],.025,skin);
+    for(let i=0;i<13;i++) {
+      const x=-.48+i*.08, y=1.27+.10*(1-(x/.5)**2);
+      b.path([[x,y,.20],[x*1.12,y+.10,.20],[x*1.19,y+.17,.16]],.007,dark);
+    }
+    return;
+  }
   b.path([[-.93,1,0],[-.5,1.42,.1],[.12,1.51,.18],[.63,1.3,.08],[.96,1,0],[.28,.73,.1],[-.36,.74,.1],[-.93,1,0]],.075,brass);
-  b.ball([0,1.1,.12],[.29,.33,.18],silver);
-  b.ball([0,1.1,.27],[.14,.21,.09],ink);
+  b.ball([0,1.1,.12],[.34,.29,.15],'#d0c5b5');
+  b.ball([0,1.10,.25],[.20,.20,.045],'#8c827a');
+  b.ball([0,1.10,.288],[.095,.13,.035],ink);
+  b.ball([-.035,1.16,.318],[.025,.032,.01],pale);
+  b.path([[-.90,1.31,.04],[-.42,1.56,.10],[.08,1.65,.12],[.52,1.48,.07],[.93,1.18,.02]],.035,ink);
   b.path([[-.28,.77,.02],[-.31,.34,.08],[-.57,.1,.1]],.07,ink);
-  b.path([[.31,.74,0],[.38,.45,.02],[.78,.3,.01],[.87,.5,0]],.055,brass);
+  b.path([[.31,.74,0],[.38,.45,.02],[.78,.3,.01],[.87,.5,0],[.72,.57,.03],[.57,.51,.05]],.045,ink);
+  b.path([[.12,.73,.01],[.10,.35,.04],[.16,.14,.05],[.38,.03,.06],[.52,.17,.05],[.46,.29,.05],[.37,.26,.06]],.036,ink);
 }
 
 // Fine tapered filaments are batched instead of creating hundreds of tubes.
@@ -575,7 +604,22 @@ const sculptures = {
     b.rod([0,.44,0],[0,2.14,0],.038,.022,brass);
     sculptSails(b,pale,coral);
   },
-  cross(b) {b.box([0,1,0],[.24,1.95,.24],brass);b.box([0,1.35,0],[1.12,.24,.24],brass);},
+  cross(b) {
+    // Rounded cross with open, curved terminals echoes the ornate photographed
+    // piece behind the skull while keeping its original 3D placement.
+    const body='#77716f',rim='#b8aea1',shade='#4a4547';
+    b.add(crossStem,[0,1,0],[1,1,1],body);
+    b.add(crossArms,[0,1.36,0],[1,1,1],body);
+    for(const side of [-1,1]) {
+      b.path([[side*.13,.17,.13],[side*.23,.12,.14],[side*.34,.18,.14],
+        [side*.37,.27,.12],[side*.29,.30,.12]],.024,rim);
+      b.path([[side*.42,1.26,.13],[side*.59,1.22,.13],[side*.67,1.29,.12],
+        [side*.64,1.39,.12],[side*.57,1.40,.12]],.024,rim);
+      b.path([[side*.09,.32,.13],[side*.09,1.78,.13]],.010,shade);
+    }
+    b.ball([0,.19,.15],[.08,.08,.035],rim);
+    b.ring([0,.19,.19],.05,.008,shade);
+  },
   music(b) {
     for(const [x,y] of [[-.5,.36],[.52,.56]]){
       b.ball([x-.17,y,0],[.25,.17,.14],ink,[0,0,.28]);
