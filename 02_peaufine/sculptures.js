@@ -599,9 +599,31 @@ function tribal(b,seed,workId) {
   }
 }
 
-function lettering(b) {
-  // A free-standing pen stroke, with the long loops of the photographed script.
-  b.path([[-1.25,.57,0],[-.85,.87,.08],[-.35,1.88,.12],[-.56,2.04,.15],[-.81,1.8,.18],[-.88,1.02,.19],[-.98,.54,.2],[-.61,.52,.21],[-.23,.74,.23],[0,.94,.2],[.14,.87,.16],[-.06,.69,.18],[.1,.61,.22],[.45,.81,.15],[.53,.64,.19],[.82,.86,.12],[.86,.64,.18],[1.21,.85,0]],.055,brass);
+function lettering(b,seed,workId) {
+  if(workId==='wix-upload-2025-029') {
+    // The photographed sleeve has block lettering with internal linework.
+    // Give each letter a real rounded 3D stroke and a lighter inset edge.
+    const letters=[[[0,1],[0,0],[.7,0]],[[.12,1],[.58,1]],[[.35,1],[.35,0]],
+      [[.12,0],[.58,0]],[[.05,0],[.05,1],[.72,1]],[[.05,.51],[.60,.51]],
+      [[.75,1],[.05,1],[.05,0],[.75,0]],[[.05,.52],[.60,.52]]];
+    const offsets=[-.96,-.43,-.43,-.43,.10,.10,.62,.62];
+    for(let i=0;i<letters.length;i++) {
+      const pts=letters[i].map(([x,y])=>[offsets[i]+x*.46,.45+y*.92,.04]);
+      b.path(pts,.032,'#514b4c');
+      b.path(pts.map(([x,y,z])=>[x,y,z+.031]),.006,'#aaa19a');
+    }
+    return;
+  }
+  // Separate overlapping calligraphic loops echo the handwritten-name tattoo.
+  const dark='#5a514f',bright='#a89a91';
+  const strokes=[
+    [[-1.14,.57,0],[-.91,.92,.06],[-.55,1.79,.09],[-.69,2.03,.10],[-.93,1.77,.12],[-.98,1.04,.13],[-1.02,.58,.14],[-.75,.52,.15],[-.39,.67,.13]],
+    [[-.46,.65,.10],[-.30,.94,.14],[-.14,.98,.15],[-.10,.82,.16],[-.31,.74,.17],[-.22,.62,.17],[0,.72,.15]],
+    [[-.01,.72,.13],[.12,.96,.15],[.27,.95,.15],[.28,.72,.16],[.17,.62,.16],[.13,.73,.16],[.30,.86,.14]],
+    [[.30,.68,.12],[.43,.96,.14],[.53,.93,.15],[.50,.68,.15],[.63,.71,.14],[.76,.94,.13],[.87,.90,.12],[.85,.70,.11],[1.05,.81,.08]],
+    [[-1.09,.37,-.04],[-.55,.22,0],[.08,.20,.04],[.68,.30,.05],[1.18,.48,.02]]
+  ];
+  for(const points of strokes){b.path(points,.032,dark);b.path(points.map(([x,y,z])=>[x,y,z+.032]),.005,bright);}
 }
 
 function lips(b) {
@@ -622,6 +644,26 @@ const sculptures = {
   heart, skull, web, eye, compass, lettering, lips, tribal,
   face: (b,seed,workId)=>face(b,false,seed,workId), greenfigure: b=>greenCharacter(b),
   symbols(b,seed,workId) {
+    if(workId==='wix-upload-2024-040') {
+      // Two intertwined strands and short barbs follow the wire wrapping the
+      // photographed forearm; they remain 3D geometry from every angle.
+      const metal='#655e5b';
+      for(const offset of [0,Math.PI]) {
+        const points=[];
+        for(let i=0;i<=96;i++) {
+          const t=i/96,a=t*tau*2,r=.56+.018*Math.sin(t*tau*16+offset);
+          points.push([r*Math.cos(a),.34+t*1.25+.018*Math.cos(t*tau*16+offset),r*Math.sin(a)]);
+        }
+        b.path(points,.014,metal);
+      }
+      for(let i=0;i<14;i++) {
+        const t=(i+.5)/14,a=t*tau*2,x=.56*Math.cos(a),y=.34+t*1.25,z=.56*Math.sin(a);
+        const tangent=[-Math.sin(a),0,Math.cos(a)];
+        for(const side of [-1,1]) b.rod([x,y,z],
+          [x+tangent[0]*side*.075,y+side*.09,z+tangent[2]*side*.075],.008,.002,metal);
+      }
+      return;
+    }
     if(workId==='wix-upload-2026-036') {
       // The photo combines a sun, a crescent, an interlaced star and loops.
       // Each emblem is an open, dimensional sculpture, not an image panel.
@@ -638,6 +680,21 @@ const sculptures = {
         b.rod([.48+Math.sin(a)*.23,.64+Math.cos(a)*.23,.04],
           [.48+Math.sin(beta)*.23,.64+Math.cos(beta)*.23,.04],.014,.014,metal);
       }
+      return;
+    }
+    if(workId==='wix-upload-2024-036') {
+      // Four distinct angular signs from the photographed fingers are built
+      // on an open circular armature instead of repeating a generic glyph.
+      const metal='#736d69',accent='#a9a098';
+      for(let i=0;i<4;i++) {
+        const a=i*tau/4,x=Math.sin(a)*.46,z=Math.cos(a)*.46;
+        const u=[Math.cos(a),0,-Math.sin(a)],at=(dx,y)=>[x+u[0]*dx,y,z+u[2]*dx];
+        b.path([at(-.12,.66),at(0,.48),at(.12,.66)],.018,metal);
+        if(i===0||i===2)b.path([at(-.12,.75),at(0,.94),at(.12,.75)],.018,metal);
+        else b.path([at(-.12,.84),at(.12,.84),at(-.12,.58),at(.12,.58)],.015,metal);
+        b.ball(at(0,.70),[.025,.025,.025],accent);
+      }
+      b.ring([0,.35,0],.46,.018,metal,[Math.PI/2,0,0]);
       return;
     }
     const random=identityFactors(seed), count=4+Math.floor(random()*3);
@@ -683,19 +740,39 @@ const sculptures = {
       for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)b.rod(points[i],points[j],.009,.009,dark);
       b.ring([0,1.04,0],.29,.014,bright);
     } else if(workId==='wix-upload-2024-026') {
-      // Fine, curved ornament in the reference, with a pendant.
-      b.path([[0,.08,0],[-.34,.46,0],[-.44,.94,0],[-.15,1.30,0],[0,1.70,0],[.20,1.37,0],[.42,.98,0],[.29,.55,0],[0,.30,0]],.035,ink);
-      for(const side of [-1,1]) b.path([[0,1.25,.03],[side*.44,1.56,.03],[side*.64,1.31,.03],[side*.40,1.09,.03]],.025,ink);
-      for(let j=0;j<5;j++)b.ball([0,.16+j*.22,.08],[.05,.05,.05],brass);
+      // Suspended filigree, two scrolling arms and a tapered pendant follow
+      // the actual foot ornament rather than a generic solid emblem.
+      const metal='#716b68',bright='#ada49a';
+      for(const side of [-1,1]) {
+        b.path([[0,.30,0],[side*.13,.42,.04],[side*.20,.64,.06],[side*.12,.85,.04],
+          [side*.23,1.08,.03],[side*.47,1.29,0],[side*.67,1.42,-.02]],.025,metal);
+        b.path([[side*.12,.42,.04],[side*.23,.33,.07],[side*.29,.42,.08],
+          [side*.23,.51,.07],[side*.17,.46,.07]],.016,bright);
+        b.path([[side*.24,1.09,.04],[side*.36,1.04,.06],[side*.41,1.15,.05],
+          [side*.35,1.20,.04],[side*.30,1.16,.05]],.015,bright);
+        for(let i=0;i<5;i++)b.ball([side*(.26+i*.09),1.11+i*.09,.045],[.021,.021,.017],bright);
+      }
+      b.rod([0,.28,0],[0,.10,0],.022,.008,metal);
+      b.ball([0,.08,0],[.045,.08,.038],bright);
+      for(let i=0;i<4;i++)b.ball([0,1.26+i*.12,.025],[.030-i*.004,.030-i*.004,.023],metal);
     } else if(workId==='wix-upload-2025-010' || workId==='wix-upload-2024-012') {
-      // The two photographs depict different geometric armbands.
-      const number=workId==='wix-upload-2025-010'?4:3;
-      for(let row=0;row<number;row++) {
-        const y=.24+row*.40;
-        b.path([[-.88,y,0],[0,y+.05,.04],[.88,y,0]],.04,ink);
-        for(let j=0;j<5;j++) {
-          const x=-.72+j*.36, flip=(j+row+(number===3?1:0))%2?1:-1;
-          b.poly([[-.14,0],[0,flip*.20],[.14,0]],.04,[x,y+.12,.04],ink);
+      // The source bands wrap an arm: interpret them as open cylindrical
+      // sculptures with interlocking 3D chevrons and rounded band edges.
+      const bands=workId==='wix-upload-2025-010'?4:3,r=.57,detail='#958c84';
+      const at=(a,y)=>[Math.sin(a)*r,y,Math.cos(a)*r];
+      for(let row=0;row<bands;row++) {
+        const y=.24+row*.38,top=y+.27;
+        b.ring([0,y,0],r,.024,ink,[Math.PI/2,0,0]);
+        b.ring([0,top,0],r,.024,ink,[Math.PI/2,0,0]);
+        for(let j=0;j<16;j++){
+          const a=j*tau/16,n=(j+1)*tau/16,mid=(a+n)/2;
+          if((row+(bands===3?1:0))%2===0) {
+            b.rod(at(a,y+.04),at(mid,top-.04),.012,.012,detail);
+            b.rod(at(mid,top-.04),at(n,y+.04),.012,.012,detail);
+          } else {
+            b.rod(at(a,y+.04),at(n,top-.04),.012,.012,detail);
+            b.rod(at(a,top-.04),at(n,y+.04),.012,.012,detail);
+          }
         }
       }
     } else {
@@ -859,11 +936,15 @@ const sculptures = {
     b.ring([0,.19,.19],.05,.008,shade);
   },
   music(b) {
+    // Rounded raised note heads, stems and paired beam form one sculpture.
+    const dark='#514c4d',highlight='#a59a91';
     for(const [x,y] of [[-.5,.36],[.52,.56]]){
-      b.ball([x-.17,y,0],[.25,.17,.14],ink,[0,0,.28]);
-      b.rod([x,y,0],[x,y+1.22,0],.055,.055,brass);
+      b.ball([x-.17,y,0],[.25,.17,.14],dark,[0,0,.28]);
+      b.ball([x-.20,y+.035,.12],[.14,.07,.015],highlight,[0,0,.28]);
+      b.rod([x,y,0],[x,y+1.22,0],.055,.05,dark);
     }
-    b.rod([-.5,1.58,0],[.52,1.78,0],.10,.10,brass);
+    b.rod([-.5,1.58,0],[.52,1.78,0],.09,.09,dark);
+    b.rod([-.5,1.45,0],[.52,1.65,0],.055,.055,dark);
   },
   scales(b) {
     // Curved, double-sided pans hang from a slender sculptural beam.

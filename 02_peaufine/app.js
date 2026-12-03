@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-35';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-36';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=2';
 import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=2';
@@ -13,6 +13,7 @@ import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?
 import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
 import { installAnimatedEagle, updateEagleAnimation } from './eagle-asset.js?v=3';
 import { installAnimatedButterfly, updateButterflyAnimation } from './butterfly-asset.js?v=1';
+import { installAnglerfish, updateAnglerfish } from './anglerfish-asset.js?v=1';
 import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=4';
 import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=1';
 import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=1';
@@ -555,6 +556,7 @@ function refreshMotifs(preferredIndex = null) {
       installAnimatedOwl(group, works[point.index]);
       installAnimatedEagle(group, works[point.index]);
       installAnimatedButterfly(group, works[point.index]);
+      installAnglerfish(group, works[point.index]);
       installAnimatedTiger(group, works[point.index]);
       installWhiteTiger(group, works[point.index]);
       installDetailedRose(group, works[point.index]);
@@ -786,6 +788,7 @@ function animateDecor(t){
     updateOwlAnimation(group, animationTime);
     updateEagleAnimation(group, animationTime);
     updateButterflyAnimation(group, animationTime);
+    updateAnglerfish(group, animationTime);
     updateYorkshire(group, animationTime);
     updateTigerAnimation(group, animationTime);
     updateWhiteTiger(group, animationTime);
