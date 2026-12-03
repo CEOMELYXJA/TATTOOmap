@@ -5,12 +5,12 @@ import * as THREE from 'three';
 const cache=new Map();
 function finSurface(kind) {
   if(cache.has(kind)) return cache.get(kind);
-  const betta=kind==='betta', sword=kind==='swordfish';
+  const betta=kind==='betta', sword=kind==='swordfish', angler=kind==='anglerfish';
   const angles=betta?1.20:sword?1.17:1.06, length=betta?1.03:sword?.80:.66;
   const rows=12,cols=32, positions=[],uv=[],index=[];
   for(let face=0;face<2;face++) for(let y=0;y<=rows;y++) for(let x=0;x<=cols;x++) {
     const t=y/rows,u=2*x/cols-1,a=u*angles;
-    const outline=betta?1+.07*Math.sin(8*a)+.025*Math.sin(15*a):.86+.14*Math.cos(a*2);
+    const outline=betta?1+.07*Math.sin(8*a)+.025*Math.sin(15*a):angler?.84+.12*Math.cos(a*2)+.04*Math.cos(9*a):.86+.14*Math.cos(a*2);
     const r=length*t*outline;
     const wave=(betta?.052:.025)*Math.sin(t*Math.PI)*Math.cos(u*Math.PI*1.5);
     const thickness=(face?-.012:.012)*(1-.55*t);
@@ -41,7 +41,7 @@ function addColoredFin(batch,kind,pos,scale,color,tip,rotation=[0,0,0]) {
   }
 }
 export function addFishFins(body,tail,code,color) {
-  const betta=code==='betta',sword=code==='swordfish';
+  const betta=code==='betta',sword=code==='swordfish',angler=code==='anglerfish';
   const edge=betta?'#df92b1':sword?'#a1b5bf':'#9eb7bc';
   const tint=betta?'#6799aa':color;
   addColoredFin(tail,code,[.03,0,0],[1,1,1],tint,edge);
@@ -49,10 +49,11 @@ export function addFishFins(body,tail,code,color) {
   for(let i=0;i<9;i++) {
     const a=-half+i*2*half/8,pts=[];
     for(let k=1;k<=7;k++) {
-      const t=k/7,r=length*t*(betta?1+.07*Math.sin(8*a)+.025*Math.sin(15*a):.86+.14*Math.cos(a*2));
+      const t=k/7,r=length*t*(betta?1+.07*Math.sin(8*a)+.025*Math.sin(15*a):angler?.84+.12*Math.cos(a*2)+.04*Math.cos(9*a):.86+.14*Math.cos(a*2));
       pts.push([-r*Math.cos(a),r*Math.sin(a),.018+(betta?.052:.025)*Math.sin(t*Math.PI)*Math.cos((a/half)*Math.PI*1.5)]);
     }
     tail.path(pts,betta?.008:.006,betta?'#785a80':'#66838d');
+    if(i%2===0) tail.path(pts.map(p=>[p[0],p[1],p[2]-.036]),betta?.006:.0045,betta?'#785a80':'#66838d');
   }
   // Smaller dorsal, ventral and side fins follow the curved torso.
   addColoredFin(body,code,[-.02,1.08,0],[sword?.65:.42,sword?.65:.42,.8],tint,edge,[0,0,-Math.PI/2]);
@@ -64,10 +65,10 @@ export function addFishFins(body,tail,code,color) {
 const turtleCache={};
 function turtleShell() {
   if(turtleCache.shell)return turtleCache.shell;
-  const p=[],idx=[],n=40,m=18;
+  const p=[],idx=[],n=56,m=26;
   for(let y=0;y<=m;y++)for(let x=0;x<=n;x++){
     const a=x/n*Math.PI*2,t=y/m*Math.PI*.5,r=Math.sin(t);
-    p.push(.69*r*Math.cos(a),.38+.43*Math.cos(t),.52*r*Math.sin(a));
+    p.push(.69*r*Math.cos(a),.50+.50*Math.cos(t),.52*r*Math.sin(a));
   }
   for(let y=0;y<m;y++)for(let x=0;x<n;x++){
     const a=y*(n+1)+x,b=a+n+1;idx.push(a,a+1,b,a+1,b+1,b);
@@ -76,41 +77,167 @@ function turtleShell() {
 }
 function flipper() {
   if(turtleCache.flipper)return turtleCache.flipper;
-  const p=[],idx=[],n=14,m=8,plane=(n+1)*(m+1);
+  const p=[],uv=[],idx=[],n=16,m=10,plane=(n+1)*(m+1);
   for(let face=0;face<2;face++)for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
     const t=i/n,u=j/m*2-1,width=(.08+.17*Math.sin(Math.PI*Math.pow(t,.72)))*(1-.7*t);
-    p.push(-.18*t+u*width,.015*Math.sin(t*Math.PI)+(face?-.025:.025)*(1-t),.58*t);
+    p.push(-.18*t+u*width,.015*Math.sin(t*Math.PI)+(face?-.025:.025)*(1-t),.58*t);uv.push(t,(u+1)*.5);
   }
   for(let face=0;face<2;face++)for(let i=0;i<n;i++)for(let j=0;j<m;j++){
     const a=face*plane+i*(m+1)+j,b=a+m+1;
     if(face)idx.push(a,a+1,b,a+1,b+1,b);else idx.push(a,b,a+1,a+1,b,b+1);
   }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return turtleCache.flipper=g;
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return turtleCache.flipper=g;
 }
 function shellPoint(x,z) {
   const r=Math.min(.98,Math.sqrt((x/.69)**2+(z/.52)**2));
-  return [x,.39+.43*Math.sqrt(1-r*r),z];
+  return [x,.51+.50*Math.sqrt(1-r*r),z];
+}
+// Closed, smoothly tapered head and a small hooked beak. The shell and
+// existing animated flippers keep their original pivots and artwork linkage.
+function turtleHead() {
+  if(turtleCache.head)return turtleCache.head;
+  const g=new THREE.SphereGeometry(1,24,18),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),front=Math.max(0,x);
+    p.setXYZ(i,.82+.30*x,.44+.18*y-.015*front*front,.195*z*(1-.20*front));
+  }
+  g.computeVertexNormals();return turtleCache.head=g;
+}
+function turtleBeak() {
+  if(turtleCache.beak)return turtleCache.beak;
+  const g=new THREE.SphereGeometry(1,20,14),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),front=Math.max(0,x);
+    p.setXYZ(i,1.085+.09*x,.425+.080*y-.035*front*front,.13*z*(1-.26*front));
+  }
+  g.computeVertexNormals();return turtleCache.beak=g;
+}
+function addTurtleHead(body){
+  body.add(turtleHead(),[0,0,0],[1,1,1],'#668159');
+  body.add(turtleBeak(),[0,0,0],[1,1,1],'#778865');
+  for(const side of [-1,1]){
+    body.ball([.90,.53,side*.174],[.053,.049,.030],'#718c65');
+    body.ball([.91,.535,side*.203],[.035,.037,.020],'#b9b18b');
+    body.ball([.922,.536,side*.221],[.022,.024,.011],'#282a27');
+    body.ball([.929,.545,side*.232],[.006,.006,.004],'#f5edd8');
+    // The nostrils sit on the upper beak, with a fine closing line below.
+    body.ball([1.115,.482,side*.060],[.012,.008,.011],'#464a3d');
+    body.path([[1.12,.403,0],[1.113,.395,side*.064],[1.075,.40,side*.115]],.0045,'#626854');
+    // Short irregular plates follow the cheek and never obscure the eyes.
+    for(let k=0;k<3;k++){
+      const x=.79+k*.085;
+      body.path([[x,.427,side*.183],[x+.025,.445,side*.187],[x+.06,.431,side*.170]],.004,'#68765b');
+    }
+  }
+}
+
+// Scutes follow hand-placed, asymmetrical sites on the shell. Their boundaries
+// are clipped to the outline, then projected onto the same 3D dome.
+const scuteSites=[[-.60,0],[-.28,.01],[.05,-.01],[.38,.01],[.65,0],
+  [-.53,.43],[-.22,.46],[.11,.45],[.43,.40],
+  [-.55,-.42],[-.20,-.45],[.13,-.44],[.46,-.39]];
+function clipScute(poly,site,other) {
+  const nx=other[0]-site[0],ny=other[1]-site[1];
+  const limit=(other[0]**2+other[1]**2-site[0]**2-site[1]**2)*.5;
+  const value=p=>p[0]*nx+p[1]*ny-limit,result=[];
+  for(let i=0;i<poly.length;i++){
+    const p=poly[i],q=poly[(i+1)%poly.length],a=value(p),b=value(q);
+    if(a<=0)result.push(p);
+    if((a<0&&b>0)||(a>0&&b<0)){
+      const t=a/(a-b);result.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);
+    }
+  }
+  return result;
+}
+function scuteBorders() {
+  const outline=Array.from({length:48},(_,k)=>[.945*Math.cos(k*Math.PI/24),.945*Math.sin(k*Math.PI/24)]);
+  return scuteSites.map((site,i)=>{
+    let poly=outline;
+    for(let j=0;j<scuteSites.length&&poly.length;j++)if(i!==j)poly=clipScute(poly,site,scuteSites[j]);
+    return poly;
+  });
+}
+const scutes=scuteBorders();
+// Project small seam strips point-by-point onto the dome. Long tube chords
+// would cut into the shell and leave disconnected-looking fragments.
+function makeShellSeams(){
+  const p=[],index=[];
+  for(const poly of scutes){
+    if(poly.length<3)continue;
+    for(let i=0;i<poly.length;i++){
+      const a=poly[i],b=poly[(i+1)%poly.length],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+      if(length<1e-5)continue;
+      const ox=-dz/length*.006,oz=dx/length*.006,base=p.length/3,steps=Math.max(2,Math.ceil(length*20));
+      for(let j=0;j<=steps;j++){
+        const t=j/steps,u=a[0]+dx*t,v=a[1]+dz*t;
+        for(const side of [-1,1]){
+          const q=shellPoint((u+side*ox)*.69,(v+side*oz)*.52);q[1]+=.012;p.push(...q);
+        }
+        if(j<steps){const n=base+j*2;index.push(n,n+2,n+1,n+1,n+2,n+3);}
+      }
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setIndex(index);g.computeVertexNormals();return g;
+}
+const shellSeams=makeShellSeams();
+function colorShell(body,geo) {
+  const first=body.colors.length;body.add(geo,[0,0,0],[1,1,1],'#8a795a');
+  const p=geo.attributes.position,index=geo.index;
+  const base=new THREE.Color('#8a795a'),dark=new THREE.Color('#554f3e'),light=new THREE.Color('#b3a27d'),shade=new THREE.Color();
+  for(let i=0;i<index.count;i++){
+    const n=index.getX(i),x=p.getX(n)/.69,z=p.getZ(n)/.52;
+    let nearest=Infinity,second=Infinity,site=0;
+    for(let k=0;k<scuteSites.length;k++){
+      const d=(x-scuteSites[k][0])**2+(z-scuteSites[k][1])**2;
+      if(d<nearest){second=nearest;nearest=d;site=k;}else if(d<second)second=d;
+    }
+    const seam=1-THREE.MathUtils.smoothstep(second-nearest,.005,.065);
+    const grain=.5+.5*Math.sin(x*21+Math.sin(z*17))*Math.cos(z*23-x*11);
+    const hue=.12+.11*((site*7)%11)/10+.09*grain;
+    shade.copy(base).lerp(light,hue).lerp(dark,seam*.25);
+    const j=first+i*3;body.colors[j]=shade.r;body.colors[j+1]=shade.g;body.colors[j+2]=shade.b;
+  }
+}
+function addPatternedFlipper(batch,pos,scale) {
+  const geo=flipper(),first=batch.colors.length;batch.add(geo,pos,scale,'#82906c');
+  const uv=geo.attributes.uv,index=geo.index,base=new THREE.Color('#82906c'),dark=new THREE.Color('#53644d'),light=new THREE.Color('#b2aa80'),shade=new THREE.Color();
+  for(let i=0;i<index.count;i++){
+    const n=index.getX(i),t=uv.getX(n),u=uv.getY(n);
+    // Interrupted, irregular pigmentation follows the swimming flipper rather
+    // than a separate image or a regular floating grid.
+    const mark=Math.sin(t*31+Math.sin(u*13)*1.4)*Math.sin(u*19+t*7);
+    const darkMix=THREE.MathUtils.smoothstep(mark,.12,.68)*.42;
+    shade.copy(base).lerp(light,.08+.13*t).lerp(dark,darkMix);
+    const j=first+i*3;batch.colors[j]=shade.r;batch.colors[j+1]=shade.g;batch.colors[j+2]=shade.b;
+  }
 }
 export function addTurtleShellAndFlippers(body,part) {
-  body.add(turtleShell(),[0,0,0],[1,1,1],'#8a795a');
-  // Interlocking, curved shell plates follow the domed carapace.
-  for(let row=-1;row<=1;row++)for(let col=-1;col<=1;col++) {
-    const cx=col*.27,cz=row*.17;
-    if((cx/.69)**2+(cz/.52)**2>.78)continue;
-    const pts=[];
-    for(let k=0;k<=6;k++){
-      const a=k*Math.PI/3,x=cx+.145*Math.cos(a),z=cz+.10*Math.sin(a);
-      pts.push(shellPoint(x,z));
-    }
-    body.path(pts,.012,'#594e3d');
-    const p=shellPoint(cx,cz);body.ball([p[0],p[1]+.007,p[2]],[.085,.018,.06],'#a49470');
-  }
+  // The old generic raised shell strokes are added later by the shared animal
+  // helper. Suppress only that exact legacy decoration, which floats above the
+  // new shell; retain every other path and animation.
+  const addGeometry=body.add.bind(body);
+  body.add=(geometry,pos,scale,...rest)=>{
+    // The older helper adds eyes at the previous, buried head position.
+    // Their small meshes would otherwise appear a second time on the neck.
+    if(pos[0]>=.76&&pos[0]<=.83&&pos[1]>=.46&&pos[1]<=.54&&Math.abs(pos[2])>=.13&&Math.abs(pos[2])<=.21&&Math.max(...scale)<.1)return;
+    return addGeometry(geometry,pos,scale,...rest);
+  };
+  const addPath=body.path.bind(body);
+  body.path=(points,radius,color)=>{
+    if(color==='#aab080'&&radius===.014&&points.length===3&&points[1][1]===.87&&points[1][2]===0)return;
+    return addPath(points,radius,color);
+  };
+  colorShell(body,turtleShell());
+  addTurtleHead(body);
+  // The contour geometry follows the dome even between the corners.
+  body.add(shellSeams,[0,0,0],[1,1,1],'#5a5141');
   for(const side of [-1,1]) for(const x of [-.40,.36]) {
     const b=part('wing',side,[x,.24,side*.34]);
-    b.add(flipper(),[0,0,0],[x>0?1.05:.82,1,side*(x>0?1.12:.8)],'#7d8662');
-    for(let k=0;k<4;k++) {
-      const z=side*(.14+k*.09);
-      b.path([[-.08,.025,z],[0,.035,z+side*.03],[.08,.018,z]],.008,'#606f52');
+    addPatternedFlipper(b,[0,0,0],[x>0?1.05:.82,1,side*(x>0?1.12:.8)]);
+    for(let k=0;k<3;k++) {
+      const z=side*(.16+k*.105);
+      b.path([[-.08,.025,z],[0,.035,z+side*.03],[.08,.018,z]],.0055,'#606f52');
     }
   }
 }
