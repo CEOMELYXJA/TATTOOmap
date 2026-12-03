@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-23';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-24';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=2';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
 import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=1';
 import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?v=1';
 import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
+import { installAnimatedEagle, updateEagleAnimation } from './eagle-asset.js?v=3';
 import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=1';
 import { installDetailedRose } from './rose-asset.js?v=3';
 import { installUniqueSkull } from './skull-assets.js?v=2';
@@ -533,6 +534,7 @@ function refreshMotifs() {
       installAnimatedPug(group, works[point.index]);
       installAnimatedDragon(group, works[point.index]);
       installAnimatedOwl(group, works[point.index]);
+      installAnimatedEagle(group, works[point.index]);
       installAnimatedTiger(group, works[point.index]);
       installDetailedRose(group, works[point.index]);
       installUniqueSkull(group, works[point.index]);
@@ -760,6 +762,7 @@ function animateDecor(t){
     updatePugAnimation(group, animationTime);
     updateDragonAnimation(group, animationTime);
     updateOwlAnimation(group, animationTime);
+    updateEagleAnimation(group, animationTime);
     updateTigerAnimation(group, animationTime);
   }
   const attr=fleckGeo.attributes.position;for(let i=0;i<flecks.length;i++)attr.setY(i,flecks[i].y+Math.sin(t*.85+flecks[i].offset)*.38);attr.needsUpdate=true;

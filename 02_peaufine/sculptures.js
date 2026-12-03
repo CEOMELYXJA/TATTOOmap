@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-9';
+import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-10';
 import { sculptHeart, sculptLips, sculptSails, sculptPlaneWings } from './sculptural-forms.js?v=volume-2';
 
 // Three-dimensional ornaments for tattoos with symbolic, human or object motifs.
@@ -313,7 +313,7 @@ function photographedFace(b,workId) {
       b.path([[-.14,.927,.49],[0,.918,.525],[.14,.927,.49]],.014,isTiger?'#9b6b62':'#8a7e77');
     }
     for(const side of [-1,1]) {
-      const nz=isMan?.552:.552;
+      const nz=.552;
       b.ball([side*.052,1.075,nz],[.016,.008,.006],'#756c68');
       b.path([[side*.028,1.068,nz-.002],[side*.052,1.060,nz-.007],[side*.075,1.077,nz-.022]],.005,isTiger?'#956a5b':'#817772');
     }
