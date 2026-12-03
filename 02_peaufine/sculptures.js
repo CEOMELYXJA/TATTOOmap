@@ -34,6 +34,17 @@ const balanceBowl=new THREE.LatheGeometry([
 ],32);
 const balanceRim=new THREE.TorusGeometry(.35,.014,8,36);
 const helmetCrown=new THREE.SphereGeometry(1,36,22,0,Math.PI*2,0,Math.PI*.57);
+function helmetGuard(side) {
+  const s=new THREE.Shape(),x=v=>v*side;
+  s.moveTo(x(.25),1.40);
+  s.bezierCurveTo(x(.39),1.50,x(.53),1.43,x(.55),1.29);
+  s.bezierCurveTo(x(.58),1.10,x(.49),.91,x(.33),.80);
+  s.bezierCurveTo(x(.28),.78,x(.24),.84,x(.28),.93);
+  s.bezierCurveTo(x(.36),1.10,x(.36),1.24,x(.25),1.40);
+  const g=new THREE.ExtrudeGeometry(s,{depth:.10,bevelEnabled:true,bevelSize:.02,
+    bevelThickness:.02,bevelSegments:3,curveSegments:16});g.computeVertexNormals();return g;
+}
+const helmetGuards=[helmetGuard(-1),helmetGuard(1)];
 function tribalBlade(variant) {
   const s=new THREE.Shape();
   s.moveTo(.03,.03);
@@ -633,29 +644,50 @@ const sculptures = {
     }
   },
   helmet(b) {
-    // Sculpted warrior bust: rounded crown, cheek guards and a raised crest.
+    // Sculpted warrior bust: domed crown, solid cheek guards, crest and armour.
     const bronze='#8d786a',light='#b39d87',dark='#3b3739';
+    addOrganicPortrait(b,[[0,.44,-.10,.66,.32,.30],[-.43,.49,-.06,.22,.22,.24],
+      [.43,.49,-.06,.22,.22,.24]],[],dark);
     addOrganicPortrait(b,[[0,1.16,.02,.43,.58,.34],[-.18,.91,.12,.20,.18,.20],
       [.18,.91,.12,.20,.18,.20]],[], '#81716a');
     b.add(helmetCrown,[0,1.52,0],[.60,.59,.48],bronze);
     b.path([[-.58,1.40,.12],[-.48,1.47,.35],[-.26,1.53,.47],[0,1.52,.51],
       [.26,1.53,.47],[.48,1.47,.35],[.58,1.40,.12]],.035,light);
     for(const side of [-1,1]) {
-      // Swept three-dimensional bronze cheek guards, rims and rivets.
-      b.path([[side*.51,1.42,.22],[side*.51,1.23,.34],[side*.43,.96,.39],
-        [side*.29,.79,.34],[side*.25,1.00,.41]],.070,bronze);
+      // Bevelled metal guards are closed, solid forms rather than tubular lines.
+      b.add(helmetGuards[side<0?0:1],[0,0,.27],[1,1,1],bronze);
       b.path([[side*.48,1.42,.29],[side*.42,1.20,.40],[side*.33,.98,.43]],.014,light);
       b.ball([side*.47,1.29,.36],[.038,.038,.023],light);
       b.path([[side*.20,1.31,.355],[side*.28,1.34,.34],[side*.36,1.30,.28]],.017,dark);
+      b.ball([side*.24,1.31,.344],[.055,.025,.018],'#4b4340');
+      b.path([[side*.37,.55,.16],[side*.58,.53,.15],[side*.75,.40,.09]],.026,light);
     }
     b.path([[0,1.52,.50],[0,1.32,.52],[0,1.02,.49]],.052,bronze);
-    b.path([[-.28,.91,.27],[-.19,.78,.31],[0,.73,.34],[.19,.78,.31],[.28,.91,.27]],.10,dark);
+    // Layered beard volumes bridge the cheeks and chin rather than a single tube.
+    addOrganicPortrait(b,[[-.18,.83,.16,.21,.19,.17],[.18,.83,.16,.21,.19,.17],
+      [0,.73,.19,.30,.20,.19]],[],dark);
+    const beard=[],random=identityFactors(1024);
+    for(let i=0;i<210;i++) {
+      const x=(random()-.5)*.50,y=.89-random()*.24,z=.35-.25*x*x,
+        length=.05+random()*.10;
+      beard.push([[x,y,z],[x+.008,y-length*.55,z+.01],[x+.02,y-length,z-.01],.0015+random()*.0015]);
+    }
+    portraitStrands(b,beard,'#75675f');
     // Curving 3D crest fibres suggest the comb in the source tattoo.
     for(let j=0;j<55;j++) {
       const z=(j/54-.5)*.28,shift=Math.sin(j*2.37)*.012;
       b.path([[-.42,1.72,z],[-.32,1.98,z],[-.04,2.18+shift,z],
         [.27,2.10+shift,z],[.48,1.82,z]],.010+(j%3)*.002,j%4?'#534a48':'#a8574d');
     }
+    // Individual bristles rise out of the crest's curved core and vary in
+    // length, making the tall comb legible from front and side.
+    const plume=[];
+    for(let j=0;j<280;j++) {
+      const t=j/279,x=-.39+.78*t,y=1.75+.40*Math.sqrt(Math.max(0,1-((x+.02)/.52)**2));
+      const z=(random()-.5)*.23,rise=.18+.16*random(),lean=(t-.5)*.16;
+      plume.push([[x,y,z],[x+lean*.5,y+rise*.60,z],[x+lean,y+rise,z-.02],.002+random()*.002]);
+    }
+    portraitStrands(b,plume,'#77645d');
     for(const side of [-1,1]) {
       b.path([[side*.48,.83,.06],[side*.67,.70,.01],[side*.83,.42,-.01]],.08,bronze);
       b.path([[side*.48,.83,.16],[side*.66,.73,.18],[side*.79,.52,.16]],.019,light);
