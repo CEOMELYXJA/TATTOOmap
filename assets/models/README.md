@@ -125,3 +125,10 @@
 - Author: dylansburner
 - License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - Optimized by paprika3D, adapted in scale and placement. File: butterfly-grey.glb.
+
+## York
+
+- Source: https://sketchfab.com/3d-models/cd236d93f16346c580bbf9f0b03d0e14
+- Author: FainoDS
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- Optimized by paprika3D and adapted in scale, placement and vertex animation. File: yorkshire.glb.

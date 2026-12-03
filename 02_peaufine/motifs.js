@@ -5,7 +5,7 @@ import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from '.
 import { buildInsectSculpture } from './insect-sculptures.js?v=4';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=1';
 import { buildSculpture } from './sculptures.js?v=organic-15';
-import { build2024 } from './motifs-2024.js?v=organic-14';
+import { build2024 } from './motifs-2024.js?v=organic-15';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
@@ -886,7 +886,7 @@ export function createMotif(work){
     const variant=variantFor(code,work,seed);
     // Retain work-specific sculptures where the builder uses the artwork's
     // identity; otherwise reuse geometry for smoother navigation.
-    const individual=code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='octopus' || flora.has(code);
+    const individual=code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='octopus' || code==='mechanism' || flora.has(code);
     const identity=String(work.id || work.title)+':'+code+':'+i;
     const identitySeed=individual?hash(identity):0;
     const key=code+':'+variant+(individual?':'+identity:'');
