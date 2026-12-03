@@ -697,8 +697,21 @@ function face(b,green=false,identitySeed,workId) {
   }
 }
 
-function compass(b) {
+function compass(b,seed,workId) {
   const metal='#948b7e', edge='#c9bdab', dark='#393a3c';
+  if(workId==='wix-upload-2025-014') {
+    // This tattoo places a slender eight-point compass rose over the skull,
+    // without the solid circular casing of the other compass photographs.
+    b.ring([0,1,0],.34,.014,metal);
+    for(let i=0;i<8;i++) {
+      const a=i*tau/8,len=i%2?.50:.88;
+      b.poly([[-.055,0],[0,len],[.055,0]],.07,[0,1,.015],i%2?metal:dark,[0,0,-a]);
+      b.path([[0,1,.09],[Math.sin(a)*len*.58,1+Math.cos(a)*len*.58,.09],
+        [Math.sin(a)*len,1+Math.cos(a)*len,.06]],.006,edge);
+    }
+    b.ball([0,1,.11],[.065,.065,.035],edge);
+    return;
+  }
   // A rounded housing and an inset dial add thickness to the photographed
   // compass; the rose is a raised sculpture rather than flat extrusions.
   b.ball([0,1,-.085],[.79,.79,.12],metal);
@@ -723,6 +736,15 @@ function compass(b) {
   const rose=new THREE.BufferGeometry();rose.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   rose.computeVertexNormals();b.add(rose,[0,0,0],[1,1,1],dark);rose.dispose();
   b.ball([0,1,.15],[.055,.055,.035],edge);
+  if(workId==='wix-upload-2024-041') {
+    // Longer alternating points distinguish the ornate compass framing the
+    // bearded portrait from the enclosed navigation dials in other works.
+    for(let i=0;i<12;i++) {
+      const a=i*tau/12,r=.76, len=i%3===0?.40:.23;
+      const x=Math.sin(a)*r,y=1+Math.cos(a)*r;
+      b.poly([[-.052,0],[0,len],[.052,0]],.065,[x,y,-.01],i%2?metal:dark,[0,0,-a]);
+    }
+  }
 }
 
 function glyph(b,index,x=0,y=0,scale=1){
@@ -790,6 +812,23 @@ const sculptures = {
   heart, skull, web, eye, compass, lettering, lips, tribal,
   face: (b,seed,workId)=>face(b,false,seed,workId), greenfigure: b=>greenCharacter(b),
   symbols(b,seed,workId) {
+    if(workId==='wix-upload-2026-075') {
+      // Individual open strokes echo the two rows of varied signs around
+      // the crossed arrows in the photographed composition.
+      const strokes=[
+        [[0,0],[.10,.04],[.10,.18],[0,.21]],
+        [[0,.20],[.10,.20],[.05,0],[0,.20]],
+        [[.09,.20],[.02,.20],[0,.15],[0,.05],[.07,0]],
+        [[0,0],[0,.20],[.10,.11],[0,.11]],
+        [[0,.20],[.09,.20],[.09,0],[0,0]],
+        [[0,.20],[.05,0],[.10,.20]]
+      ],dark='#5e5754';
+      for(let row=0;row<2;row++)for(let i=0;i<6;i++) {
+        const x=-.50+i*.18,y=.38+row*.46,shape=strokes[(i+row*2)%strokes.length];
+        b.path(shape.map(([u,v])=>[x+u,y+v,.018*Math.sin(i)]),.015,dark);
+      }
+      return;
+    }
     if(workId==='wix-upload-2024-040') {
       // Two intertwined strands and short barbs follow the wire wrapping the
       // photographed forearm; they remain 3D geometry from every angle.
