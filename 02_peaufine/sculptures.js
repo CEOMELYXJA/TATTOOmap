@@ -34,6 +34,30 @@ const balanceBowl=new THREE.LatheGeometry([
 ],32);
 const balanceRim=new THREE.TorusGeometry(.35,.014,8,36);
 const helmetCrown=new THREE.SphereGeometry(1,36,22,0,Math.PI*2,0,Math.PI*.57);
+function tribalBlade(variant) {
+  const s=new THREE.Shape();
+  s.moveTo(.03,.03);
+  if(variant===0) {
+    s.bezierCurveTo(.17,.48,.58,.77,.68,1.30);
+    s.bezierCurveTo(.76,1.70,.60,1.96,.27,1.96);
+    s.bezierCurveTo(.49,1.79,.48,1.56,.30,1.48);
+    s.bezierCurveTo(.60,1.49,.80,1.69,.69,2.03);
+    s.bezierCurveTo(.91,1.91,1.01,1.65,.91,1.31);
+    s.bezierCurveTo(.83,.89,.48,.53,.40,.22);
+    s.lineTo(.63,.39);s.bezierCurveTo(.52,.17,.22,.06,.03,.03);
+  } else {
+    s.bezierCurveTo(.18,.47,.56,.72,.70,1.17);
+    s.bezierCurveTo(.82,1.56,.72,1.92,.40,1.90);
+    s.bezierCurveTo(.23,1.90,.20,1.72,.36,1.65);
+    s.bezierCurveTo(.02,1.66,.11,2.08,.48,2.08);
+    s.bezierCurveTo(.93,2.08,1.00,1.64,.86,1.21);
+    s.bezierCurveTo(.76,.84,.52,.52,.42,.23);
+    s.lineTo(.80,.53);s.bezierCurveTo(.63,.20,.25,.07,.03,.03);
+  }
+  const g=new THREE.ExtrudeGeometry(s,{depth:.17,bevelEnabled:true,bevelSize:.025,
+    bevelThickness:.025,bevelSegments:3,curveSegments:16});g.translate(0,0,-.085);g.computeVertexNormals();return g;
+}
+const tribalBlades=[tribalBlade(0),tribalBlade(1)];
 
 function heart(b,seed,workId) {
   const first=b.colors.length;
@@ -458,13 +482,15 @@ function glyph(b,index,x=0,y=0,scale=1){
   b.path(shapes[index%3].map(([px,py])=>[x+px*scale,y+py*scale,0]),.06*scale,brass);
 }
 
-function tribal(b,seed) {
+function tribal(b,seed,workId) {
   const random=identityFactors(seed), arc=.12+random()*.16;
-  for(const s of [-1,1]) {
-    b.poly([[0,.02],[.53,.65],[.84,1.55],[.39,1.22],[.59,2.1],[.14,1.53],[.04,.92],[.28,1.07]].map(([x,y])=>[x*s,y]),.21,[0,0,0],ink);
+  const variant=workId==='wix-upload-2025-009'?0:1, blade=tribalBlades[variant], edge='#5e5b5d';
+  // Curved sculptural blades preserve the distinct sweeping tattoo designs.
+  for(const side of [-1,1]) {
+    b.add(blade,[0,0,side*.04],[1,1,1],ink,[0,side===1?.10:Math.PI-.10,side*(variant?.08:-.04)]);
+    b.path([[side*.17,.31,.10],[side*(.35+arc*.18),.64,.12],[side*(.60+arc*.22),1.08,.11]],.012,edge);
+    b.path([[side*.27,.24,-.04],[side*.56,.38,-.02],[side*.79,.64,.00],[side*.89,.89,.01]],.043,ink);
   }
-  b.poly([[-.1,.5],[0,2.2],[.16,1.32]],.18,[0,0,.1],silver);
-  for(const side of [-1,1]) b.path([[side*.12,.38,.22],[side*(.44+arc),.74,.22],[side*(.44+arc*.5),1.08,.22]],.035,ink);
 }
 
 function lettering(b) {
@@ -509,9 +535,18 @@ const sculptures = {
     }
   },
   arrows(b) {
-    b.rod([0,.05,0],[0,1.93,0],.045,.035,brass);
-    b.poly([[-.19,0],[0,.44],[.19,0],[0,.12]],.08,[0,1.82,0],silver);
-    for (const h of [.2,.4,.6]) for(const s of [-1,1]) b.rod([0,h,0],[s*.26,h+.21,0],.035,.018,pale);
+    // The reference uses intersecting symbolic arrows, not feather fletching.
+    const metal='#8e8882',highlight='#c1b6a8',dark='#454142';
+    b.rod([0,.24,0],[0,1.94,0],.025,.022,metal);
+    b.rod([-.77,1.03,0],[.77,1.03,0],.022,.022,metal);
+    b.ring([0,1.03,.025],.16,.018,highlight);
+    b.ball([0,1.03,.05],[.035,.035,.028],dark);
+    for(const side of [-1,1]) {
+      b.poly([[0,0],[-.13,.18],[.13,.18]],.09,[side*.80,1.03,0],dark,[0,0,side*Math.PI/2]);
+      b.rod([side*.14,1.53,0],[side*.14,1.76,0],.015,.015,metal);
+    }
+    b.poly([[0,.18],[-.11,0],[.11,0]],.09,[0,1.90,0],dark);
+    for(let i=-1;i<=1;i++) b.poly([[-.08,.10],[.08,.10],[0,0]],.07,[i*.13,.20,0],dark);
   },
   flame(b){
     for(const [x,y,s] of [[-.46,.03,.65],[.39,0,.74],[0,0,1]]) b.poly([[-.39,0],[-.48,.48],[-.25,.92],[-.3,1.35],[.02,1.13],[.2,1.99],[.37,1.42],[.27,.91],[.48,.55],[.36,.13],[0,-.02]].map(([u,v])=>[u*s,v*s]),.18,[x,y,x===0?.18:0],x===0?0xf8a450:0xb85136);
@@ -690,7 +725,19 @@ const sculptures = {
     sculptPlaneWings(b,silver);
     b.box([0,1.18,-.6],[.055,.35,.33],coral);
   },
-  rope(b){b.path(Array.from({length:46},(_,i)=>{const a=i/45*tau*2;return [.66*Math.cos(a),.2+i/45*1.25,.66*Math.sin(a)]}),.07,wood);}
+  rope(b){
+    // Three twisted strands follow the original coiling path around the fish.
+    const count=96;
+    for(let strand=0;strand<3;strand++) {
+      const points=[];
+      for(let i=0;i<=count;i++) {
+        const t=i/count,a=t*tau*2,twist=t*tau*19+strand*tau/3;
+        const radial=.66+.032*Math.cos(twist);
+        points.push([radial*Math.cos(a),.2+t*1.25+.032*Math.sin(twist),radial*Math.sin(a)]);
+      }
+      b.path(points,.028,['#8c7864','#aa9880','#746555'][strand]);
+    }
+  }
 };
 
 export function buildSculpture(code, builder, identitySeed, workId) {
