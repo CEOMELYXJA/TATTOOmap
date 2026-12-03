@@ -33,6 +33,25 @@ const balanceBowl=new THREE.LatheGeometry([
   new THREE.Vector2(.025,-.045)
 ],32);
 const balanceRim=new THREE.TorusGeometry(.35,.014,8,36);
+// A rounded and tapered compass ray with a raised centre ridge. Reused for
+// every dial, including the open rose and the larger ornamental points.
+function compassRayGeometry() {
+  const vertices=[],indices=[],rows=10,columns=6,layer=(rows+1)*(columns+1);
+  for(let face=0;face<2;face++)for(let y=0;y<=rows;y++)for(let x=0;x<=columns;x++) {
+    const t=y/rows,u=x/columns*2-1;
+    const width=Math.pow(Math.sin(Math.PI*t),.72)*(1-.22*t);
+    vertices.push(u*width,t,(face?-.10:.17)*Math.sin(Math.PI*t)*Math.sqrt(Math.max(0,1-u*u)));
+    if(y<rows&&x<columns) {
+      const a=face*layer+y*(columns+1)+x,b=a+columns+1;
+      if(face) indices.push(a,b,a+1,a+1,b,b+1);
+      else indices.push(a,a+1,b,a+1,b+1,b);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const compassRay=compassRayGeometry();
 const helmetCrown=new THREE.SphereGeometry(1,36,22,0,Math.PI*2,0,Math.PI*.57);
 function helmetGuard(side) {
   const s=new THREE.Shape(),x=v=>v*side;
@@ -705,7 +724,7 @@ function compass(b,seed,workId) {
     b.ring([0,1,0],.34,.014,metal);
     for(let i=0;i<8;i++) {
       const a=i*tau/8,len=i%2?.50:.88;
-      b.poly([[-.055,0],[0,len],[.055,0]],.07,[0,1,.015],i%2?metal:dark,[0,0,-a]);
+      b.add(compassRay,[0,1,.045],[.105,len,.25],i%2?metal:dark,[0,0,-a]);
       b.path([[0,1,.09],[Math.sin(a)*len*.58,1+Math.cos(a)*len*.58,.09],
         [Math.sin(a)*len,1+Math.cos(a)*len,.06]],.006,edge);
     }
@@ -724,19 +743,12 @@ function compass(b,seed,workId) {
     b.rod([Math.sin(a)*inner,1+Math.cos(a)*inner,.09],
       [Math.sin(a)*.642,1+Math.cos(a)*.642,.09],major?.010:.005,major?.010:.005,dark);
   }
-  const positions=[];
   const points=workId==='wix-upload-2024-018'?16:8;
   for(let i=0;i<points;i++) {
     const a=i*tau/points, major=i%(points/4)===0;
     const length=major?.49:(points===16&&i%2===0?.37:.27),width=major?.067:.038;
-    const dx=Math.sin(a),dy=Math.cos(a),px=Math.cos(a),py=-Math.sin(a);
-    const tip=[dx*length,1+dy*length,.106],left=[px*width,1+py*width,.105],
-      right=[-px*width,1-py*width,.105],ridge=[dx*.10,1+dy*.10,.16];
-    positions.push(...left,...tip,...ridge,...ridge,...tip,...right,
-      ...right,...tip,...left);
+    b.add(compassRay,[0,1,.105],[width*1.5,length,.28],i%2?metal:dark,[0,0,-a]);
   }
-  const rose=new THREE.BufferGeometry();rose.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  rose.computeVertexNormals();b.add(rose,[0,0,0],[1,1,1],dark);rose.dispose();
   b.ball([0,1,.15],[.055,.055,.035],edge);
   if(workId==='wix-upload-2024-003') {
     // Layered bezel corresponds to the cased compass beside the gears.
@@ -750,7 +762,7 @@ function compass(b,seed,workId) {
     for(let i=0;i<12;i++) {
       const a=i*tau/12,r=.76, len=i%3===0?.40:.23;
       const x=Math.sin(a)*r,y=1+Math.cos(a)*r;
-      b.poly([[-.052,0],[0,len],[.052,0]],.065,[x,y,-.01],i%2?metal:dark,[0,0,-a]);
+      b.add(compassRay,[x,y,.005],[.09,len,.23],i%2?metal:dark,[0,0,-a]);
     }
   }
 }
