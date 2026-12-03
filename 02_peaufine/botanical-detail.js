@@ -83,9 +83,10 @@ function makeRoseBand(from,to,variation) {
     const rim=Math.pow(Math.max(0,(t-.69)/.31),2);
     const edge=Math.abs(u), flare=1+.12*rim;
     const x=u*width*flare+.018*Math.sin(phase+t*4)*Math.sin(Math.PI*t);
-    const y=t-.10*edge*edge*Math.pow(t,4);
+    const y=t-.14*edge*edge*Math.pow(t,3);
     const z=.09*Math.sin(Math.PI*t)+.10*t*t+.065*(1-u*u)*Math.sin(Math.PI*t)
-      -.19*rim+.016*rim*Math.sin(u*7+phase)+(back?-.012:.012)*width;
+      -.20*rim+.014*rim*Math.sin(u*7+phase)
+      +.005*Math.cos(u*15+phase)*Math.sin(Math.PI*t)*(1-u*u)+(back?-.012:.012)*width;
     return [x,y,z];
   };
   for(let back=0;back<2;back++) for(let row=0;row<=rows;row++){
@@ -116,6 +117,20 @@ const leafGeometry=makeLeaf(), antherGeometry=new THREE.SphereGeometry(1,8,6), U
 function mix(a,b,t){return new THREE.Color(a).lerp(new THREE.Color(b),t).getHex();}
 function randomFor(seed){let state=(seed||1)>>>0;return()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};}
 
+// Interpolate pigment over each curved shell instead of using three flat bands.
+// The existing batch still combines all petals into the same render mesh.
+function shadedPetal(b,geometry,origin,size,rotation,base,tip,shift) {
+  const first=b.colors.length, a=new THREE.Color(base),c=new THREE.Color(tip),shade=new THREE.Color();
+  b.add(geometry,origin,size,base,rotation);
+  const p=geometry.attributes.position,ix=geometry.index;
+  for(let i=0;i<ix.count;i++) {
+    const n=ix.getX(i),t=THREE.MathUtils.clamp(p.getY(n),0,1),u=p.getX(n);
+    const blend=THREE.MathUtils.clamp(.09+t*.35+shift+.018*Math.sin(u*12+t*7),0,.72);
+    shade.copy(a).lerp(c,blend);const j=first+i*3;
+    b.colors[j]=shade.r;b.colors[j+1]=shade.g;b.colors[j+2]=shade.b;
+  }
+}
+
 function leaf(b,start,end,width,color) {
   const a=new THREE.Vector3(...start),z=new THREE.Vector3(...end),direction=z.clone().sub(a),len=direction.length();
   if(len<.001)return;
@@ -143,6 +158,14 @@ function leaf(b,start,end,width,color) {
 function roseBlossom(b,x,y,z,scale,shape,rand) {
   const base=shape.hue || '#b74455', tip=shape.tip || '#e48991';
   const turn=(rand()-.5)*.48;
+  // Small curved sepals support the flower from behind rather than leaving
+  // the petals suspended above the stalk.
+  const sepal=shape.blackwork?'#777a74':'#607d54';
+  for(let i=0;i<5;i++) {
+    const angle=turn+i*Math.PI*2/5;
+    b.add(leafGeometry,[x,y,z-.085*scale],[.065*scale,.30*scale,.05*scale],sepal,
+      [.20,0,-angle]);
+  }
   const layers=[
     {count:7,length:.55,width:.28,offset:.025,depth:.015},
     {count:7,length:.43,width:.25,offset:.018,depth:.10},
@@ -163,10 +186,8 @@ function roseBlossom(b,x,y,z,scale,shape,rand) {
       const rotation=[(li<2?-.17:-.06)+(rand()-.5)*.07,0,-angle];
       const petals=rosePetals[Math.floor(rand()*rosePetals.length)];
       const shift=(rand()-.5)*.08;
-      for(let band=0;band<3;band++){
-        const blend=THREE.MathUtils.clamp(.07+band*.13+li*.024+shift,0,.78);
-        b.add(petals[band],origin,sizes,mix(base,tip,blend),rotation);
-      }
+      for(let band=0;band<3;band++)
+        shadedPetal(b,petals[band],origin,sizes,rotation,base,tip,li*.022+shift);
     }
   });
 }
@@ -190,7 +211,7 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
       const sizes=[width*(.94+rand()*.12),length*(.91+rand()*.18),scale*(.60+rand()*.10)];
       const shapeIndex=Math.floor(rand()*petalShapes.length), variation=(rand()-.5)*.08;
       for(let band=0;band<3;band++)
-        b.add(petalShapes[shapeIndex][band],origin,sizes,mix(base,tip,THREE.MathUtils.clamp(.12+band*.12+variation,0,1)),rotation);
+        shadedPetal(b,petalShapes[shapeIndex][band],origin,sizes,rotation,base,tip,variation);
       // Trace the actual curved shell, in its own frame, rather than drawing
       // straight lines in world space that can float above tilted petals.
       if(i%2===0 && scale>.38){
@@ -234,6 +255,9 @@ export function buildDetailedPlant(b,code,variant,identitySeed,design={}) {
   const stem=black?'#737670':'#54724b', green=black?'#858780':'#537b52';
   const palette={...design};
   if(black){palette.hue='#77736f';palette.tip='#bbb6b1';palette.blackwork=true;}
+  // Preserve explicit photo-based petal counts; unspecified flowers acquire a
+  // repeatable silhouette of their own instead of sharing one seven-petal head.
+  if(code==='flower' && !palette.petals) palette.petals=5+Math.floor(rand()*4);
   const tint=palette.hue || (variant==='plum'?'#955e82':'#cf99ab');
   if(code==='palm'){
     b.path([[0,0,0],[.09,.88,.03],[-.07,1.65,0],[.08,2.37,0]],.12,'#806347');
