@@ -147,3 +147,11 @@
 - Author: gelmi.com.br
 - License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - Optimized by paprika3D and adapted in colour, scale, placement and vertex animation. File: hummingbird.glb.
+
+## Tuxedo Cat
+
+- Source: https://vinish.dev/free-3d-models/cats
+- Author: vinish.dev
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- File: tuxedo-cat.glb
+- Adapted in scale, placement, whisker colour and rest pose for one tattoo artwork.

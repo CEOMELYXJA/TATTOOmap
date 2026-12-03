@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-28';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-29';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=2';
+import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=2';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
 import { installHummingbird, updateHummingbird } from './hummingbird-asset.js?v=2';
 import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=1';
@@ -534,6 +535,7 @@ function refreshMotifs() {
       installPhotographicSkull(group, works[point.index]);
       installAnimatedCat(group, works[point.index]);
       installCocotte(group, works[point.index]);
+      installSleepyCat(group, works[point.index]);
       installAnimatedCrow(group, works[point.index]);
       installHummingbird(group, works[point.index]);
       installAnimatedPug(group, works[point.index]);
@@ -766,6 +768,7 @@ function animateDecor(t){
     animateMotif(group, animationTime, camera.position);
     updateDetailedAnimations(group, animationTime);
     updateCocotte(group, animationTime);
+    updateSleepyCat(group, animationTime);
     updateCrowAnimation(group, animationTime);
     updateHummingbird(group, animationTime);
     updatePugAnimation(group, animationTime);

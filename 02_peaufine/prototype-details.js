@@ -63,13 +63,19 @@ export function sixPetals(b) {
   leaf(b,[.07,.60,.02],[-.43,.98,.06],.09,'#687957');
   for(let i=0;i<6;i++) {
     const angle=i*Math.PI/3+.11;
-    b.add(curvedPetal(angle,.018,.61,.18,.095,.112),
-      [.05,1.43,0],[1,1,1],i%2?'#ae7582':'#945d74');
+    const geometry=curvedPetal(angle,.018,.61,.18,.095,.112);
+    b.add(geometry,[.05,1.43,0],[1,1,1],i%2?'#ae7582':'#945d74');
+    geometry.dispose();
     const a=[.05+Math.sin(angle)*.12,1.43+Math.cos(angle)*.12,.045];
     const tip=[.05+Math.sin(angle)*.53,1.43+Math.cos(angle)*.53,.12];
     b.rod(a,tip,.014,.004,'#754b62');
   }
   b.ball([.05,1.43,.11],[.11,.10,.06],'#caa67d');
+  for(let i=0;i<12;i++) {
+    const a=i*Math.PI*2/12,x=.05+Math.cos(a)*.065,y=1.43+Math.sin(a)*.065;
+    b.rod([x,y,.14],[x*1.02,y+.025,.18],.004,.003,'#8d785c');
+    b.ball([x*1.02,y+.025,.18],[.009,.009,.008],'#e0c898');
+  }
 }
 
 export function floweringSpray(b, horizontal) {
@@ -87,11 +93,16 @@ export function floweringSpray(b, horizontal) {
     leaf(b,[x,y,z],[x+side*.14,y+.21,z+.07],.045,foliage);
     if(i%3===0 || (!horizontal && i===5)) {
       for(let j=0;j<5;j++){
-        const a=j*Math.PI*.4;
-        b.ball([end[0]+.083*Math.sin(a),end[1]+.083*Math.cos(a),end[2]],
-          [.061,.093,.035],petal,[0,0,-a]);
+        const a=j*Math.PI*.4+i*.13;
+        const geometry=curvedPetal(a,.012,.17,.074,.025,.045);
+        b.add(geometry,end,[1,1,1],j%2?petal:'#d3bdc0');geometry.dispose();
       }
-      b.ball(end,[.039,.039,.044],'#ad9566');
+      b.ball([end[0],end[1],end[2]+.04],[.033,.033,.027],'#ad9566');
+      for(let j=0;j<6;j++){
+        const a=j*Math.PI/3,x=end[0]+Math.cos(a)*.024,y=end[1]+Math.sin(a)*.024;
+        b.rod([x,y,end[2]+.045],[x,y,end[2]+.075],.003,.002,'#b39a74');
+        b.ball([x,y,end[2]+.075],[.006,.006,.005],'#e3d2ad');
+      }
     } else {
       leaf(b,[x,y,z],end,.053,foliage);
     }
@@ -103,9 +114,10 @@ export function floweringSpray(b, horizontal) {
 function curvedPetal(angle, innerRadius, length, width, lift, depth) {
   const vertices = [];
   const indices = [];
-  const rows = 9;
-  const columns = 10;
-  for (let row = 0; row <= rows; row++) {
+  const rows = 14;
+  const columns = 14;
+  const layer=(rows+1)*(columns+1);
+  for(let back=0;back<2;back++) for (let row = 0; row <= rows; row++) {
     const t = row / rows;
     const radius = innerRadius + length * t;
     for (let column = 0; column <= columns; column++) {
@@ -113,16 +125,23 @@ function curvedPetal(angle, innerRadius, length, width, lift, depth) {
       const spread = width * Math.pow(Math.sin(Math.PI * t), 0.55) * u;
       const x = Math.sin(angle) * radius + Math.cos(angle) * spread;
       const y = Math.cos(angle) * radius - Math.sin(angle) * spread;
-      const curl = lift * t * t + depth * (1 - u * u) * Math.sin(Math.PI * t);
+      const curl = lift * t * t + depth * (1 - u * u) * Math.sin(Math.PI * t)
+        +.007*Math.cos(u*13+t*3+angle)*Math.sin(Math.PI*t)*(1-u*u)
+        +(back?-.012:.012)*Math.sin(Math.PI*t);
       vertices.push(x, y, curl);
     }
   }
-  for (let row = 0; row < rows; row++) {
+  for(let back=0;back<2;back++) for (let row = 0; row < rows; row++) {
     for (let col = 0; col < columns; col++) {
-      const a = row * (columns + 1) + col;
+      const a = back*layer+row * (columns + 1) + col;
       const b = a + columns + 1;
-      indices.push(a, b, a + 1, b, b + 1, a + 1);
+      if(back) indices.push(a,a+1,b,b,a+1,b+1);
+      else indices.push(a,b,a+1,b,b+1,a+1);
     }
+  }
+  for(let row=0;row<rows;row++)for(const col of [0,columns]){
+    const a=row*(columns+1)+col,b=a+columns+1;
+    indices.push(a,b,a+layer,b,b+layer,a+layer);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
@@ -135,7 +154,8 @@ function leafGeometry(start, end, width, bend) {
   const vertices = [];
   const indices = [];
   const rows = 8;
-  for (let row = 0; row <= rows; row++) {
+  const layer=(rows+1)*3;
+  for(let back=0;back<2;back++) for (let row = 0; row <= rows; row++) {
     const t = row / rows;
     const x = THREE.MathUtils.lerp(start[0], end[0], t);
     const y = THREE.MathUtils.lerp(start[1], end[1], t);
@@ -146,13 +166,15 @@ function leafGeometry(start, end, width, bend) {
     const half = width * Math.sin(Math.PI * t);
     for (const side of [-1, 0, 1]) {
       vertices.push(x - dy / length * half * side, y + dx / length * half * side,
-        z + (side === 0 ? .08 * Math.sin(Math.PI * t) : 0));
+        z + (side === 0 ? .08 * Math.sin(Math.PI * t) : 0)
+          +(back?-.008:.008)*Math.sin(Math.PI*t));
     }
   }
-  for (let row = 0; row < rows; row++) {
+  for(let back=0;back<2;back++) for (let row = 0; row < rows; row++) {
     for (let col = 0; col < 2; col++) {
-      const a = row * 3 + col;
-      indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
+      const a = back*layer+row * 3 + col;
+      if(back)indices.push(a,a+1,a+3,a+1,a+4,a+3);
+      else indices.push(a,a+3,a+1,a+1,a+3,a+4);
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -163,8 +185,18 @@ function leafGeometry(start, end, width, bend) {
 }
 
 function leaf(b, start, end, width, color) {
-  b.add(leafGeometry(start, end, width, .04), [0, 0, 0], [1, 1, 1], color);
-  b.rod(start, end, .018, .005, '#a5aa61');
+  const geometry=leafGeometry(start,end,width,.04);
+  b.add(geometry,[0,0,0],[1,1,1],color);geometry.dispose();
+  const point=(t,u)=>{
+    const dx=end[0]-start[0],dy=end[1]-start[1],len=Math.hypot(dx,dy)||1;
+    const span=width*Math.sin(Math.PI*t);
+    return [THREE.MathUtils.lerp(start[0],end[0],t)-dy/len*span*u,
+      THREE.MathUtils.lerp(start[1],end[1],t)+dx/len*span*u,
+      THREE.MathUtils.lerp(start[2],end[2],t)+.04*Math.sin(Math.PI*t)+.08*(1-Math.abs(u))*Math.sin(Math.PI*t)+.01];
+  };
+  b.path([point(.02,0),point(.32,0),point(.66,0),point(.98,0)],.006,'#9da476');
+  for(const t of [.28,.48,.66])for(const side of [-1,1])
+    b.path([point(t,0),point(t+.07,side*.45),point(t+.12,side*.78)],.0025,'#87916d');
 }
 
 export function buildPrototypeRose(b) {
@@ -175,6 +207,10 @@ export function buildPrototypeRose(b) {
   leaf(b, [.07,.68,.01], [.38,1.25,-.02], .095, '#4f7c40');
   leaf(b, [.04,1.70,0], [-.63,1.84,.06], .13, '#4f7b42');
   leaf(b, [.09,1.70,0], [.68,1.76,.03], .14, '#45783d');
+  for(let i=0;i<5;i++){
+    const a=i*Math.PI*2/5;
+    leaf(b,[0,1.91,-.09],[Math.sin(a)*.30,1.91+Math.cos(a)*.30,-.05],.07,'#507749');
+  }
 
   // Layered, curved petals form a deep cup with a visible spiral centre.
   const centre = [0, 1.91, 0];
@@ -187,9 +223,20 @@ export function buildPrototypeRose(b) {
   layers.forEach((layer, layerIndex) => {
     for (let i = 0; i < layer.count; i++) {
       const angle = i * Math.PI * 2 / layer.count + layerIndex * .48;
-      const geometry = curvedPetal(angle, layer.radius, layer.length, layer.width, layer.lift, layer.depth);
+      const asymmetry=1+.045*Math.sin(i*2.1+layerIndex);
+      const geometry = curvedPetal(angle,layer.radius,layer.length*asymmetry,
+        layer.width*(2-asymmetry),layer.lift,layer.depth);
+      const first=b.colors.length;
       b.add(geometry, [centre[0], centre[1], centre[2] + layerIndex * .10],
         [1, .87, 1], layer.color);
+      const position=geometry.attributes.position,ix=geometry.index;
+      const base=new THREE.Color(layer.color),tip=new THREE.Color('#ec9891'),tone=new THREE.Color();
+      for(let n=0;n<ix.count;n++){
+        const j=ix.getX(n),distance=Math.hypot(position.getX(j),position.getY(j));
+        const blend=THREE.MathUtils.clamp((distance-layer.radius)/layer.length,0,1)*.28;
+        tone.copy(base).lerp(tip,blend);
+        b.colors[first+n*3]=tone.r;b.colors[first+n*3+1]=tone.g;b.colors[first+n*3+2]=tone.b;
+      }
       geometry.dispose();
     }
   });
