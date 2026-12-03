@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-26';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-27';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=2';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
@@ -13,6 +13,7 @@ import { installAnimatedEagle, updateEagleAnimation } from './eagle-asset.js?v=3
 import { installAnimatedButterfly, updateButterflyAnimation } from './butterfly-asset.js?v=1';
 import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=4';
 import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=1';
+import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=1';
 import { installDetailedRose } from './rose-asset.js?v=3';
 import { installUniqueSkull } from './skull-assets.js?v=2';
 
@@ -540,6 +541,7 @@ function refreshMotifs() {
       installAnimatedEagle(group, works[point.index]);
       installAnimatedButterfly(group, works[point.index]);
       installAnimatedTiger(group, works[point.index]);
+      installWhiteTiger(group, works[point.index]);
       installDetailedRose(group, works[point.index]);
       installUniqueSkull(group, works[point.index]);
       group.userData.campfireCompanion = Boolean(point.campfire);
@@ -770,6 +772,7 @@ function animateDecor(t){
     updateButterflyAnimation(group, animationTime);
     updateYorkshire(group, animationTime);
     updateTigerAnimation(group, animationTime);
+    updateWhiteTiger(group, animationTime);
   }
   const attr=fleckGeo.attributes.position;for(let i=0;i<flecks.length;i++)attr.setY(i,flecks[i].y+Math.sin(t*.85+flecks[i].offset)*.38);attr.needsUpdate=true;
 }
