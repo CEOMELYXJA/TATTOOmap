@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-34';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-35';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=2';
 import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=2';
@@ -521,8 +521,11 @@ function createPositions() {
   });
 }
 
-function refreshMotifs() {
-  const renderDistance = isTouch ? 42 : 55;
+// Build nearby artworks progressively so the first frame and movement do not
+// wait for dozens of detailed sculptures to be generated at once.
+let motifsPending = false;
+function refreshMotifs(preferredIndex = null) {
+  const renderDistance = isTouch ? 42 : 55, candidates = [];
   for (const point of positions) {
     const distance = Math.hypot(point.x - camX, point.z - camZ);
     const current = activeMotifs.get(point.index);
@@ -530,6 +533,14 @@ function refreshMotifs() {
       scene.remove(current);
       activeMotifs.delete(point.index);
     } else if (!current && distance < renderDistance) {
+      candidates.push({ point, distance });
+    }
+  }
+  // A search or minimap selection must be ready immediately for camera aim.
+  candidates.sort((a,b) => (a.point.index === preferredIndex ? -1 : b.point.index === preferredIndex ? 1 : a.distance - b.distance));
+  motifsPending = candidates.length > 1;
+  if (candidates.length) {
+      const point = candidates[0].point;
       const group = createMotif(works[point.index]);
       group.userData.artIndex = point.index;
       installPhotographicSkull(group, works[point.index]);
@@ -556,7 +567,6 @@ function refreshMotifs() {
       scene.add(group);
       group.updateMatrixWorld(true);
       activeMotifs.set(point.index, group);
-    }
   }
   $('#visibleCount').textContent = activeMotifs.size;
 }
@@ -606,7 +616,7 @@ function visitMotif(point) {
   const approach = point.campfire ? 1 : -1;
   camX = point.x + Math.cos(angle) * 6.5 * approach;
   camZ = point.z + Math.sin(angle) * 6.5 * approach;
-  refreshMotifs();
+  refreshMotifs(point.index);
   const group = activeMotifs.get(point.index);
   recentVisit={point,until:clock.elapsedTime+8};
   if(group) group.userData.focusUntil=clock.elapsedTime+8;
@@ -793,7 +803,8 @@ function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.get
   updateCampfire(prefersReducedMotion.matches ? 0 : t);
   animateDecor(t);renderer.render(scene,camera);
   frameCounter++;if(t-fpsLast>1){$('#fps').textContent=String(Math.round(frameCounter/(t-fpsLast)));frameCounter=0;fpsLast=t}
-  if(t-worldLast>.42){refreshMotifs();updateLocation();worldLast=t}
+  if(motifsPending){refreshMotifs()}
+  else if(t-worldLast>.42){refreshMotifs();updateLocation();worldLast=t}
   if(t-miniLast>.26){drawMiniMap();miniLast=t}
   if(t-interactionLast>.13){interactionArt=active&&!modal?getNearest():null;$('#interaction').hidden=!interactionArt;if(interactionArt)$('#nearTitle').textContent=interactionArt.title;interactionLast=t}
 }

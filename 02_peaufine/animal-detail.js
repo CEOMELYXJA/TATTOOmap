@@ -372,21 +372,41 @@ export function addOrganicMane(b, variant) {
   }
 }
 
-function sideEye(b,x,y,z,iris,scale=1) {
-  for(const side of [-1,1]) {
-    dot(b,[x,y,side*z],[.041*scale,.050*scale,.013*scale],iris);
-    dot(b,[x+.002,y,side*(z+.011*scale)],[.019*scale,.033*scale,.009*scale],black);
-    dot(b,[x+.010*scale,y+.019*scale,side*(z+.019*scale)],[.010*scale,.012*scale,.006*scale],pearl);
-    dot(b,[x-.010*scale,y-.012*scale,side*(z+.019*scale)],[.005*scale,.006*scale,.004*scale],'#d2dce0');
+// The iris fibers are individual raised geometry in the already-batched eye,
+// rather than a painted image. Their shared shape costs no extra draw calls.
+function makeIrisFibers() {
+  const positions=[],indices=[],count=24;
+  for(let k=0;k<count;k++){
+    const a=k*Math.PI*2/count, width=.024+(k%3)*.006;
+    const inner=.49+(k%4)*.025,outer=.88-(k%5)*.018,base=positions.length/3;
+    for(const [radius,angle] of [[inner,a-width],[outer,a],[inner,a+width]])
+      positions.push(radius*Math.cos(angle),radius*Math.sin(angle),.0015*(1-radius));
+    indices.push(base,base+1,base+2);
   }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
 }
-function frontEye(b,x,y,z,iris,scale=1) {
-  for(const side of [-1,1]) {
-    dot(b,[side*x,y,z],[.044*scale,.048*scale,.012*scale],iris);
-    dot(b,[side*x,y,z+.011*scale],[.022*scale,.032*scale,.009*scale],black);
-    dot(b,[side*x+.010*scale,y+.017*scale,z+.019*scale],[.011*scale,.012*scale,.006*scale],pearl);
-    dot(b,[side*x-.010*scale,y-.011*scale,z+.019*scale],[.005*scale,.006*scale,.004*scale],'#d2dce0');
-  }
+const irisFibers=makeIrisFibers();
+function sculptedEye(b,x,y,z,face,iris,scale=1,pupil='round') {
+  const outward=(depth)=>z+face*depth*scale;
+  const edge=new THREE.Color(iris).multiplyScalar(.43);
+  const fibers=new THREE.Color(iris).lerp(new THREE.Color('#f7e3b4'),.37);
+  // A dark limbal ring frames a slightly domed iris; the pupil and two
+  // catchlights sit forward on the actual volume instead of floating nearby.
+  dot(b,[x,y,z],[.046*scale,.052*scale,.012*scale],edge);
+  dot(b,[x,y,outward(.010)],[.039*scale,.045*scale,.009*scale],iris);
+  b.add(irisFibers,[x,y,outward(.020)],[.038*scale,.044*scale,scale],fibers);
+  const px=pupil==='slit'?.010:pupil==='horizontal'?.027:.020;
+  const py=pupil==='horizontal'?.011:pupil==='slit'?.033:.029;
+  dot(b,[x,y,outward(.022)],[px*scale,py*scale,.007*scale],black);
+  dot(b,[x-.010*scale,y+.017*scale,outward(.029)],[.009*scale,.011*scale,.004*scale],pearl);
+  dot(b,[x+.010*scale,y-.011*scale,outward(.029)],[.0045*scale,.005*scale,.003*scale],'#d2dce0');
+}
+function sideEye(b,x,y,z,iris,scale=1,pupil='round') {
+  for(const side of [-1,1])sculptedEye(b,x,y,side*z,side,iris,scale,pupil);
+}
+function frontEye(b,x,y,z,iris,scale=1,pupil='round') {
+  for(const side of [-1,1])sculptedEye(b,side*x,y,z,1,iris,scale,pupil);
 }
 
 function furDetails(code,variant,b,workId) {
@@ -411,7 +431,8 @@ function furDetails(code,variant,b,workId) {
   // body's true surface and a stable, tattoo-specific random seed.
   surfaceCoat(b,organicGeometry(kind),shade,seed,feline?590:dog?560:440,code);
   if(code==='tiger'&&variant==='blackwork') sideEye(b,1.362,2.09,.294,'#aaa9a2',.85);
-  else if(feline&&code!=='cat'&&variant!=='sleepy') sideEye(b,1.11,2.065,.377,code==='cat'?'#b2bd78':'#b89151',1.08);
+  else if(code==='cat'&&variant!=='sleepy') sideEye(b,1.14,2.075,.388,variant==='black'?'#b4b3a7':'#b4bd72',.86,'slit');
+  else if(feline&&code!=='cat'&&variant!=='sleepy') sideEye(b,1.11,2.065,.377,'#b89151',1.08);
   else if(dog) sideEye(b,.918,1.908,.329,'#80634a',.96);
   else if(code==='gorilla') {
     sideEye(b,.79,2.29,.308,'#846e5a',.84);
@@ -473,10 +494,8 @@ function dragonDetails(part) {
   const b=part.body, highlights=['#789c9f','#6b9193','#93b3ad'];
   // Recessed slit pupils, small highlights and ridged upper lids make the
   // creature's face distinct from the round eyes of the birds.
+  frontEye(b,.155,1.85,.825,'#b8b88a',1,'slit');
   for(const side of [-1,1]){
-    dot(b,[side*.155,1.85,.825],[.046,.051,.012],'#b8b88a');
-    dot(b,[side*.155,1.85,.838],[.010,.037,.007],black);
-    dot(b,[side*.144,1.87,.846],[.007,.009,.004],pearl);
     dot(b,[side*.085,1.775,1.021],[.017,.011,.008],'#354a4e');
     b.path([[side*.10,1.91,.795],[side*.155,1.925,.80],[side*.21,1.905,.785]],.012,'#668786');
     b.path([[side*.035,1.67,1.005],[side*.09,1.66,.98],[side*.15,1.68,.94]],.007,'#365358');
@@ -545,6 +564,7 @@ function swimmerDetail(part,code,variant) {
       }
       b.path([[.03,1.52,side*.15],[.08,1.47,side*.16],[.18,1.46,side*.13]],.012,edge);
     }
+    sideEye(b,.262,1.57,.228,'#a7968e',.42);
     // Crown-like dorsal ridges echo the ornamental silhouette in the tattoo.
     for(let j=0;j<6;j++) {
       const y=1.25+j*.069, x=-.12+j*.028;
@@ -553,8 +573,8 @@ function swimmerDetail(part,code,variant) {
     return;
   }
   const tint=code==='anglerfish'?'#858391':code==='betta'?'#aec9c9':'#a1c1b6';
+  sideEye(b,.495,.954,.262,code==='anglerfish'?'#aaa399':code==='betta'?'#9bb8b8':'#a7c0a5',.78);
   for(const side of [-1,1]) {
-    dot(b,[.50,.98,side*.264],[.014,.017,.008],pearl);
     // Tiny offset scales and a curved gill follow the existing animated body.
     for(let row=0;row<3;row++) for(let col=0;col<5;col++) {
       const x=-.32+col*.125+(row%2)*.05,y=.72+row*.10;
@@ -574,7 +594,7 @@ function reptileDetails(b,code) {
       b.path([[x-.12,.80,-.24],[x,.87,0],[x+.12,.80,.24]],.014,'#aab080');
     }
   } else {
-    dot(b,[1.077,1.263,.385],[.010,.011,.006],pearl);
+    sculptedEye(b,1.07,1.25,.385,1,'#b4a16b',.40,'slit');
     for(let i=4;i<24;i+=2) {
       const a=i*.265,r=.23+i*.022,x=Math.cos(a)*r,z=Math.sin(a)*r*.78,y=.18+i*.009;
       b.rod([x,y+.105,z],[x+.038,y+.108,z+.018],.008,.003,'#c6b27c');
@@ -587,10 +607,10 @@ function otherCreature(b,code) {
     frontEye(b,.27,1.44,.465,'#9b8b71',.82);
     for(const side of [-1,1]) for(let i=0;i<5;i++) b.rod([side*(.27+i*.06),1.68-i*.035,.355],[side*(.32+i*.06),1.64-i*.035,.37],.008,.002,'#d0c7b9');
   } else if(code==='frog') {
-    frontEye(b,.40,1.01,.86,'#a9b979',.75);
+    frontEye(b,.40,1.01,.86,'#a9b979',.75,'horizontal');
     for(const side of [-1,1])for(let i=0;i<6;i++) dot(b,[side*(.25+i*.045),.92-i*.014,.54-i*.08],[.022,.008,.018],'#a1b47e');
   } else if(code==='octopus') {
-    frontEye(b,.27,1.29,.51,'#a59c91',.66);
+    frontEye(b,.27,1.29,.51,'#a59c91',.66,'horizontal');
     for(let j=0;j<14;j++) { const a=j*2.399963,y=1.5+(j%4)*.13;dot(b,[Math.cos(a)*.43,y,Math.sin(a)*.34],[.026,.016,.018],'#b7b1a8'); }
   } else if(code==='jellyfish') {
     for(let i=0;i<10;i++) {
