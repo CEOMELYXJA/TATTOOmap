@@ -372,13 +372,39 @@ function photographedFace(b,workId) {
     }
     portraitStrands(b,strands,'#514b48');
   }
-  if(isTiger) for(let i=0;i<5;i++){
-    const y=1.83-i*.11;
-    b.path([[.08,y,.36],[.22,y-.06,.40],[.37,y-.04,.30]],.022,'#463a32');
+  if(isTiger) {
+    // The right half of this portrait dissolves into the tiger in the photo.
+    // Slender curved markings follow the forehead and cheek volumes.
+    for(let i=0;i<5;i++){
+      const y=1.83-i*.11;
+      b.path([[.08,y,.36],[.22,y-.06,.40],[.37,y-.04,.30]],.014,'#463a32');
+    }
+    for(let i=0;i<3;i++) {
+      const y=1.32-i*.105;
+      b.path([[.13,y,.435],[.25,y-.02,.413],[.39,y+.04,.31]],.011,'#563f36');
+    }
+    for(let row=0;row<2;row++)for(let i=0;i<3;i++)
+      b.ball([.16+i*.055,1.11-row*.045,.445-i*.013],[.009,.008,.005],'#59453b');
+    b.path([[.15,1.11,.44],[.30,1.10,.40],[.46,1.14,.29]],.006,'#e0c5a5');
   }
   if(isSkull) {
-    b.path([[.02,1.12,.48],[.15,1.04,.46],[.30,1.06,.38]],.025,inkLine);
-    for(let i=0;i<5;i++)b.box([.05+i*.065,.90,.39],[.045,.10,.07],paleBone);
+    // The original has a human eye on one side and an exposed skull on the
+    // other. Rounded orbital and cheek ridges sit above a dark recessed eye.
+    b.path([[.10,1.53,.34],[.20,1.57,.37],[.32,1.53,.33],[.38,1.43,.28],
+      [.34,1.34,.32],[.24,1.31,.38],[.13,1.34,.39]],.024,paleBone);
+    b.path([[.10,1.24,.43],[.18,1.18,.44],[.31,1.17,.37],[.39,1.23,.28]],.019,'#aaa49b');
+    b.path([[.03,1.14,.47],[.10,1.08,.46],[.13,1.00,.45],[.20,.98,.43]],.018,inkLine);
+    b.path([[.13,.99,.42],[.24,.94,.40],[.35,.98,.33]],.015,paleBone);
+    for(let i=0;i<6;i++) {
+      const x=.035+i*.054,z=.452-i*.015;
+      b.ball([x,.925,z],[.025,.056,.023],i%2?'#cfc7b9':'#bdb5a9');
+      b.path([[x-.014,.924,z+.020],[x+.014,.924,z+.020]],.003,'#79746f');
+    }
+    // The human side has an ornamental fringe beneath its eye in the source.
+    for(let i=0;i<5;i++) {
+      const x=-.37+i*.065;
+      b.path([[x,1.31,.30+i*.012],[x+.025,1.27,.32+i*.012],[x+.05,1.30,.34+i*.01]],.009,inkLine);
+    }
   } else {
     const smile=isMan?.045:0;
     // The lips and nostrils sit on the outside of the continuous facial
