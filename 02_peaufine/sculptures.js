@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-10';
-import { sculptHeart, sculptLips, sculptSails, sculptPlaneWings } from './sculptural-forms.js?v=volume-2';
+import { sculptHeart, sculptLips, sculptPlaneWings } from './sculptural-forms.js?v=volume-2';
 
 // Three-dimensional ornaments for tattoos with symbolic, human or object motifs.
 // Coordinates are local to a motif, facing +Z. The shared builder batches the pieces.
@@ -45,6 +45,34 @@ function helmetGuard(side) {
     bevelThickness:.02,bevelSegments:3,curveSegments:16});g.computeVertexNormals();return g;
 }
 const helmetGuards=[helmetGuard(-1),helmetGuard(1)];
+function shipHullGeometry() {
+  const vertices=[],indices=[],sections=[[-1.06,.04,.30,.10],[-.90,.20,.32,.18],
+    [-.53,.30,.34,.22],[.20,.31,.34,.22],[.72,.22,.37,.19],[1.02,.04,.43,.10]],segments=24;
+  for(let i=0;i<sections.length;i++){
+    const [x,w,y,h]=sections[i];
+    for(let j=0;j<=segments;j++){
+      const a=j*tau/segments;vertices.push(x,y+Math.sin(a)*h,Math.cos(a)*w);
+      if(i<sections.length-1&&j<segments){const k=i*(segments+1)+j;
+        indices.push(k,k+1,k+segments+1,k+1,k+segments+2,k+segments+1);}
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+function shipSailGeometry() {
+  const p=[],idx=[],rows=12,cols=14,layer=(rows+1)*(cols+1);
+  for(let back=0;back<2;back++)for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const u=i/cols,v=j/rows,spread=1-.18*v;
+    p.push((u-.5)*spread,v,.10*Math.sin(Math.PI*u)*Math.sin(Math.PI*v)+(back?-.009:.009));
+    if(j<rows&&i<cols){const a=back*layer+j*(cols+1)+i,b=a+cols+1;
+      if(back)idx.push(a,b,a+1,a+1,b,b+1);else idx.push(a,a+1,b,a+1,b+1,b);}
+  }
+  for(let j=0;j<rows;j++)for(const i of [0,cols]){const a=j*(cols+1)+i,b=a+cols+1;
+    idx.push(a,b,a+layer,b,b+layer,a+layer);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+}
+const shipHull=shipHullGeometry(),shipSail=shipSailGeometry();
 function tribalBlade(variant) {
   const s=new THREE.Shape();
   s.moveTo(.03,.03);
@@ -569,7 +597,16 @@ function lettering(b) {
 
 function lips(b) {
   sculptLips(b,coral);
-  b.path([[-.88,1,.2],[-.39,.99,.22],[0,1.04,.22],[.43,.99,.22],[.86,1,.2]],.035,ink);
+  // The photographed mouth is slightly open with visible upper teeth.
+  b.ball([0,1.015,.12],[.70,.105,.045],'#3e3033');
+  for(let i=0;i<6;i++) {
+    const t=(i-2.5)/2.5,x=t*.34,y=1.055-.018*t*t;
+    b.ball([x,y,.164],[.054-.009*Math.abs(t),.040,.016],'#d9d0c4',[0,0,t*.08]);
+  }
+  b.path([[-.68,1.04,.15],[-.38,1.09,.17],[0,1.10,.175],
+    [.38,1.09,.17],[.68,1.04,.15]],.009,'#8a6260');
+  b.path([[-.55,.96,.16],[-.27,.92,.18],[0,.91,.19],
+    [.27,.92,.18],[.55,.96,.16]],.008,'#9b6b67');
 }
 
 const sculptures = {
@@ -633,15 +670,16 @@ const sculptures = {
     }
   },
   paw(b) {
-    // A single connected cushion with rounded toes, readable from all sides.
-    const shapes=[[0,.77,0,.45,.33,.16],[-.32,1.16,0,.16,.20,.14],[-.11,1.30,0,.15,.21,.14],
-      [.12,1.30,0,.15,.21,.14],[.33,1.16,0,.16,.20,.14]];
-    addOrganicPortrait(b,shapes,[],'#343238');
-    b.path([[-.31,.71,.145],[-.18,.59,.165],[0,.56,.17],[.18,.59,.165],[.31,.71,.145]],.012,'#666067');
-    for(const x of [-.32,-.11,.12,.33]) {
-      const y=Math.abs(x)>.2?1.16:1.30;
-      b.path([[x-.075,y,.13],[x,y-.09,.158],[x+.075,y,.13]],.009,'#615b60');
+    // The reference shows a real paw print: separate toe pads and a broad,
+    // softly lobed central cushion, each with depth rather than a plaque.
+    addOrganicPortrait(b,[[0,.70,0,.33,.24,.15],[-.21,.61,0,.20,.14,.14],
+      [.21,.61,0,.20,.14,.14]],[],'#343238');
+    for(const [x,y,w,h] of [[-.35,1.13,.115,.15],[-.125,1.28,.125,.17],
+      [.125,1.28,.125,.17],[.35,1.13,.115,.15]]) {
+      b.ball([x,y,0],[w,h,.14],'#343238',[0,0,-x*.35]);
+      b.path([[x-w*.55,y-.02,.125],[x,y-.06,.142],[x+w*.55,y-.02,.125]],.006,'#5e5a5b');
     }
+    b.path([[-.30,.63,.13],[-.17,.55,.15],[0,.54,.16],[.17,.55,.15],[.30,.63,.13]],.009,'#625e5e');
   },
   helmet(b) {
     // Sculpted warrior bust: domed crown, solid cheek guards, crest and armour.
@@ -725,9 +763,22 @@ const sculptures = {
     }
   },
   sailboat(b) {
-    b.poly([[-1,.03],[-.72,-.32],[.56,-.36],[1.02,.08]],.43,[0,.42,0],wood);
-    b.rod([0,.44,0],[0,2.14,0],.038,.022,brass);
-    sculptSails(b,pale,coral);
+    // The reference is a square-rigged sailing ship. The closed hull and
+    // gently filled double-sided sails are dimensional from every side.
+    const hull='#6f625b',sail='#d0c7b7',rig='#6e665f';
+    b.add(shipHull,[0,0,0],[1,1,1],hull);
+    b.path([[-.95,.46,.16],[-.50,.51,.29],[.24,.51,.30],[.79,.50,.16],[1,.43,.02]],.024,brass);
+    for(const z of [-.23,.23])b.path([[-.77,.31,z],[-.35,.26,z],[.25,.26,z],[.72,.33,z]],.008,'#9b8775');
+    for(const x of [-.39,.37]) {
+      b.rod([x,.47,0],[x,2.24,0],.027,.015,rig);
+      for(const [y,w,h] of [[.72,.78,.38],[1.17,.68,.34],[1.57,.57,.30],[1.91,.44,.23]]){
+        b.add(shipSail,[x,y,.025],[w,h,1],sail);
+        b.rod([x-w*.50,y+h,.025],[x+w*.50,y+h,.025],.012,.009,rig);
+      }
+      b.path([[x,2.24,-.01],[x-.34,.55,-.12],[x+.31,.55,-.12],[x,2.24,-.01]],.006,rig);
+    }
+    b.rod([.77,.50,0],[1.36,.69,0],.027,.012,rig);
+    b.path([[.37,2.18,0],[1.34,.69,0],[.37,.50,0]],.006,rig);
   },
   cross(b) {
     // Rounded cross with open, curved terminals echoes the ornate photographed
@@ -781,21 +832,38 @@ const sculptures = {
       [-.22,.78,0,.13,.22,.105],[-.30,.91,0,.12,.11,.09],
       [-.40,1.00,0,.15,.075,.075],[-.50,1.04,0,.09,.058,.06]
     ];
-    const fingers=[[-.255,1.39,.29],[-.085,1.48,.37],[.09,1.45,.34],[.26,1.34,.25]];
-    for(const [x,tip,half] of fingers) {
-      forms.push([x,tip-half,0,.058,half+.055,.078]);
-      forms.push([x+(x<0?-.016:.016),tip-.026,.006,.052,.072,.068]);
+    const fingers=[[-.255,1.39],[-.085,1.48],[.09,1.45],[.26,1.34]];
+    // Each tapering finger has an organic knuckle and rounded fingertip;
+    // its base overlaps the continuous palm and is not a stack of cylinders.
+    function fingerGeometry(x,tip) {
+      const vertices=[],indices=[],rows=20,sides=18,start=.79,length=tip-start,lean=x*.10;
+      for(let j=0;j<=rows;j++){
+        const t=j/rows,cap=Math.sqrt(Math.max(0,Math.min(1,(1-t)*10)));
+        const radius=(.066-.018*t+.006*Math.exp(-(((t-.48)/.12)**2)))*cap;
+        for(let i=0;i<=sides;i++){
+          const a=i*tau/sides;
+          vertices.push(x+lean*t+Math.cos(a)*radius,start+length*t,
+            .012*Math.sin(Math.PI*t)+Math.sin(a)*radius*.93);
+          if(j<rows&&i<sides){const k=j*(sides+1)+i;
+            indices.push(k,k+sides+1,k+1,k+1,k+sides+1,k+sides+2);}
+        }
+      }
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+      g.setIndex(indices);g.computeVertexNormals();return g;
     }
     function addHand(x,y,z,scale,angle){
       const cos=Math.cos(angle),sin=Math.sin(angle);
       const at=(p)=>[x+scale*(p[0]*cos-p[1]*sin),y+scale*(p[0]*sin+p[1]*cos),z+scale*p[2]];
       const batch={colors:b.colors,add:(g,pos,size,color)=>b.add(g,[x,y,z],[scale,scale,scale],color,[0,0,angle])};
       addOrganicPortrait(batch,forms,[],pale);
+      for(const [fx,tip] of fingers) {
+        const g=fingerGeometry(fx,tip);batch.add(g,[0,0,0],[1,1,1],pale);g.dispose();
+      }
       // Fine rounded nails and palm creases add scale without hard joints.
       const nail='#d2bfb2',crease='#a9968d';
       for(const [fx,tip] of fingers) {
-        const c=at([fx+(fx<0?-.016:.016),tip-.040,.073]);
-        b.ball(c,[scale*.039,scale*.050,scale*.009],nail,[0,0,angle]);
+        const c=at([fx+fx*.095,tip-.055,.058]);
+        b.ball(c,[scale*.034,scale*.043,scale*.008],nail,[0,0,angle]);
         for(const yy of [tip-.17,tip-.27]) {
           const pts=[at([fx-.033,yy,.075]),at([fx,yy-.005,.082]),at([fx+.033,yy,.075])];
           b.path(pts,scale*.004,crease);
@@ -811,9 +879,20 @@ const sculptures = {
     } else addHand(0,.18,0,1,0);
   },
   plane(b){
-    b.ball(center,[.14,.13,.82],silver);
+    const metal='#a9b6b5',dark='#556361';
+    b.ball(center,[.14,.13,.82],metal);
     sculptPlaneWings(b,silver);
-    b.box([0,1.18,-.6],[.055,.35,.33],coral);
+    // Swept horizontal and vertical tailplanes and four small jet nacelles.
+    b.poly([[-.42,-.09],[.42,-.09],[.15,.12],[-.15,.12]],.035,[0,.99,-.63],metal,[Math.PI/2,0,0]);
+    b.poly([[0,0],[0,.30],[-.17,.05]],.06,[0,1.07,-.67],metal);
+    for(const side of [-1,1])for(const x of [.38,.65]) {
+      b.ball([side*x,.93,-.04],[.065,.060,.18],metal);
+      b.ring([side*x,.93,.13],.045,.010,dark);
+      b.ball([side*x,.93,.14],[.026,.026,.008],dark);
+    }
+    b.ball([0,1.095,.58],[.09,.035,.14],'#728988');
+    for(const side of [-1,1])for(let i=0;i<5;i++)
+      b.ball([side*.126,1.035,.35-i*.14],[.008,.009,.013],dark);
   },
   rope(b){
     // Three twisted strands follow the original coiling path around the fish.
