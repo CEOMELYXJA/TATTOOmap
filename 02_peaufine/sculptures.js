@@ -106,6 +106,32 @@ function mandalaPetalGeometry() {
   g.computeVertexNormals();return g;
 }
 const mandalaPetal=mandalaPetalGeometry();
+function crownGeometry() {
+  const s=new THREE.Shape();s.moveTo(-.30,0);s.lineTo(-.34,.23);
+  s.bezierCurveTo(-.42,.36,-.29,.40,-.22,.31);s.lineTo(-.14,.17);
+  s.quadraticCurveTo(-.06,.27,0,.39);s.quadraticCurveTo(.06,.27,.14,.17);
+  s.lineTo(.22,.31);s.bezierCurveTo(.29,.40,.42,.36,.34,.23);
+  s.lineTo(.30,0);s.quadraticCurveTo(0,.07,-.30,0);
+  const g=new THREE.ExtrudeGeometry(s,{depth:.16,bevelEnabled:true,bevelSize:.018,
+    bevelThickness:.018,bevelSegments:3,curveSegments:12});g.computeVertexNormals();return g;
+}
+const skullCrown=crownGeometry();
+function fullMoonGeometry() {
+  const g=new THREE.SphereGeometry(1,48,32),p=g.attributes.position;
+  const craters=[[-.42,.31,.85,.14],[.29,.43,.85,.11],[.22,-.28,.93,.13],
+    [-.35,-.30,.89,.09],[.02,.06,1,.08],[.57,-.06,.82,.07]];
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let depression=0;
+    for(const [cx,cy,cz,r] of craters) {
+      const d=Math.hypot(x-cx,y-cy,z-cz)/r;
+      depression+=.022*Math.exp(-d*d*2);
+    }
+    const detail=.004*Math.sin(x*39+y*23)*Math.sin(z*41-y*17);
+    p.setXYZ(i,x*(1-depression+detail),y*(1-depression+detail),z*(1-depression+detail));
+  }
+  p.needsUpdate=true;g.computeVertexNormals();return g;
+}
+const fullMoon=fullMoonGeometry();
 
 function heart(b,seed,workId) {
   const first=b.colors.length;
@@ -131,7 +157,7 @@ function identityFactors(seed) {
   return () => { value=(Math.imul(value,1664525)+1013904223)>>>0; return value/4294967296; };
 }
 
-function skull(b,identitySeed) {
+function skull(b,identitySeed,workId) {
   // Keep the jaw above the dense grass without moving the scenery or changing
   // how this tattoo's animation and selection are attached.
   const target=b, lift=.48, raised=p=>[p[0],p[1]+lift,p[2]];
@@ -184,6 +210,22 @@ function skull(b,identitySeed) {
   const side=rand()>.5?1:-1, x=side*(.10+rand()*.16), front=depth*.88;
   b.path([[x,1.99,front*.82],[x+side*.065,1.88,front*.97],
     [x+side*.018,1.78,front*1.03]],.007,edge);
+  if(workId==='wix-upload-2025-024') {
+    // The source skull wears a small ornamental crown above the brow.
+    b.add(skullCrown,[0,2.13,-.02],[1,1,1],'#99918b');
+    b.path([[-.28,2.16,.16],[0,2.20,.17],[.28,2.16,.16]],.013,'#c1b7aa');
+    b.ball([0,2.52,.07],[.043,.043,.04],'#c1b7aa');
+  }
+  if(workId==='wix-upload-2024-022') {
+    // A partial ribcage is attached below this skull because the tattoo shows
+    // embracing skeletons among the flowers rather than a solitary skull.
+    b.path([[0,.53,0],[0,.37,0],[0,.18,0],[0,-.05,0]],.038,bone);
+    for(let i=0;i<4;i++) {
+      const y=.43-i*.12,w=.30+i*.035;
+      for(const side of [-1,1])b.path([[0,y,.03],[side*w*.55,y+.02,.10],
+        [side*w,y-.07,.08],[side*w*.82,y-.14,.05]],.026,bone);
+    }
+  }
 }
 
 function web(b) {
@@ -796,7 +838,21 @@ const sculptures = {
   flame(b){
     for(const [x,y,s] of [[-.46,.03,.65],[.39,0,.74],[0,0,1]]) b.poly([[-.39,0],[-.48,.48],[-.25,.92],[-.3,1.35],[.02,1.13],[.2,1.99],[.37,1.42],[.27,.91],[.48,.55],[.36,.13],[0,-.02]].map(([u,v])=>[u*s,v*s]),.18,[x,y,x===0?.18:0],x===0?0xf8a450:0xb85136);
   },
-  moon(b) {
+  moon(b,seed,workId) {
+    if(workId==='wix-upload-2024-004') {
+      // This photograph contains a full moon; the lotus design uses a crescent.
+      const first=b.colors.length;
+      b.add(fullMoon,[0,1.03,0],[.83,.83,.83],'#c3bdb2');
+      const p=fullMoon.attributes.position,ix=fullMoon.index;
+      const light=new THREE.Color('#cbc5b9'),dark=new THREE.Color('#8c8985'),tone=new THREE.Color();
+      for(let i=0;i<ix.count;i++) {
+        const j=ix.getX(i),x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+        const mottled=(Math.sin(x*11+y*9)*Math.sin(y*15-z*8)+1)*.5;
+        tone.copy(light).lerp(dark,.10+mottled*.22);
+        const k=first+i*3;b.colors[k]=tone.r;b.colors[k+1]=tone.g;b.colors[k+2]=tone.b;
+      }
+      return;
+    }
     // A sculpted crescent, cut from a rounded body rather than an extruded panel.
     const first=b.colors.length;
     addOrganicPortrait(b,[[0,1.03,0,1,1,.24]],[[.75,1.19,0,.88,.90,.50]],pale);

@@ -14,7 +14,8 @@ function dorsalSpines(){
       const t=row/rows, radius=.037*(1-t)+.001;
       for(let k=0;k<=sides;k++){
         const a=k*Math.PI*2/sides;
-        positions.push(x-.055*t*t+Math.cos(a)*radius,1.43+height*t,Math.sin(a)*radius*.72);
+        const baseY=1.35-.035*Math.sin(Math.PI*i/6);
+        positions.push(x-.055*t*t+Math.cos(a)*radius,baseY+height*t,Math.sin(a)*radius*.72);
       }
     }
     for(let row=0;row<rows;row++)for(let k=0;k<sides;k++){
@@ -73,7 +74,7 @@ function loadAnglerfish(){
     const scale=1.9/Math.max(size.x,size.y,size.z),model=new THREE.Group();
     const fitted=new THREE.Group();fitted.scale.setScalar(scale);
     fitted.position.set(-center.x*scale,.95-center.y*scale,-center.z*scale);fitted.add(rotated);model.add(fitted);
-    const crest=new THREE.Mesh(dorsalSpines(),new THREE.MeshStandardMaterial({color:'#938f87',roughness:.85}));
+    const crest=new THREE.Mesh(dorsalSpines(),new THREE.MeshStandardMaterial({color:'#615e58',roughness:.85}));
     model.add(crest);model.updateMatrixWorld(true);
     const bone=gltf.scene.getObjectByName('Body1_09');if(bone)bone.attach(crest);
     return {scene:model,clip:gltf.animations[0],clone:skeleton.clone};
