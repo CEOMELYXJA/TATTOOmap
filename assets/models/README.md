@@ -140,3 +140,10 @@
 - License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - File: white-tiger.glb
 - Adapted in scale, placement and whisker colour for one tattoo artwork.
+
+## Swallow-tailed Hummingbird
+
+- Source: https://sketchfab.com/3d-models/db761226ef2b41b5b6dbdae5a80e715b
+- Author: gelmi.com.br
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- Optimized by paprika3D and adapted in colour, scale, placement and vertex animation. File: hummingbird.glb.
