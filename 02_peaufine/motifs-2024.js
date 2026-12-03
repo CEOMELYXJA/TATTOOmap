@@ -25,10 +25,10 @@ function loft(rings,segments=24) {
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
-const carBody=loft([[-1.04,.16,.54,.09],[-.96,.46,.55,.16],[-.72,.61,.55,.22],
-  [.45,.64,.55,.24],[.87,.56,.55,.20],[1.06,.24,.54,.09]]);
-const carCabin=loft([[-.74,.16,.84,.055],[-.60,.37,.94,.16],[-.39,.48,1.01,.24],
-  [.08,.45,1.00,.22],[.32,.24,.87,.09]]);
+const truckCabin=loft([[-.96,.24,.91,.32],[-.86,.48,1.02,.47],[-.60,.53,1.08,.49],
+  [.12,.52,1.06,.47],[.27,.47,1.00,.42]]);
+const truckHood=loft([[.12,.47,.63,.22],[.26,.54,.64,.25],[.95,.51,.65,.24],
+  [1.18,.43,.66,.25],[1.23,.30,.66,.18]]);
 const wheelRing=new THREE.TorusGeometry(.22,.065,10,32);
 const wheelHub=new THREE.TorusGeometry(.105,.018,8,24);
 const millRoof=new THREE.ConeGeometry(.39,.34,24);
@@ -44,11 +44,21 @@ function gearGeometry() {
     if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);
   }
   shape.closePath();
-  const hole=new THREE.Path();hole.absarc(0,0,.30,0,Math.PI*2,true);shape.holes.push(hole);
+  const hole=new THREE.Path();hole.absarc(0,0,.66,0,Math.PI*2,true);shape.holes.push(hole);
   return new THREE.ExtrudeGeometry(shape,{depth:.13,bevelEnabled:true,bevelSize:.025,
     bevelThickness:.025,bevelSegments:2,curveSegments:8});
 }
 const gear=gearGeometry();
+function scytheGeometry() {
+  const shape=new THREE.Shape();shape.moveTo(0,0);
+  shape.bezierCurveTo(.38,.31,.93,.55,1.37,.40);
+  shape.bezierCurveTo(1.58,.33,1.71,.17,1.76,-.05);
+  shape.bezierCurveTo(1.40,.20,.90,.23,.51,.18);
+  shape.bezierCurveTo(.27,.15,.12,.08,0,0);
+  const g=new THREE.ExtrudeGeometry(shape,{depth:.06,bevelEnabled:true,bevelThickness:.012,
+    bevelSize:.012,bevelSegments:3,curveSegments:18});g.computeVertexNormals();return g;
+}
+const scytheBlade=scytheGeometry();
 function featherGeometry() {
   const points=[],indices=[],rows=10,columns=6;
   for(let face=0;face<2;face++)for(let row=0;row<=rows;row++){
@@ -118,18 +128,34 @@ function forest(b) {
   fine.setIndex(needleFaces);fine.computeVertexNormals();b.add(fine,zero,[1,1,1],0x567460);fine.dispose();
 }
 
-function mechanism(b) {
+function mechanism(b,workId) {
   // Each gear is a single beveled volume, with inlaid spokes and fasteners.
   for (const [x,y,r,z] of [[-.42,1.56,.55,.02],[.49,.91,.51,.16],[.05,.38,.29,.04]]) {
     b.add(gear,[x,y,z-.065],[r,r,1],stone);
-    b.ring([x,y,z+.075],r*.72,.024,silver);
+    b.ring([x,y,z+.075],r*.70,.024,silver);
     b.ring([x,y,z+.085],r*.32,.023,silver);
     b.ball([x,y,z+.05],[.105,.105,.10],ink);
     b.ball([x,y,z+.155],[.045,.045,.028],silver);
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4,c=Math.cos(a),d=Math.sin(a);
-      b.rod([x+c*r*.31,y+d*r*.31,z+.07],[x+c*r*.72,y+d*r*.72,z+.07],.026,.018,stone);
+      b.rod([x+c*r*.18,y+d*r*.18,z+.07],[x+c*r*.73,y+d*r*.73,z+.07],.035,.026,stone);
       b.ball([x+c*r*.68,y+d*r*.68,z+.105],[.018,.018,.014],silver);
+    }
+  }
+  if(workId==='wix-upload-2024-021') {
+    // The original contains an engine and drive belt; retain the existing
+    // gears while adding dimensional cylinders, belts and curved exhaust.
+    const engine=0x615d5b,light=0xb3a89e,dark=0x38383a;
+    for(let i=0;i<5;i++) {
+      const z=-.17+i*.085;
+      b.path([[.12,.91,z],[.14,1.25,z],[.31,1.38,z],[.64,1.38,z],[.79,1.20,z],[.79,.93,z]],.045,i%2?engine:light);
+    }
+    b.path([[-.68,1.55,.22],[-.91,1.35,.22],[-.89,.72,.22],[-.55,.34,.22],
+      [-.28,.44,.22],[-.22,1.43,.22],[-.45,1.63,.22],[-.68,1.55,.22]],.075,dark);
+    b.path([[.48,.50,.22],[.72,.57,.25],[.95,.74,.22],[.98,.97,.18],[1.04,1.12,.16]],.075,light);
+    for(let i=0;i<5;i++) {
+      const y=.57+i*.13;
+      b.path([[-.83,y,.30],[-.77,y+.02,.31],[-.70,y+.02,.31]],.009,light);
     }
   }
 }
@@ -404,16 +430,19 @@ function reaper(b) {
   const robe=0x37383b, edge=0x696b6b;
   b.ball([0,1.85,0],[.42,.48,.35],robe);
   b.ball([0,1.82,.28],[.27,.30,.14],ink);
-  b.ball([0,1.75,.36],[.19,.22,.09],silver);
-  for(const side of [-1,1]) b.ball([side*.085,1.79,.43],[.055,.065,.025],ink);
+  b.path([[-.29,2.02,.29],[-.16,2.16,.32],[0,2.20,.33],[.16,2.16,.32],[.29,2.02,.29]],.035,edge);
   b.add(robeGeometry,[0,.20,-.12],[1,1,.60],robe);
   b.path([[-.24,1.33,.16],[-.34,.89,.20],[-.42,.29,.13]],.045,edge);
   b.path([[.23,1.32,.16],[.35,.84,.21],[.44,.26,.12]],.045,edge);
   b.path([[-.25,1.28,0],[-.61,.97,.04],[-.79,1.17,.05]],.11,robe);
   b.path([[.25,1.28,0],[.54,1.0,.06],[.67,1.18,.08]],.11,robe);
   b.rod([-.84,.12,.1],[-.67,2.18,.1],.055,.04,stone);
-  b.path([[-.67,2.17,.1],[-.32,2.46,.08],[.18,2.59,.05],[.68,2.46,.04],[1.01,2.13,.02]],.08,silver);
-  b.path([[-.67,2.17,.12],[-.23,2.35,.12],[.23,2.41,.09],[.68,2.32,.06],[1.01,2.13,.02]],.035,stone);
+  b.add(scytheBlade,[-.67,2.17,.06],[1,1,1],silver);
+  b.path([[-.67,2.17,.13],[-.23,2.35,.13],[.23,2.41,.13],[.68,2.32,.13],[1.09,2.12,.13]],.009,stone);
+  for(let i=0;i<4;i++) {
+    const y=1.11+i*.045;
+    b.path([[-.82,y,.14],[-.74,y+.015,.18],[-.67,y+.01,.15]],.012,silver);
+  }
 }
 
 function lioness(b) {
@@ -527,28 +556,34 @@ function windmill(b) {
 const darkRoof = 0x4a4744;
 
 function vehicle(b) {
-  // Continuous rounded body and cabin, with dimensional glass and wheels.
-  const body=0x777c7c, roof=0x596363, glass=0x9bb5b4;
-  b.add(carBody,zero,[1,1,1],body);
-  b.add(carCabin,zero,[1,1,1],roof);
-  b.poly([[-.36,0],[.36,0],[.29,.23],[-.29,.23]],.018,[0,.91,.25],glass);
-  b.poly([[-.32,0],[.32,0],[.25,.19],[-.25,.19]],.018,[0,.93,-.66],glass,[0,Math.PI,0]);
+  // The source depicts a long-nosed logging truck, not a passenger car.
+  // Closed curved shells, a raised grille, twin stacks and six wheels keep
+  // the vehicle readable from either side without adding any 2D image.
+  const body=0x777370, roof=0x625f5e, glass=0x667a7b, chrome=0xb7aea3;
+  b.add(truckCabin,zero,[1,1,1],body);
+  b.add(truckHood,zero,[1,1,1],roof);
+  b.poly([[-.37,0],[.37,0],[.34,.32],[-.34,.32]],.025,[0,1.08,.27],glass);
+  b.rod([0,1.09,.31],[0,1.40,.31],.012,.012,chrome);
+  b.poly([[-.32,0],[.32,0],[.31,.29],[-.31,.29]],.018,[0,1.08,-.96],glass,[0,Math.PI,0]);
   for(const side of [-1,1]){
-    for(const z of [-.67,.66]) {
-      b.add(wheelRing,[side*.61,.29,z],[1,1,1],ink,[0,Math.PI/2,0]);
-      b.add(wheelHub,[side*.68,.29,z],[1,1,1],silver,[0,Math.PI/2,0]);
-      b.ball([side*.69,.29,z],[.035,.06,.06],stone);
+    for(const z of [-.82,-.42,.78]) {
+      b.add(wheelRing,[side*.54,.29,z],[1,1,1],ink,[0,Math.PI/2,0]);
+      b.add(wheelHub,[side*.61,.29,z],[1,1,1],silver,[0,Math.PI/2,0]);
+      b.ball([side*.62,.29,z],[.035,.06,.06],stone);
       for(let i=0;i<5;i++){
         const a=i*Math.PI*2/5;
-        b.rod([side*.69,.29,z],[side*.69,.29+Math.sin(a)*.09,z+Math.cos(a)*.09],.009,.006,silver);
+        b.rod([side*.63,.29,z],[side*.63,.29+Math.sin(a)*.09,z+Math.cos(a)*.09],.009,.006,silver);
       }
     }
-    b.ball([side*.41,.64,1.01],[.115,.105,.06],0xe8d5a6);
-    b.ball([side*.41,.64,1.06],[.070,.065,.022],0xffe7b6);
-    b.path([[side*.59,.76,-.55],[side*.62,.78,.30],[side*.54,.72,.79]],.012,0xc3c2b9);
+    b.ball([side*.36,.65,1.15],[.085,.075,.045],0xe8d5a6);
+    b.path([[side*.49,1.36,-.70],[side*.55,1.47,-.72],[side*.55,1.85,-.72],[side*.59,1.92,-.72]],.045,chrome);
+    b.path([[side*.52,.77,-.70],[side*.54,1.14,-.65],[side*.54,1.37,-.56]],.012,chrome);
+    b.path([[side*.49,.54,.15],[side*.51,.52,.70],[side*.45,.51,1.08]],.018,chrome);
+    b.ball([side*.45,1.47,-.48],[.035,.025,.03],0xc89e64);
   }
-  b.path([[-.50,.48,1.04],[0,.46,1.09],[.50,.48,1.04]],.035,silver);
-  for(let i=-3;i<=3;i++) b.rod([i*.095,.52,1.065],[i*.095,.65,1.055],.010,.010,ink);
+  b.path([[-.43,.47,1.22],[0,.45,1.25],[.43,.47,1.22]],.035,chrome);
+  b.path([[-.25,.50,1.24],[-.25,.85,1.24],[.25,.85,1.24],[.25,.50,1.24],[-.25,.50,1.24]],.025,chrome);
+  for(let i=-4;i<=4;i++) b.rod([i*.05,.53,1.255],[i*.05,.83,1.255],.008,.008,chrome);
 }
 
 const builders = { forest, mechanism, jellyfish, octopus, frog, vehicle, wings, scorpion, reaper, lioness, elk, anubis, windmill };

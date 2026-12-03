@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-25';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-26';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=2';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
@@ -11,6 +11,7 @@ import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?
 import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
 import { installAnimatedEagle, updateEagleAnimation } from './eagle-asset.js?v=3';
 import { installAnimatedButterfly, updateButterflyAnimation } from './butterfly-asset.js?v=1';
+import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=4';
 import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=1';
 import { installDetailedRose } from './rose-asset.js?v=3';
 import { installUniqueSkull } from './skull-assets.js?v=2';
@@ -533,6 +534,7 @@ function refreshMotifs() {
       installCocotte(group, works[point.index]);
       installAnimatedCrow(group, works[point.index]);
       installAnimatedPug(group, works[point.index]);
+      installYorkshire(group, works[point.index]);
       installAnimatedDragon(group, works[point.index]);
       installAnimatedOwl(group, works[point.index]);
       installAnimatedEagle(group, works[point.index]);
@@ -766,6 +768,7 @@ function animateDecor(t){
     updateOwlAnimation(group, animationTime);
     updateEagleAnimation(group, animationTime);
     updateButterflyAnimation(group, animationTime);
+    updateYorkshire(group, animationTime);
     updateTigerAnimation(group, animationTime);
   }
   const attr=fleckGeo.attributes.position;for(let i=0;i<flecks.length;i++)attr.setY(i,flecks[i].y+Math.sin(t*.85+flecks[i].offset)*.38);attr.needsUpdate=true;
