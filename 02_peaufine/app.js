@@ -6,6 +6,7 @@ import { createMotif, animateMotif } from './motifs.js?v=organic-detail-28';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=2';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
+import { installHummingbird, updateHummingbird } from './hummingbird-asset.js?v=2';
 import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=1';
 import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?v=1';
 import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
@@ -534,6 +535,7 @@ function refreshMotifs() {
       installAnimatedCat(group, works[point.index]);
       installCocotte(group, works[point.index]);
       installAnimatedCrow(group, works[point.index]);
+      installHummingbird(group, works[point.index]);
       installAnimatedPug(group, works[point.index]);
       installYorkshire(group, works[point.index]);
       installAnimatedDragon(group, works[point.index]);
@@ -765,6 +767,7 @@ function animateDecor(t){
     updateDetailedAnimations(group, animationTime);
     updateCocotte(group, animationTime);
     updateCrowAnimation(group, animationTime);
+    updateHummingbird(group, animationTime);
     updatePugAnimation(group, animationTime);
     updateDragonAnimation(group, animationTime);
     updateOwlAnimation(group, animationTime);
