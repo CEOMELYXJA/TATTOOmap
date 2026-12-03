@@ -43,14 +43,19 @@ export function elbowWebs(b) {
     const point=(angle,radius) => [
       x+scale*radius*Math.cos(angle+turn),
       y+scale*radius*Math.sin(angle+turn),
-      .19*(1-radius)*scale
+      .19*(1-radius*radius)*scale
     ];
     const angles=Array.from({length:8},(_,i)=>.12+i*.40);
-    for (const a of angles) b.rod(point(a,0),point(a,1),.019,.010,'#716976');
+    for (const a of angles) b.path([point(a,0),point(a,.52),point(a,1)],.010,'#716976');
     for(let j=0;j<angles.length-1;j++) {
       const a=angles[j], next=angles[j+1];
-      for(const r of [.23,.43,.66,.89]) {
-        b.path([point(a,r),point((a+next)/2,r*.91),point(next,r)],.012,'#b4a3a4');
+      for(const r of [.22,.37,.53,.70,.87]) {
+        const arc=[];
+        for(let i=0;i<=2;i++) {
+          const t=i/2;
+          arc.push(point(a+(next-a)*t,r*(1-.12*Math.sin(Math.PI*t))));
+        }
+        b.path(arc,.0065,'#a69a9c');
       }
     }
   }
