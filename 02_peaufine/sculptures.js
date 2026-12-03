@@ -116,6 +116,14 @@ function crownGeometry() {
     bevelThickness:.018,bevelSegments:3,curveSegments:12});g.computeVertexNormals();return g;
 }
 const skullCrown=crownGeometry();
+function greenSmileGeometry() {
+  const s=new THREE.Shape();s.moveTo(-.39,1.03);
+  s.bezierCurveTo(-.25,.96,.20,.94,.39,1.06);
+  s.bezierCurveTo(.30,.85,-.18,.79,-.39,1.03);
+  const g=new THREE.ExtrudeGeometry(s,{depth:.045,bevelEnabled:true,bevelSize:.012,
+    bevelThickness:.012,bevelSegments:3,curveSegments:14});g.computeVertexNormals();return g;
+}
+const greenSmile=greenSmileGeometry();
 function fullMoonGeometry() {
   const g=new THREE.SphereGeometry(1,48,32),p=g.attributes.position;
   const craters=[[-.42,.31,.85,.14],[.29,.43,.85,.11],[.22,-.28,.93,.13],
@@ -458,8 +466,14 @@ function photographedFace(b,workId) {
     return true;
   }
   if(workId==='wix-upload-2026-039') {
-    // Sculptural ornamental mask with incised, symmetrical facial markings.
-    addOrganicPortrait(b,[[0,1.20,0,.54,.68,.24],[0,.89,.05,.39,.34,.22]],[],dark);
+    // Carved mask from the same photo as the bird and turtle: recessed eyes,
+    // raised nose and joined chin are sculpted into one continuous volume.
+    const forms=[[0,1.20,0,.54,.68,.24],[0,.89,.05,.39,.34,.22],
+      [0,1.17,.18,.095,.20,.12],[-.24,1.52,.15,.20,.09,.12],[.24,1.52,.15,.20,.09,.12],
+      [-.24,1.05,.13,.16,.14,.12],[.24,1.05,.13,.16,.14,.12]];
+    const cuts=[[-.22,1.37,.27,.12,.065,.12],[.22,1.37,.27,.12,.065,.12],
+      [0,.94,.27,.21,.055,.09]];
+    addOrganicPortrait(b,forms,cuts,dark);
     for(const side of [-1,1]) {
       const paths=[
         [[.06,1.77,.16],[.23,1.69,.22],[.39,1.55,.17]],
@@ -469,7 +483,9 @@ function photographedFace(b,workId) {
         [[.03,.86,.25],[.21,.81,.22],[.29,.69,.16]]
       ];
       for(const points of paths)b.path(points.map(([x,y,z])=>[side*x,y,z]),.018,light);
-      b.ball([side*.22,1.37,.25],[.048,.035,.025],paleBone);
+      b.ball([side*.22,1.37,.16],[.038,.025,.015],paleBone);
+      b.path([[side*.08,1.08,.29],[side*.17,1.11,.31],[side*.31,1.07,.26],
+        [side*.33,.99,.23],[side*.20,.95,.28]],.013,light);
     }
     b.path([[-.22,.88,.25],[0,.95,.27],[.22,.88,.25]],.026,paleBone);
     return true;
@@ -611,23 +627,26 @@ function photographedFace(b,workId) {
 // narrowed eyes and an expressive curved muzzle instead of a generic head.
 function greenCharacter(b) {
   const green='#788f54', light='#a0af72', dark='#425540', stroke='#303e30';
-  const shapes=[[0,1.19,0,.55,.68,.35],[0,.89,.08,.43,.32,.30],
-    [-.29,1.04,.20,.22,.18,.16],[.29,1.04,.20,.22,.18,.16],
-    [0,1.13,.29,.20,.15,.13]];
-  addOrganicPortrait(b,shapes,[],green);
+  // Cheeks, brows, nose and shoulders blend into a continuous form. The
+  // sockets are carved behind the eyes, avoiding a round floating face.
+  const shapes=[[0,1.28,0,.48,.60,.33],[0,.88,.08,.37,.30,.27],
+    [-.29,1.04,.16,.22,.18,.16],[.29,1.04,.16,.22,.18,.16],
+    [0,1.18,.29,.13,.10,.10],[-.22,1.55,.23,.22,.10,.13],[.22,1.55,.23,.22,.10,.13],
+    [0,.43,-.06,.42,.33,.24],[-.33,.49,-.06,.18,.22,.20],[.33,.49,-.06,.18,.22,.20]];
+  const cuts=[[-.25,1.42,.33,.13,.07,.11],[.25,1.42,.33,.13,.07,.11]];
+  addOrganicPortrait(b,shapes,cuts,green);
   for(const side of [-1,1]) {
     const x=side*.25;
-    b.ball([x,1.42,.315],[.13,.072,.040],'#d6c785',[0,0,side*-.22]);
-    b.ball([x,1.42,.354],[.035,.045,.014],dark);
-    b.ball([x+side*.007,1.43,.367],[.011,.015,.007],'#1f2920');
-    b.ball([x-side*.010,1.44,.373],[.007,.009,.004],'#f4e9be');
-    b.path([[side*.09,1.48,.36],[side*.23,1.47,.37],[side*.40,1.52,.28]],.035,green);
-    b.path([[side*.06,1.57,.32],[side*.23,1.63,.34],[side*.43,1.67,.23]],.055,dark);
-    b.path([[side*.14,1.62,.34],[side*.30,1.69,.29],[side*.46,1.74,.17]],.018,light);
-    b.ball([side*.49,1.18,.035],[.10,.18,.08],green,[0,0,side*-.25]);
+    b.ball([x,1.42,.272],[.108,.045,.025],'#d6c785',[0,0,side*-.22]);
+    b.ball([x,1.42,.294],[.026,.029,.009],dark);
+    b.ball([x+side*.007,1.43,.303],[.010,.013,.005],'#1f2920');
+    b.ball([x-side*.010,1.44,.308],[.006,.007,.003],'#f4e9be');
+    b.path([[side*.09,1.48,.32],[side*.23,1.47,.33],[side*.40,1.52,.25]],.018,green);
+    b.path([[side*.06,1.57,.30],[side*.23,1.62,.31],[side*.42,1.65,.22]],.014,dark);
+    b.path([[side*.14,1.62,.31],[side*.30,1.68,.26],[side*.45,1.70,.16]],.009,light);
   }
-  b.ball([0,1.18,.41],[.13,.09,.06],dark);
-  b.path([[-.39,1.04,.275],[-.28,.92,.36],[0,.86,.41],[.28,.92,.36],[.39,1.04,.275]],.030,stroke);
+  b.ball([0,1.18,.375],[.085,.055,.035],dark);
+  b.add(greenSmile,[0,0,.31],[1,1,1],stroke);
   b.path([[-.28,.86,.29],[0,.78,.35],[.28,.86,.29]],.016,light);
   for(const side of [-1,1])b.path([[side*.33,1.06,.27],[side*.42,1.10,.22],[side*.46,1.17,.16]],.018,dark);
   // Raised hair ridges with many fine, tapering 3D strands follow the swept crest.
@@ -641,10 +660,6 @@ function greenCharacter(b) {
   for(let i=0;i<14;i++) {
     const x=(i%7-3)*.045,y=1.11+Math.floor(i/7)*.035;
     b.ball([x,y,.457],[.008,.007,.004],dark);
-  }
-  for(let j=0;j<6;j++) {
-    const x=-.37+j*.145;
-    b.path([[x,1.72,.03],[x-.05,1.94,.04],[x-.16,2.13+(j%3)*.08,0]],.028,green);
   }
 }
 
