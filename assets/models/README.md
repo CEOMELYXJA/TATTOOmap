@@ -155,3 +155,10 @@
 - License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - File: tuxedo-cat.glb
 - Adapted in scale, placement, whisker colour and rest pose for one tattoo artwork.
+
+## Anglerfish
+
+- Source: https://sketchfab.com/3d-models/5e2f4b2d2e1a4613a008b6caaf40d50c
+- Author: Abby_Holzworth1
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- Optimized by paprika3D; adapted in colour, scale, placement and with additional dorsal spines. File: anglerfish-2025-013.glb.
