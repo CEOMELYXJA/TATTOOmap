@@ -90,3 +90,15 @@
 - Source: https://sketchfab.com/3d-models/48ed9064870c4f339b7d708d72641b04
 - License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - Optimized by paprika3D; adapted in color, scale and placement. File: rose-tchaikovsky.glb.
+
+## Human Skull - Cryostatic
+
+- Source: https://sketchfab.com/3d-models/ea66038297c1469ba0814ffa1082f948
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- Optimized by paprika3D and adapted in scale and placement. File: skull-cryostatic.glb.
+
+## Skull - Diego Luján García
+
+- Source: https://sketchfab.com/3d-models/9118b734cc904d2db5b967a2c1b409f7
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- Optimized by paprika3D and adapted in scale and placement. File: skull-lujan.glb.

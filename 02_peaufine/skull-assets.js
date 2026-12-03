@@ -4,7 +4,9 @@ import * as THREE from 'three';
 // failed download leaves the existing artwork and all photo links intact.
 const designs={
   'wix-upload-2024-034':{file:'skull-zixi.glb',scale:3.05},
-  'wix-upload-2025-024':{file:'skull-goopyar.glb',scale:3.05}
+  'wix-upload-2025-024':{file:'skull-goopyar.glb',scale:3.05},
+  'wix-upload-2025-014':{file:'skull-cryostatic.glb',scale:3.05},
+  'wix-upload-2025-026':{file:'skull-lujan.glb',scale:3.05}
 };
 const cached=new Map();
 function loadDesign(spec) {

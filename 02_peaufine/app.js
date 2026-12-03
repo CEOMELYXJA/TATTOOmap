@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-19';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-23';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
 import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=1';
@@ -10,7 +10,7 @@ import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?
 import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
 import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=1';
 import { installDetailedRose } from './rose-asset.js?v=3';
-import { installUniqueSkull } from './skull-assets.js?v=1';
+import { installUniqueSkull } from './skull-assets.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
