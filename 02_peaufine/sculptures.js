@@ -132,6 +132,8 @@ function fullMoonGeometry() {
   p.needsUpdate=true;g.computeVertexNormals();return g;
 }
 const fullMoon=fullMoonGeometry();
+const smallBoneSphere=new THREE.SphereGeometry(1,10,8);
+const smallBoneRod=new THREE.CylinderGeometry(1,1,1,6,1);
 
 function heart(b,seed,workId) {
   const first=b.colors.length;
@@ -157,7 +159,104 @@ function identityFactors(seed) {
   return () => { value=(Math.imul(value,1664525)+1013904223)>>>0; return value/4294967296; };
 }
 
+function embracingSkeletons(b,seed) {
+  const bone='#c6bdb1',light='#ddd1c0',dark='#918980';
+  // The pair shares compact smooth primitives and lower-sided tubes. The
+  // existing batch still combines everything into one draw call.
+  const target=b;
+  b={
+    ball:(pos,size,color,rotation=[0,0,0])=>target.add(smallBoneSphere,pos,size,color,rotation),
+    rod:(a,z,base,tip,color)=>{
+      const start=new THREE.Vector3(...a),end=new THREE.Vector3(...z),dir=end.clone().sub(start),length=dir.length();
+      if(length<.00001)return;
+      const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+      const radius=(base+tip)*.5;
+      target.add(smallBoneRod,start.add(end).multiplyScalar(.5).toArray(),[radius,length,radius],color,[0,0,0],q);
+    },
+    path:(points,radius,color)=>{
+      const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+      const g=new THREE.TubeGeometry(curve,Math.max(4,points.length*2),radius,4,false);
+      target.add(g,[0,0,0],[1,1,1],color);g.dispose();
+    }
+  };
+  // Smaller sculpted skulls preserve sockets, jaw and individual teeth while
+  // avoiding the full-resolution implicit head mesh twice per tattoo.
+  function head(x,y,scale,angle,id) {
+    const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,angle));
+    const at=p=>new THREE.Vector3(...p).multiplyScalar(scale).applyQuaternion(q).add(new THREE.Vector3(x,y,0)).toArray();
+    const variation=(id%7)*.006;
+    const ball=(pos,size,color)=>b.ball(at(pos),size.map(v=>v*scale),color,[0,0,angle]);
+    const line=(pts,r,color)=>b.path(pts.map(at),r*scale,color);
+    ball([0,1.92,0],[.61+variation,.74,.46],bone);
+    ball([0,1.35,.10],[.38,.26,.34],bone);
+    for(const side of [-1,1]) {
+      ball([side*.24,1.87,.407],[.17,.15,.053],'#383637');
+      ball([side*.35,1.55,.27],[.11,.16,.12],bone);
+      line([[side*.08,2.02,.42],[side*.24,2.06,.40],[side*.38,1.99,.33]],.022,light);
+      line([[side*.13,1.70,.42],[side*.26,1.63,.40],[side*.37,1.68,.31]],.015,dark);
+    }
+    ball([0,1.59,.44],[.075,.105,.025],'#383637');
+    ball([0,1.35,.418],[.31,.07,.035],'#514c4a');
+    for(let i=0;i<8;i++) {
+      const t=(i-3.5)/3.5,px=t*.27,pz=.445-.035*t*t;
+      ball([px,1.39,pz],[.032,.054,.025],light);
+      ball([px,1.30,pz],[.030,.038,.024],bone);
+    }
+  }
+  head(-.35,1.18,.34,.24,(Number(seed)||1)+139);
+  head(.34,1.30,.36,-.11,(Number(seed)||1)+977);
+
+  function skeleton(x,raise,turn) {
+    const p=(u,v,z=0)=>[x+u,v+raise,z];
+    // Neck, articulated spine and shoulder blades.
+    b.rod(p(0,1.51),p(0,1.36),.035,.031,bone);
+    b.path([p(0,1.36),p(-.015,1.15),p(.015,.95),p(0,.77)],.026,bone);
+    for(let i=0;i<7;i++) b.ball(p(0,1.29-i*.072,.005),[.038,.027,.038],i%2?bone:light);
+    b.path([p(-.33,1.39),p(-.16,1.43),p(0,1.36),p(.16,1.43),p(.33,1.39)],.026,light);
+    b.path([p(0,1.34,.035),p(0,1.23,.05),p(0,1.10,.04)],.030,bone);
+    // Six pairs of curved ribs wrap behind the body for depth.
+    for(let i=0;i<6;i++){
+      const y=1.31-i*.074,w=.27-i*.021;
+      for(const side of [-1,1])b.path([p(0,y,.04),p(side*w*.55,y+.016,.075),
+        p(side*w,y-.055,.02),p(side*w*.78,y-.12,-.07),p(side*.035,y-.10,-.075)],.014,bone);
+    }
+    // Joined iliac bones leave an opening in the middle of the pelvis.
+    for(const side of [-1,1]){
+      b.path([p(side*.02,.82),p(side*.15,.88),p(side*.22,.78),p(side*.16,.66),
+        p(side*.035,.67)],.032,bone);
+      b.ball(p(side*.16,.68),[.043,.043,.041],light);
+      const hip=p(side*.16,.66),knee=p(side*(.20+turn*.035),.38,.015),ankle=p(side*(.22+turn*.05),.08,.035);
+      b.rod(hip,knee,.043,.031,bone);b.ball(knee,[.042,.037,.040],light);
+      b.rod(knee,ankle,.027,.022,bone);
+      b.rod(p(side*(.25+turn*.035),.36,-.01),p(side*(.27+turn*.05),.09,.005),.013,.012,dark);
+      b.path([ankle,p(side*(.23+turn*.05),.04,.12),p(side*(.25+turn*.05),.04,.21)],.020,bone);
+    }
+  }
+  skeleton(-.35,0,-1);skeleton(.34,.06,1);
+
+  // The near arms cross the other person's shoulders; distal finger bones
+  // curl around the shoulder rather than ending as disconnected spheres.
+  const arms=[
+    [[-.66,1.39,-.03],[-.78,1.15,.02],[-.49,1.02,.19],[.05,1.30,.18]],
+    [[-.04,1.39,.02],[.12,1.31,.18],[.43,1.36,.20],[.57,1.48,.17]],
+    [[.66,1.45,-.04],[.79,1.21,.02],[.51,1.04,.23],[-.03,1.32,.21]],
+    [[.03,1.45,.01],[-.14,1.36,.14],[-.42,1.40,.15],[-.55,1.48,.13]]
+  ];
+  for(const [shoulder,elbow,wrist,tip] of arms) {
+    b.ball(shoulder,[.045,.044,.043],light);b.rod(shoulder,elbow,.036,.027,bone);
+    b.ball(elbow,[.034,.034,.034],light);b.rod(elbow,wrist,.024,.017,bone);
+    b.rod([elbow[0]+.028,elbow[1],elbow[2]-.015],[wrist[0]+.018,wrist[1],wrist[2]-.015],.012,.010,dark);
+    b.ball(wrist,[.031,.029,.025],bone);b.path([wrist,tip],.017,bone);
+    for(let j=0;j<4;j++){
+      const dx=(j-1.5)*.021;
+      b.path([[tip[0]+dx,tip[1],tip[2]],[tip[0]+dx*1.2,tip[1]+.045,tip[2]+.015],
+        [tip[0]+dx*1.35,tip[1]+.075,tip[2]+.004]],.007,light);
+    }
+  }
+}
+
 function skull(b,identitySeed,workId) {
+  if(workId==='wix-upload-2024-022') { embracingSkeletons(b,identitySeed);return; }
   // Keep the jaw above the dense grass without moving the scenery or changing
   // how this tattoo's animation and selection are attached.
   const target=b, lift=.48, raised=p=>[p[0],p[1]+lift,p[2]];
@@ -215,16 +314,6 @@ function skull(b,identitySeed,workId) {
     b.add(skullCrown,[0,2.13,-.02],[1,1,1],'#99918b');
     b.path([[-.28,2.16,.16],[0,2.20,.17],[.28,2.16,.16]],.013,'#c1b7aa');
     b.ball([0,2.52,.07],[.043,.043,.04],'#c1b7aa');
-  }
-  if(workId==='wix-upload-2024-022') {
-    // A partial ribcage is attached below this skull because the tattoo shows
-    // embracing skeletons among the flowers rather than a solitary skull.
-    b.path([[0,.53,0],[0,.37,0],[0,.18,0],[0,-.05,0]],.038,bone);
-    for(let i=0;i<4;i++) {
-      const y=.43-i*.12,w=.30+i*.035;
-      for(const side of [-1,1])b.path([[0,y,.03],[side*w*.55,y+.02,.10],
-        [side*w,y-.07,.08],[side*w*.82,y-.14,.05]],.026,bone);
-    }
   }
 }
 
