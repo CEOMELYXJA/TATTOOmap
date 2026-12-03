@@ -89,6 +89,18 @@ function addShortSculptedHair(batch,width,height) {
   }
   const locks=new THREE.BufferGeometry();locks.setAttribute('position',new THREE.Float32BufferAttribute(strands,3));
   locks.computeVertexNormals();batch.add(locks,[0,0,0],[1,1,1],'#79716d');locks.dispose();
+  // Short fibres follow the actual chin surface and don't form a second jaw.
+  const beard=[];
+  for(let i=0;i<(touchDetail?240:440);i++) {
+    const y=.49+random()*.38,x=(random()-.5)*width*1.4;
+    const uy=(y-1.23)/height,taper=1-.15*Math.max(0,-uy),ux=x/(width*taper);
+    const h=1-ux*ux-uy*uy;if(h<.025)continue;
+    const z=.015+.405*Math.sqrt(h)+.008;
+    const length=.014+random()*.025,w=.0015+random()*.001;
+    beard.push(x-w,y,z,x+w,y,z,x+.003,y-length,z-.004);
+  }
+  const stubble=new THREE.BufferGeometry();stubble.setAttribute('position',new THREE.Float32BufferAttribute(beard,3));
+  stubble.computeVertexNormals();batch.add(stubble,[0,0,0],[1,1,1],'#5d5653');stubble.dispose();
 }
 
 // Closed, smoothly blended portrait volumes retain the original subject's

@@ -110,3 +110,11 @@
 - License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - File: maine-coon.glb
 - Adapted in scale, placement and whisker color for a single tattoo artwork.
+
+## Golden Eagle
+
+- Source: https://vinish.dev/free-3d-models/eagles-hawks-and-owls
+- Author: vinish.dev
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- File: golden-eagle.glb
+- Adapted in scale, placement and monochrome colour for one tattoo artwork.
