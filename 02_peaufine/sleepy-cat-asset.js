@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { animalRest, animalRun } from './animal-behaviors.js?v=animals-6';
+import { animalRest, animalRun } from './animal-behaviors.js?v=animals-7';
 
 const sleepyCatWorkId = 'wix-upload-2025-023';
 let sleepyCatPromise;
@@ -76,11 +76,13 @@ export function updateSleepyCat(group, time) {
   const state = group.userData.detailedSleepyCat;
   if (!state) return;
   const t = Number.isFinite(time) ? time : 0;
-  const dt = state.previousTime === null ? 0 : Math.max(0,Math.min(.1,t-state.previousTime));
+  const dt = state.previousTime === null ? 0 : Math.max(0,Math.min(1,t-state.previousTime));
   state.previousTime = t;
   const phase = group.children.indexOf(state.pivot)*1.7 + (Number(group.userData.motionSeed)||0);
-  const isFocused = group.userData.focusUntil > t;
-  const desired = isFocused || animalRest('cat',t,phase) > .55 ? 'sit' : animalRun('cat',t,phase) > .55 ? 'run' : 'walk';
+  const motion=state.pivot.userData.locomotion;
+  const rest=motion?.rest ?? animalRest('cat',t,phase);
+  const speed=motion?.speed ?? 0;
+  const desired=speed<.12 ? (rest>.9?'sit':'idle') : speed>2.7?'run':'walk';
   if (desired !== state.current) {
     const next = state.actions.get(desired);
     if (next) {
@@ -92,9 +94,9 @@ export function updateSleepyCat(group, time) {
   }
   // Ease the head down during rest, in addition to the source sitting clip.
   if(state.head){state.head.rotation.x-=state.appliedX;state.head.rotation.z-=state.appliedZ;}
+  state.mixer.timeScale=(desired==='walk'?THREE.MathUtils.clamp(speed/1.7,.25,1.8):desired==='run'?THREE.MathUtils.clamp(speed/3.3,.4,1.8):1);
   state.mixer.update(dt);
   if(state.head){
-    const rest=isFocused?1:animalRest('cat',t,phase);
     state.appliedX=rest*.12;state.appliedZ=rest*.10;
     state.head.rotation.x+=state.appliedX;state.head.rotation.z+=state.appliedZ;
   }

@@ -2,22 +2,23 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-44';
-import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-2';
-import { installCocotte, updateCocotte } from './cocotte-asset.js?v=2';
-import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=2';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-45';
+import { animalRoamPose, animalMotionSeed } from './animal-behaviors.js?v=animals-7';
+import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-3';
+import { installCocotte, updateCocotte } from './cocotte-asset.js?v=3';
+import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=3';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
 import { installHummingbird, updateHummingbird } from './hummingbird-asset.js?v=2';
-import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=1';
+import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=2';
 import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?v=1';
 import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
 import { installAnimatedEagle, updateEagleAnimation } from './eagle-asset.js?v=3';
 import { installAnimatedButterfly, updateButterflyAnimation } from './butterfly-asset.js?v=1';
 import { installAnglerfish, updateAnglerfish } from './anglerfish-asset.js?v=2';
 import { installPhotoSeahorse, updatePhotoSeahorse } from './seahorse-photo.js?v=1';
-import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=4';
-import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=1';
-import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=1';
+import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=5';
+import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=2';
+import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=2';
 import { installDetailedRose } from './rose-asset.js?v=3';
 import { installUniqueSkull } from './skull-assets.js?v=2';
 
@@ -529,7 +530,12 @@ let motifsPending = false;
 function refreshMotifs(preferredIndex = null) {
   const renderDistance = isTouch ? 42 : 55, candidates = [];
   for (const point of positions) {
-    const distance = Math.hypot(point.x - camX, point.z - camZ);
+    let distance = Math.hypot(point.x - camX, point.z - camZ);
+    const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
+    for(let i=0;i<work.models.length;i++) {
+      const pose=animalRoamPose(work.models[i],point.x,point.z,i,seed,prefersReducedMotion.matches?0:clock.elapsedTime);
+      if(pose)distance=Math.min(distance,Math.hypot(pose.x-camX,pose.z-camZ));
+    }
     const current = activeMotifs.get(point.index);
     if (current && distance > renderDistance + 8) {
       scene.remove(current);
@@ -564,6 +570,7 @@ function refreshMotifs(preferredIndex = null) {
       installDetailedRose(group, works[point.index]);
       installUniqueSkull(group, works[point.index]);
       group.userData.campfireCompanion = Boolean(point.campfire);
+      group.userData.terrain = terrain;
       group.position.set(point.x, point.y, point.z);
       // Turn each principal motif toward the center of its clearing.
       const primary = works[point.index].models[0];
@@ -590,7 +597,7 @@ function artworkAt(ndc) {
   let found = null;
   for (const group of groups) {
     group.children[0].getWorldPosition(focus);
-    focus.y = group.position.y + (group.userData.focusHeight || 1.15);
+    focus.y += group.userData.focusHeight || 1.15;
     const distance = camera.position.distanceTo(focus);
     if (distance < bestDistance && focus.clone().sub(camera.position).dot(ray.ray.direction) > 0 &&
         ray.ray.distanceSqToPoint(focus) < 0.42 ** 2) {
@@ -618,21 +625,23 @@ function visitMotif(point) {
   const biome = biomes.find(b => b.id === point.biome);
   const angle = Math.atan2(point.z - biome.z, point.x - biome.x);
   const approach = point.campfire ? 1 : -1;
-  camX = point.x + Math.cos(angle) * 6.5 * approach;
-  camZ = point.z + Math.sin(angle) * 6.5 * approach;
+  const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
+  const pose=animalRoamPose(work.models[0],point.x,point.z,0,seed,prefersReducedMotion.matches?0:clock.elapsedTime);
+  camX = (pose?.x ?? point.x) + Math.cos(angle) * 6.5 * approach;
+  camZ = (pose?.z ?? point.z) + Math.sin(angle) * 6.5 * approach;
   refreshMotifs(point.index);
   const group = activeMotifs.get(point.index);
-  recentVisit={point,until:clock.elapsedTime+8};
-  if(group) group.userData.focusUntil=clock.elapsedTime+8;
+  if(group) { animateMotif(group,prefersReducedMotion.matches?0:clock.elapsedTime,camera.position);group.userData.focusUntil=clock.elapsedTime+8; }
   const height = group?.userData.focusHeight || 1.15;
   // Aim at the current animated subject rather than its unmoving map anchor.
   const target = group?.children[0]?.getWorldPosition(new THREE.Vector3()) || new THREE.Vector3(point.x,point.y,point.z);
   // Keep a comfortable viewing distance even if the animal wandered before selection.
   camX=target.x+Math.cos(angle)*6.5*approach;
   camZ=target.z+Math.sin(angle)*6.5*approach;
+  recentVisit={point:{...point,x:target.x,z:target.z},until:clock.elapsedTime+8};
   const distance = Math.max(.1,Math.hypot(camX-target.x,camZ-target.z));
   yaw = Math.atan2(camX - target.x, camZ - target.z);
-  pitch = Math.atan2(point.y + height - terrain(camX,camZ) - 1.85, distance);
+  pitch = Math.atan2(target.y + height - terrain(camX,camZ) - 1.85, distance);
   camera.position.set(camX, terrain(camX,camZ) + 1.85, camZ);
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld();
