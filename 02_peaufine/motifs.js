@@ -6,7 +6,7 @@ import { buildInsectSculpture } from './insect-sculptures.js?v=6';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=2';
 import { buildSculpture } from './sculptures.js?v=organic-28';
 import { build2024 } from './motifs-2024.js?v=organic-17';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-7';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
@@ -913,6 +913,16 @@ export function createMotif(work){
       if(mesh.userData.motion) animated.push({object:mesh,motion:mesh.userData.motion,side:mesh.userData.side,phase:(seed%997)*.016+i,restPhase:(seed%997)*.016+i*1.7,code,baseY:mesh.position.y});
     }
   });
+  // Keep the artwork's small water feature at its original location while
+  // its fish may swim independently across the map.
+  for(const pivot of [...group.children]){
+    if(!swimmers.has(pivot.userData.animalCode))continue;
+    const piece=pivot.children[0],water=piece?.children[0];if(!water)continue;
+    const anchor=new THREE.Group(),frame=new THREE.Group();
+    anchor.position.copy(pivot.position);anchor.rotation.copy(pivot.rotation);anchor.scale.copy(pivot.scale);
+    frame.position.copy(piece.position);frame.rotation.copy(piece.rotation);frame.scale.copy(piece.scale);
+    frame.add(water);anchor.add(frame);group.add(anchor);
+  }
   const primaryBounds=new THREE.Box3().setFromObject(group.children[0]);
   group.userData.motionSeed=(seed%997)*.016;
   group.userData.focusHeight=primaryBounds.getCenter(new THREE.Vector3()).y;
@@ -927,13 +937,16 @@ export function animateMotif(group,time,visitorPosition){
     const t=time+p.phase, obj=p.object;
     switch(p.motion){
       case 'leg-front': case 'leg-back': {
-        const rest=animalRest(p.code,time,p.restPhase);
+        let pivot=obj;while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;
+        const motion=pivot.userData.locomotion;
+        const rest=motion?.rest ?? animalRest(p.code,time,p.restPhase);
         obj.position.y=p.baseY-.29*rest;
-        const run=animalRun(p.code,time,p.restPhase);
-        obj.rotation.z=(p.motion==='leg-back'?-.83:.77)*rest+p.side*Math.sin(animalStep(time,p.restPhase,run))*(.28+run*.17)*(1-rest);
+        const run=motion?.run ?? animalRun(p.code,time,p.restPhase);
+        const step=motion?.step ?? animalStep(time,p.restPhase,run);
+        obj.rotation.z=(p.motion==='leg-back'?-.83:.77)*rest+p.side*Math.sin(step)*(.28+run*.17)*(1-rest);
         break;
       }
-      case 'animal-body': obj.position.y=-.29*animalRest(p.code,time,p.restPhase); break;
+      case 'animal-body': { let pivot=obj;while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;obj.position.y=-.29*(pivot.userData.locomotion?.rest ?? animalRest(p.code,time,p.restPhase));break; }
       case 'fish-body': obj.position.x=.12*Math.sin(t*1.1); obj.position.y=.07*Math.sin(t*1.5); break;
       case 'wing': obj.rotation.z=p.side*Math.sin(t*2.65)*.32; break;
       case 'flutter': obj.rotation.y=p.side*(.38+.42*Math.sin(t*(5.8+proximity*2))); break;

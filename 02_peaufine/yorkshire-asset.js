@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-6';
+import { animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-7';
 
 // An individually assigned Yorkshire sculpture for this photographed pet.
 // It is loaded only nearby and retains the procedural fallback on failure.
@@ -31,7 +31,7 @@ export function installYorkshire(group,work){
   pivot.userData.yorkshireRequested=true;
   yorkTemplate().then(template=>{
     if(!template||original.parent!==pivot||!group.parent)return;
-    const model=template.clone(true),motion={step:{value:0},rest:{value:0}};
+    const model=template.clone(true),motion={step:{value:0},rest:{value:0},pivot};
     model.traverse(object=>{
       if(!object.isMesh || object.name!=='Object_3')return;
       const adapt=base=>{
@@ -58,5 +58,5 @@ export function installYorkshire(group,work){
 export function updateYorkshire(group,time){
   const m=group.userData.yorkshireMotion;if(!m)return;
   const t=Number.isFinite(time)?time:0,phase=Number(group.userData.motionSeed)||0;
-  const run=animalRun('dog',t,phase);m.step.value=animalStep(t,phase,run);m.rest.value=animalRest('dog',t,phase);
+  const move=m.pivot.userData.locomotion;const run=animalRun('dog',t,phase);m.step.value=move?.step ?? animalStep(t,phase,run);m.rest.value=move?.rest ?? animalRest('dog',t,phase);
 }
