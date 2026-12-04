@@ -27,7 +27,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#091b23');
 scene.fog = new THREE.FogExp2('#18312f', 0.0045);
-const camera = new THREE.PerspectiveCamera(isTouch ? 74 : 67, innerWidth/innerHeight, 0.1, 760);
+const camera = new THREE.PerspectiveCamera(isTouch ? 148 : 67, innerWidth/innerHeight, 0.1, 760);
 camera.rotation.order = 'YXZ';
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
 renderer.setSize(innerWidth, innerHeight);
