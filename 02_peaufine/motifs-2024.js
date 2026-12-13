@@ -358,6 +358,29 @@ function octopus(b,workId) {
   }
 }
 
+// A thin, rounded volume between the fore-toes: no image or flat billboard.
+function frogToeWeb() {
+  const shape=new THREE.Shape();
+  shape.moveTo(-.045,0);shape.quadraticCurveTo(.015,.10,0,.17);
+  shape.quadraticCurveTo(.035,.15,.065,.19);shape.quadraticCurveTo(.095,.16,.13,.20);
+  shape.quadraticCurveTo(.16,.16,.20,.17);shape.quadraticCurveTo(.17,.07,.045,0);
+  shape.closePath();
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:.015,bevelEnabled:true,bevelSize:.009,
+    bevelThickness:.006,bevelSegments:2,curveSegments:8});
+  geometry.computeVertexNormals();return geometry;
+}
+const frogWeb=frogToeWeb(),frogWebMirrored=frogWeb.clone();
+frogWebMirrored.scale(-1,1,1);
+// Mirroring changes triangle winding; restore the outside-facing surface.
+for(const attr of Object.values(frogWebMirrored.attributes)) {
+  for(let i=0;i<attr.count;i+=3)for(let k=0;k<attr.itemSize;k++) {
+    const a=(i+1)*attr.itemSize+k,b=(i+2)*attr.itemSize+k,temp=attr.array[a];
+    attr.array[a]=attr.array[b];attr.array[b]=temp;
+  }
+  attr.needsUpdate=true;
+}
+frogWebMirrored.computeVertexNormals();
+
 function frog(b) {
   // Broad head, raised eyes, folded rear legs and splayed toes.
   addOrganicBody('frog','',b);
@@ -366,12 +389,22 @@ function frog(b) {
     b.ball([side*.4,1.01,.81],[.075,.075,.06],ink);
     b.ball([side*.61,.46,-.31],[.25,.26,.39],0x61794b,[0,side*.2,0]);
     b.path([[side*.55,.56,.34],[side*.78,.29,.63],[side*.83,.16,.82]],.085,0x728854);
+    b.add(side<0?frogWebMirrored:frogWeb,[side*.83,.105,.82],[1,1,1],0x91a76d,[Math.PI/2,0,0]);
     for(let j=-1;j<=1;j++) {
       const tip=[side*(.91+j*.08),.09,1.05];
       taperedTube(b,[[side*.83,.16,.82],[side*(.88+j*.045),.105,.95],tip],.034,.012,0x91a76d);
       b.ball(tip,[.028,.015,.03],0xa6bd86);
     }
     b.path([[side*.56,.35,-.42],[side*.94,.18,-.66],[side*1.03,.12,-.43]],.1,0x61794b);
+    // Distinct long, curved hind toes and rounded pads complete the folded foot.
+    for(let j=0;j<4;j++) {
+      const tip=[side*(1.06+j*.075),.075,-.30+j*.075];
+      taperedTube(b,[[side*1.03,.12,-.43],[side*(1.06+j*.04),.085,-.36+j*.04],tip],.026,.009,0x819967);
+      b.add(follicle,tip,[.020,.011,.023],0xa6bd86);
+    }
+    // Small nostrils and a raised upper eyelid keep the head expressive.
+    b.add(follicle,[side*.19,.82,.895],[.021,.012,.011],0x43563e);
+    b.path([[side*.27,1.08,.79],[side*.35,1.14,.81],[side*.46,1.12,.80],[side*.52,1.07,.76]],.018,0x61794b);
     // Small tonal markings sit on the flanks without projecting a flat image.
     for(let i=0;i<5;i++) {
       const z=.22-i*.18,x=side*(.48+.025*Math.cos(i));
@@ -508,7 +541,14 @@ function elk(b) {
   for(const side of [-1,1]) {
     for(const x of [-.62,.49]) {
       taperedTube(b,[[x,1.08,side*.22],[x-.04,.76,side*.22],[x-.06,.51,side*.22],[x-.015,.25,side*.22],[x,.10,side*.22]],.105,.052,coat);
+      // Rounded fetlock and cloven hooves articulate each taper without a rigid cylinder.
+      b.add(follicle,[x-.035,.24,side*.22],[.064,.08,.067],coat);
       for(const toe of [-1,1]) b.ball([x+.05,.09,side*.22+toe*.045],[.14,.075,.047],dark);
+    }
+    // Natural fur ridges on the sloping neck follow the direction of the coat.
+    for(let i=0;i<5;i++) {
+      const y=1.34+i*.105,x=.50+i*.025,z=side*(.28+i*.009);
+      taperedTube(b,[[x-.10,y+.095,z*.95],[x-.01,y+.04,z],[x+.035,y-.025,z*.97]],.009,.0015,i%2?0x8b8175:0x5e5a52);
     }
     // Ears are rounded, hollow-looking volumes rather than sharp extrusions.
     b.add(feather,[.62,2.12,side*.18],[.13,.34,.07],coat,[side*.18,0,-.38]);
