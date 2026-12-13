@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-9';
-import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-11';
-import { buildInsectSculpture } from './insect-sculptures.js?v=9';
+import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-12';
+import { buildInsectSculpture } from './insect-sculptures.js?v=10';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=3';
 import { buildSculpture } from './sculptures.js?v=organic-31';
-import { build2024 } from './motifs-2024.js?v=organic-18';
+import { build2024 } from './motifs-2024.js?v=organic-19';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-9';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
-} from './prototype-details.js?v=organic-18';
+} from './prototype-details.js?v=organic-19';
 
 // Each stationary body or animated limb is one draw, including all of its colours.
 // Recipes are baked once, then the geometry is shared between encounters.

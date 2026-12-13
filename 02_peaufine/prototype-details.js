@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicBody } from './animal-detail.js?v=organic-11';
+import { addOrganicBody } from './animal-detail.js?v=organic-12';
 import { addOrganicPortrait } from './portrait-detail.js?v=organic-11';
 
 // Keep the characteristic silhouettes of the 2026 compositions when seen
@@ -19,9 +19,27 @@ export function rainbowHeart(b) {
   });
 }
 
+// A small bevelled heart is real geometry on the toy bear's nose, rather
+// than a projected symbol; its curved edges catch the existing scene light.
+function bearNoseHeart() {
+  const shape=new THREE.Shape();shape.moveTo(0,-.040);
+  shape.bezierCurveTo(-.014,-.027,-.040,-.011,-.040,.011);
+  shape.bezierCurveTo(-.040,.035,-.013,.043,0,.024);
+  shape.bezierCurveTo(.013,.043,.040,.035,.040,.011);
+  shape.bezierCurveTo(.040,-.011,.014,-.027,0,-.040);
+  const g=new THREE.ExtrudeGeometry(shape,{depth:.012,bevelEnabled:true,bevelSize:.004,
+    bevelThickness:.004,bevelSegments:3,curveSegments:12});g.computeVertexNormals();return g;
+}
+const bearNoseHeartShape=bearNoseHeart();
 export function littleBear(b) {
-  const peach = '#e2a075', cream = '#ffe1a8', pink = '#ce767e';
-  addOrganicBody('bear','',b);
+  const peach = '#d99a5e', cream = '#ffe1a8', pink = '#ce767e';
+  // Preserve the body's existing subtle fur tones while bringing its warm
+  // orange colour closer to the photographed character.
+  const first=b.colors.length;addOrganicBody('bear','',b);
+  const base=new THREE.Color('#e2a075'),warm=new THREE.Color(peach);
+  for(let i=first;i<b.colors.length;i+=3){
+    b.colors[i]*=warm.r/base.r;b.colors[i+1]*=warm.g/base.g;b.colors[i+2]*=warm.b/base.b;
+  }
   b.ball([0,.67,.235],[.25,.29,.075],cream);
   for (const side of [-1,1]) {
     b.ball([side*.32,1.62,.03],[.19,.19,.14],peach);
@@ -32,9 +50,20 @@ export function littleBear(b) {
     b.ball([side*.26,.20,.11],[.21,.20,.22],peach);
   }
   b.ball([0,1.19,.31],[.17,.115,.07],cream);
-  b.ball([0,1.25,.37],[.064,.047,.037],'#5e4953');
-  for(const [x,y,color] of [[-.10,.70,'#dc7c85'],[.01,.75,'#83abad'],[.10,.64,'#dba85b']]) {
-    b.ball([x,y,.312],[.046,.046,.019],color);
+  b.ball([0,1.25,.37],[.064,.047,.037],pink);
+  b.add(bearNoseHeartShape,[0,1.25,.407],[1,1,1],'#9c555c');
+  // A small raised sun on the belly echoes the character's photographed
+  // emblem. The colored dots stay present as three separate stitched accents.
+  b.ball([0,.70,.316],[.14,.14,.025],'#d27e83');
+  b.ball([0,.70,.340],[.085,.085,.018],'#e5b659');
+  for(let i=0;i<12;i++){
+    const a=i*2*Math.PI/12,c=Math.cos(a),d=Math.sin(a);
+    b.rod([c*.090,.70+d*.090,.344],[c*.123,.70+d*.123,.345],.004,.003,'#846658');
+  }
+  for(const side of [-1,1])b.ball([side*.030,.716,.36],[.008,.009,.005],'#765d4c');
+  b.path([[-.037,.675,.359],[0,.663,.363],[.037,.675,.359]],.004,'#765d4c');
+  for(const [x,y,color] of [[-.16,.73,'#dc7c85'],[.16,.75,'#83abad'],[.15,.59,'#dba85b']]) {
+    b.ball([x,y,.302],[.024,.024,.011],color);
   }
 }
 
@@ -254,6 +283,32 @@ export function buildPrototypeRose(b) {
   }
 }
 
+// Shared organic tooth crowns retain the paired upper/lower dental arches
+// while avoiding conspicuous rectangular blocks at close viewing distances.
+function toothCrown() {
+  const g=new THREE.SphereGeometry(1,10,7),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),base=1-.12*Math.max(0,-y);
+    const rounded=(v,power)=>Math.sign(v)*Math.pow(Math.abs(v),power);
+    p.setXYZ(i,rounded(x,.65)*base,rounded(y,.52),rounded(z,.70)*base);
+  }
+  p.needsUpdate=true;g.computeVertexNormals();return g;
+}
+const toothCrownShape=toothCrown();
+// The nasal aperture has curved lobes and a narrow bridge like a skull,
+// instead of a flat triangular symbol on the front of the face.
+function nasalOpening() {
+  const shape=new THREE.Shape();shape.moveTo(0,.245);
+  shape.bezierCurveTo(.045,.23,.065,.18,.075,.13);
+  shape.bezierCurveTo(.085,.08,.12,.045,.125,.005);
+  shape.bezierCurveTo(.095,-.012,.040,.010,0,.035);
+  shape.bezierCurveTo(-.040,.010,-.095,-.012,-.125,.005);
+  shape.bezierCurveTo(-.12,.045,-.085,.08,-.075,.13);
+  shape.bezierCurveTo(-.065,.18,-.045,.23,0,.245);
+  const g=new THREE.ExtrudeGeometry(shape,{depth:.025,bevelEnabled:true,bevelSize:.008,
+    bevelThickness:.008,bevelSegments:2,curveSegments:12});g.computeVertexNormals();return g;
+}
+const nasalOpeningShape=nasalOpening();
 function facialBone(b, origin, size, light, character=0) {
   const width=[1,.88,1.10][character], eyeWidth=[.20,.17,.23][character];
   const p = (x,y,z) => [origin[0]+x*size*width,origin[1]+y*size,origin[2]+z*size];
@@ -267,28 +322,59 @@ function facialBone(b, origin, size, light, character=0) {
     [...p(0,.75,.10),.37*size*width,.22*size,.31*size]
   ];
   const sockets=[-1,1].map(side=>[...p(side*.25,1.32,.40),eyeWidth*size,(.22-character*.015)*size,.14*size]);
+  // The pale foreground skull has the distinct dark cranial perforation in
+  // the source tattoo. It is cut into the solid bone surface, not painted on.
+  if(character===2)sockets.push([...p(.20,2.02,.34),.105*size,.105*size,.18*size]);
   addOrganicPortrait(b,bones,sockets,skin);
   for (const side of [-1, 1]) {
-    b.ball(p(side*.25,1.32,.40),[eyeWidth*size,(.22-character*.015)*size,.075*size],dark,[0,0,-side*(.12+character*.06)]);
+    // A recessed shadow sits behind the subtracted socket rather than
+    // bulging out as a black eye-shaped sphere.
+    b.ball(p(side*.25,1.32,.29),[eyeWidth*.96*size,(.22-character*.015)*.96*size,.025*size],dark,[0,0,-side*(.12+character*.06)]);
     b.path([p(side*.07,1.54,.42),p(side*.25,1.58,.43),p(side*.42,1.48,.34)],
-      .048*size,'#8b716a');
-    b.rod(p(side*.18,1.08,.44),p(side*.44,1.16,.29),.055*size,.025*size,'#886e67');
+      .025*size,'#8b716a');
+    b.rod(p(side*.18,1.08,.44),p(side*.44,1.16,.29),.030*size,.018*size,'#886e67');
     b.path([p(side*.42,.98,.29),p(side*.40,.76,.30),p(side*.29,.58,.32)],.055*size,'#69585a');
   }
-  b.poly([[-.13,0],[0,.25],[.13,0]].map(([x,y])=>[x*size,y*size]), .035*size,
-    p(0,.99,.44), dark);
-  for(let tooth=-4+character;tooth<=4-character;tooth++){
-    const x=tooth*.073;
-    b.box(p(x,.79,.39),[.055*size,.16*size,.075*size], light?'#ead4bf':'#ccb3a0',
-      [0,0,tooth*.035]);
-    b.box(p(x,.62,.36),[.052*size,.13*size,.065*size], light?'#ddc4b0':'#bba192',
-      [0,0,-tooth*.035]);
+  b.add(nasalOpeningShape,p(0,.99,.43),[size,size,size],dark);
+  // A shallow recessed oral cavity frames both arches; every tooth remains a
+  // rounded volumetric crown, slightly in front of that cavity.
+  b.ball(p(0,.705,.465),[.32*size,.145*size,.018*size],shadow);
+  const half=character===2?6:5;
+  for(let tooth=-half;tooth<=half;tooth++){
+    const x=tooth*.31/half,outer=Math.abs(tooth)/half;
+    const upperWidth=(character===2?.022:.026)*(1-.17*outer)*size;
+    const height=(.050+.008*(1-outer))*size;
+    b.add(toothCrownShape,p(x,.765,.493),[upperWidth,height,.034*size],light?'#ead4bf':'#ccb3a0',
+      [0,0,tooth*.025]);
+    b.add(toothCrownShape,p(x,.650,.485),[upperWidth*.92,height*.80,.030*size],light?'#ddc4b0':'#bba192',
+      [0,0,-tooth*.025]);
   }
   b.path([p(-.37,.71,.29),p(0,.54,.34),p(.37,.71,.29)],.035*size,shadow);
-  // Fine cracks echo those in the tattoo, without claiming an exact reconstruction.
-  b.path([p(.20,2.16,.23),p(.12,1.94,.39),p(.19,1.82,.42),p(.05,1.66,.43),
-    p(.11,1.52,.42)], .018*size, shadow);
-  b.path([p(.12,1.94,.39),p(-.05,1.87,.43),p(-.12,1.76,.42)], .012*size, shadow);
+  // Each skull keeps its own identity from the photograph: a mechanical
+  // eye and plated crown, a flame-surrounded worn skull, or a bullet opening.
+  if(character===0){
+    const eye=p(.25,1.32,.405);
+    b.ring(eye,.158*size,.019*size,'#5f5551');
+    b.ring(p(.25,1.32,.428),.105*size,.012*size,'#9b795e');
+    b.ball(p(.25,1.32,.431),[.075*size,.075*size,.018*size],'#96523d');
+    b.ball(p(.25,1.32,.449),[.029*size,.029*size,.009*size],dark);
+    b.ball(p(.27,1.345,.457),[.010*size,.010*size,.005*size],'#e8c79f');
+    b.path([p(.02,2.23,.10),p(.20,2.18,.22),p(.37,2.03,.25),p(.39,1.79,.29)],.012*size,shadow);
+    b.path([p(.20,2.18,.22),p(.15,1.98,.36),p(.30,1.86,.38),p(.39,1.79,.29)],.010*size,shadow);
+    b.path([p(.40,1.78,.30),p(.45,1.53,.29),p(.44,1.15,.29),p(.31,.95,.38)],.012*size,shadow);
+    for(const [x,y,z] of [[.20,2.18,.22],[.39,1.79,.29],[.44,1.15,.29]])
+      b.ball(p(x,y,z),[.022*size,.022*size,.011*size],'#98847a');
+  }else if(character===1){
+    b.path([p(-.10,2.21,.12),p(-.13,2.02,.30),p(-.07,1.87,.40),p(-.14,1.70,.41)],.008*size,shadow);
+    for(const side of [-1,1])b.path([p(side*.38,1.48,.29),p(side*.42,1.35,.28),p(side*.37,1.20,.32)],.012*size,shadow);
+  }else{
+    b.ball(p(.20,2.02,.285),[.078*size,.080*size,.008*size],dark);
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7,c=Math.cos(a),d=Math.sin(a);
+      b.path([p(.20+c*.070,2.02+d*.070,.34),p(.20+c*.13,2.02+d*.13,.33),
+        p(.20+c*(.16+(i%3)*.022),2.02+d*(.16+(i%3)*.022),.30)],.006*size,shadow);
+    }
+  }
 }
 
 export function buildPrototypeSkulls(b) {

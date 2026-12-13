@@ -519,6 +519,27 @@ function featherDetail(part,code,variant) {
         [.042,.022,.12+row*.004],stroke,[0,0,0],orientation);
     }
   }
+  // Closely spaced, asymmetrical covert feathers follow the actual blended
+  // body surface; these stay in the existing body batch and add no draw call.
+  const skin=organicGeometry(code),surface=coatSurface(skin),positions=skin.attributes.position,normals=skin.attributes.normal;
+  const rnd=random(hash(`feathers:${code}:${variant}`)),count=touchDetail?34:68;
+  for(let attempt=0,accepted=0;attempt<count*8&&accepted<count;attempt++) {
+    const target=rnd()*surface.total;let lo=0,hi=surface.cumulative.length-1;
+    while(lo<hi){const mid=(lo+hi)>>1;if(surface.cumulative[mid]<target)lo=mid+1;else hi=mid;}
+    const i=surface.triangles[lo],root=Math.sqrt(rnd()),v=rnd(),weights=[1-root,root*(1-v),root*v];
+    const at=new THREE.Vector3(),normal=new THREE.Vector3();
+    for(let k=0;k<3;k++){
+      at.addScaledVector(new THREE.Vector3().fromBufferAttribute(positions,i+k),weights[k]);
+      normal.addScaledVector(new THREE.Vector3().fromBufferAttribute(normals,i+k),weights[k]);
+    }
+    if(at.z>.27||at.y<1.45)continue;
+    normal.normalize();const along=new THREE.Vector3(0,0,-1).addScaledVector(normal,normal.z);
+    if(along.lengthSq()<.001)continue;
+    along.normalize();const across=new THREE.Vector3().crossVectors(normal,along).normalize();
+    const orientation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(across,normal,along));
+    at.addScaledVector(normal,.002);const width=.025+rnd()*.015,length=.075+rnd()*.07;
+    b.add(featherGeometry,at.toArray(),[width,.012,length],stroke,[0,0,0],orientation);accepted++;
+  }
   for(const side of [-1,1]) {
     const wing=part.make('wing',side,[side*.20,1.75,0]);
     for(let j=0;j<7;j++) {
@@ -581,6 +602,30 @@ function insectDetail(part,code,variant) {
   }
 }
 
+const animalScaleGeometry=new THREE.SphereGeometry(1,6,4);
+function fishScales(b,code,variant,tint) {
+  const geometry=organicGeometry(code),surface=coatSurface(geometry),p=geometry.attributes.position,n=geometry.attributes.normal;
+  const rnd=random(hash(`fish-scales:${code}:${variant}`)),count=touchDetail?42:78;
+  const colours=[new THREE.Color(tint).multiplyScalar(.78),new THREE.Color(tint),new THREE.Color(tint).lerp(new THREE.Color('#e1ddd2'),.20)];
+  for(let attempt=0,accepted=0;attempt<count*10&&accepted<count;attempt++) {
+    const target=rnd()*surface.total;let lo=0,hi=surface.cumulative.length-1;
+    while(lo<hi){const mid=(lo+hi)>>1;if(surface.cumulative[mid]<target)lo=mid+1;else hi=mid;}
+    const i=surface.triangles[lo],root=Math.sqrt(rnd()),v=rnd(),weights=[1-root,root*(1-v),root*v];
+    const point=new THREE.Vector3(),normal=new THREE.Vector3();
+    for(let k=0;k<3;k++){
+      point.addScaledVector(new THREE.Vector3().fromBufferAttribute(p,i+k),weights[k]);
+      normal.addScaledVector(new THREE.Vector3().fromBufferAttribute(n,i+k),weights[k]);
+    }
+    if(point.x>.28||point.x<-.44||point.y<.62||point.y>1.10)continue;
+    normal.normalize();const along=new THREE.Vector3(-1,0,0).addScaledVector(normal,normal.x);
+    if(along.lengthSq()<.001)continue;
+    along.normalize();const across=new THREE.Vector3().crossVectors(along,normal).normalize();
+    const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(across,along,normal));
+    point.addScaledVector(normal,.001);const size=.016+rnd()*.010;
+    b.add(animalScaleGeometry,point.toArray(),[size,size*1.18,.004],colours[accepted%3],[0,0,0],q);accepted++;
+  }
+}
+
 function swimmerDetail(part,code,variant) {
   const b=part.make('fish-body',1,[0,0,0]);
   if(code==='seahorse') {
@@ -617,7 +662,9 @@ function swimmerDetail(part,code,variant) {
     return;
   }
   const tint=code==='anglerfish'?'#858391':code==='betta'?'#aec9c9':'#a1c1b6';
-  sideEye(b,.495,.954,.262,code==='anglerfish'?'#aaa399':code==='betta'?'#9bb8b8':'#a7c0a5',.78);
+  fishScales(b,code,variant,tint);
+  // The fish builder already provides eyes; an extra overlaid pair shimmered.
+
   for(const side of [-1,1]) {
     // Tiny offset scales and a curved gill follow the existing animated body.
     for(let row=0;row<3;row++) for(let col=0;col<5;col++) {
@@ -630,6 +677,30 @@ function swimmerDetail(part,code,variant) {
   }
 }
 
+function snakeScales(b) {
+  const points=[];
+  for(let i=0;i<28;i++){const a=i*.265,r=.23+i*.022;points.push(new THREE.Vector3(Math.cos(a)*r,.18+i*.009,Math.sin(a)*r*.78));}
+  for(const p of [[.51,.66,.62],[.75,1.04,.45],[.92,1.20,.27],[1.01,1.20,.24],[1.17,1.18,.24]])points.push(new THREE.Vector3(...p));
+  const curve=new THREE.CatmullRomCurve3(points),steps=touchDetail?32:50,frames=curve.computeFrenetFrames(steps,false);
+  const colours=['#7a8e5c','#829361','#899968'];
+  for(let i=2;i<steps-3;i++) {
+    const t=i/steps,center=curve.getPointAt(t),tangent=curve.getTangentAt(t).normalize();
+    let radius=.025+.085*THREE.MathUtils.smoothstep(t,0,.12);
+    if(t>.86)radius+=.085*Math.sin(Math.PI*Math.min(1,(t-.86)/.14));
+    for(let j=0;j<8;j++){
+      const angle=j*Math.PI/4+(i%2)*Math.PI/8;
+      const normal=frames.normals[i].clone().multiplyScalar(Math.cos(angle)).addScaledVector(frames.binormals[i],Math.sin(angle)).normalize();
+      if(normal.y<-.35)continue;
+      const across=new THREE.Vector3().crossVectors(tangent,normal).normalize();
+      const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(across,tangent,normal));
+      const at=center.clone().addScaledVector(normal,radius+.001);
+      b.add(animalScaleGeometry,at.toArray(),[.009,.014,.0015],colours[(i+j)%colours.length],[0,0,0],q);
+    }
+  }
+}
+
+const snakeSnout=new THREE.SphereGeometry(1,24,16);
+
 function reptileDetails(b,code) {
   if(code==='turtle') {
     sideEye(b,.78,.50,.17,'#9d9b66',.35);
@@ -638,7 +709,15 @@ function reptileDetails(b,code) {
       b.path([[x-.12,.80,-.24],[x,.87,0],[x+.12,.80,.24]],.014,'#aab080');
     }
   } else {
-    sculptedEye(b,1.07,1.25,.385,1,'#b4a16b',.40,'slit');
+    snakeScales(b);
+    // Close the open end of the original tubular mesh with a blunt, tapered
+    // head. Its tongue remains visible and the existing pivot is unchanged.
+    b.add(snakeSnout,[1.17,1.18,.24],[.125,.095,.108],'#7d915c');
+    for(const side of [-1,1]){
+      sculptedEye(b,1.07,1.25,.24+side*.145,side,'#b4a16b',.40,'slit');
+      dot(b,[1.258,1.215,.24+side*.047],[.007,.006,.006],'#526148');
+      b.path([[1.245,1.16,.24+side*.045],[1.235,1.145,.24+side*.075],[1.18,1.14,.24+side*.105]],.0035,'#5f7050');
+    }
     for(let i=4;i<24;i+=2) {
       const a=i*.265,r=.23+i*.022,x=Math.cos(a)*r,z=Math.sin(a)*r*.78,y=.18+i*.009;
       b.rod([x,y+.105,z],[x+.038,y+.108,z+.018],.008,.003,'#c6b27c');
