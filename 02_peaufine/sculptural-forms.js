@@ -12,7 +12,9 @@ function heartGeometry() {
       const x=r*1.024*Math.sin(a)**3;
       const y=r*.065*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a));
       // Gently full lobes and a rounded taper keep the silhouette sculptural.
-      const fullness=1+.035*Math.cos(a*2)*r;
+      const cleft=Math.exp(-((x/.19)**2)-(((y-.50)/.27)**2));
+      const lobe=Math.exp(-(((Math.abs(x)-.43)/.30)**2)-(((y-.34)/.38)**2));
+      const fullness=1+.035*Math.cos(a*2)*r+.075*lobe-.055*cleft;
       positions.push(x,y,depth*fullness);
       if(row<rings&&i<segments){
         const n=side*layer+row*(segments+1)+i,m=n+segments+1;
@@ -88,7 +90,7 @@ function wingGeometry() {
     const tip=Math.pow(t,2.8);
     const leading=.33-.34*t-.035*tip,trailing=-.12-.12*t+.085*tip;
     const z=THREE.MathUtils.lerp(leading,trailing,u);
-    const camber=.018*Math.sin(Math.PI*u)*(1-.45*t);
+    const camber=.018*Math.sin(Math.PI*u)*(1-.45*t)+.014*t*t;
     const thickness=.05*Math.sin(Math.PI*u)*(1-.72*tip);
     positions.push(x,1+camber+(back?-thickness:thickness),z);
     if(row<rows&&col<columns){
@@ -107,8 +109,25 @@ const largeSail=sailGeometry([-.08,.03],[-.88,.09],[-.09,1.39],.13);
 const smallSail=sailGeometry([.09,.05],[.74,.10],[.10,1.17],-.10);
 const origin=[0,0,0],unit=[1,1,1];
 
-export function sculptHeart(b,color) { b.add(heart,[0,1,0],unit,color); }
-export function sculptLips(b,color) { b.add(lips,origin,unit,color); }
+function addWithTone(b,geometry,position,color,kind) {
+  const first=Array.isArray(b.colors)?b.colors.length:0;
+  b.add(geometry,position,unit,color);
+  if(!Array.isArray(b.colors))return;
+  const p=geometry.attributes.position,index=geometry.index;
+  const base=new THREE.Color(color),highlight=base.clone().lerp(new THREE.Color('#f2d3bc'),.23);
+  const shade=base.clone().multiplyScalar(.72),mixed=new THREE.Color();
+  for(let i=0;i<index.count;i++){
+    const n=index.getX(i),x=p.getX(n),y=p.getY(n),z=p.getZ(n);
+    const edge=Math.min(1,Math.abs(x)/(kind==='heart'?1.02:.98));
+    const center=kind==='heart'?Math.max(0,1-Math.abs(y-.25)/1.2):Math.max(0,1-Math.abs(y-1)/.34);
+    const light=Math.max(0,z)*(.09+.07*center);
+    const shadow=(kind==='lips'?.13:.08)*edge*edge;
+    mixed.copy(base).lerp(highlight,light).lerp(shade,shadow);
+    const j=first+i*3;b.colors[j]=mixed.r;b.colors[j+1]=mixed.g;b.colors[j+2]=mixed.b;
+  }
+}
+export function sculptHeart(b,color) { addWithTone(b,heart,[0,1,0],color,'heart'); }
+export function sculptLips(b,color) { addWithTone(b,lips,origin,color,'lips'); }
 export function sculptSails(b,left,right) {
   b.add(largeSail,[0,.58,0],unit,left);
   b.add(smallSail,[0,.58,0],unit,right);

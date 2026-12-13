@@ -110,8 +110,9 @@ export function animateAnimal(group,time,visitorPosition) {
       const isCocotte=group.userData.detailedCocotte?.pivot===pivot;
       const isYorkshire=group.userData.yorkshireMotion?.pivot===pivot;
       const isEagle=code==='raptor' && Boolean(group.userData.detailedEagle);
+      const isHummingbird=code==='bird' && Boolean(group.userData.hummingbirdClock);
       const forwardZ=winged.has(code)||code==='frog'||code==='scorpion'||code==='lioness'||code==='bear'||drifting.has(code);
-      const offset=isCocotte||isYorkshire?Math.PI:isEagle?-Math.PI/2:forwardZ?Math.PI/2:0;
+      const offset=isCocotte||isYorkshire||isHummingbird?Math.PI:isEagle?-Math.PI/2:forwardZ?Math.PI/2:0;
       // A lagging turn can point backwards even when the position moves
       // forward. Align every moving frame with its actual displacement.
       state.heading=Math.atan2(-vz,vx)-angle+offset;
