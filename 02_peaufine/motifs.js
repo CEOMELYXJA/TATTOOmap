@@ -77,9 +77,14 @@ function surfaceMaterial(roughness, sheen, clearcoat, grain, kind) {
 const animalSurface = surfaceMaterial(.82, .22, .02, .025, 'animal');
 const petalSurface = surfaceMaterial(.62, .30, .04, .018, 'petal');
 const craftedSurface = surfaceMaterial(.68, .08, .08, .015, 'crafted');
+// Metallic artwork keeps the same baked tattoo colours but catches the
+// existing directional light with a softer, less plastic specular response.
+const metalSurface = surfaceMaterial(.48, .03, .14, .018, 'crafted');
+metalSurface.metalness=.32;
 const animalCodes = new Set('tiger lion cub cat dog pug gorilla bear bird owl raptor dragon butterfly moth insect seahorse fish betta anglerfish swordfish snake turtle jellyfish octopus frog scorpion lioness elk anubis'.split(' '));
 const botanicalCodes = new Set('rose flower blossom palm sunflower lotus forest windmill'.split(' '));
-const materialFor = code => animalCodes.has(code) ? animalSurface : botanicalCodes.has(code) ? petalSurface : craftedSurface;
+const metallicCodes = new Set(['compass','mechanism','scales']);
+const materialFor = code => animalCodes.has(code) ? animalSurface : botanicalCodes.has(code) ? petalSurface : metallicCodes.has(code) ? metalSurface : craftedSurface;
 const unitSphere = new THREE.SphereGeometry(1, 20, 14);
 // A gently rounded shared box is useful for teeth, stones and manufactured
 // details. It keeps the existing size and rotations without hard block corners.
