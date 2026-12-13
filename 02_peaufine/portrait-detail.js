@@ -24,11 +24,21 @@ export function addSculptedFace(batch, width, height, colour, options={}) {
       let relief=(beard?.12:.09)*gaussian(x,y,0,1.32,.10,.25)
         +(beard?.13:.105)*gaussian(x,y,0,1.13,.09,.085);
       relief+=.024*gaussian(x,y,0,.97,.21,.07)+.025*gaussian(x,y,0,.78,.25,.10);
+      // Bridge, nostril wings and the transition into the upper lip remain part
+      // of the skin surface instead of appearing as separate attached balls.
+      relief+=.020*gaussian(x,y,0,1.27,.075,.19);
+      relief-=.009*gaussian(x,y,0,1.045,.035,.055);
+      relief+=.014*gaussian(x,y,0,1.005,.16,.035);
       for(const sign of [-1,1]) {
         relief-=.045*gaussian(x,y,sign*.235,1.43,.14,.085);
         relief+=.023*gaussian(x,y,sign*.26,1.20,.17,.15);
         relief+=.022*gaussian(x,y,sign*.235,1.54,.16,.075);
         relief+=(beard?.045:.024)*gaussian(x,y,sign*.075,1.105,.05,.045);
+        // Taper the edges of the orbit into the cheek and brow rather than
+        // leaving a circular depression around the separately modelled eyes.
+        relief+=.010*gaussian(x,y,sign*.235,1.48,.15,.045);
+        relief+=.008*gaussian(x,y,sign*.235,1.37,.13,.040);
+        relief+=.009*gaussian(x,y,sign*.31,1.25,.12,.13);
         if(beard) relief-=.035*gaussian(x,y,sign*.10,1.07,.035,.028);
       }
       z+=front*relief;
@@ -37,7 +47,7 @@ export function addSculptedFace(batch, width, height, colour, options={}) {
   }
   a.needsUpdate=true;g.computeVertexNormals();
   const ix=g.index,p=g.attributes.position;batch.add(g,[0,0,0],[1,1,1],colour);
-  if((side || beard) && Array.isArray(batch.colors)) for(let i=0;i<ix.count;i++) {
+  if(Array.isArray(batch.colors)) for(let i=0;i<ix.count;i++) {
     const v=ix.getX(i), x=p.getX(v), y=p.getY(v), z=p.getZ(v);
     tone.copy(base);
     if(side) tone.lerp(side,THREE.MathUtils.smoothstep(x,-.025,.105));
@@ -49,6 +59,18 @@ export function addSculptedFace(batch, width, height, colour, options={}) {
       const sideFade=THREE.MathUtils.smoothstep(Math.abs(x),width*.24,width*.85);
       const stubble=.70*jaw+.10*sideFade*jaw;
       tone.lerp(beard,Math.min(.80,stubble));
+    }
+    // Soft, neutral tonal variation follows the facial anatomy.  It is baked
+    // into the same mesh and retains a monochrome portrait's original palette.
+    if(z>.08) {
+      let light=.018*gaussian(x,y,0,1.30,.09,.25)
+        +.014*gaussian(x,y,0,.78,.24,.12);
+      for(const sign of [-1,1]) {
+        light+=.016*gaussian(x,y,sign*.29,1.22,.15,.14);
+        light-=.024*gaussian(x,y,sign*.235,1.43,.14,.07);
+        light-=.012*gaussian(x,y,sign*.17,.99,.10,.07);
+      }
+      tone.multiplyScalar(1+light);
     }
     const j=first+i*3;
     batch.colors[j]=tone.r;batch.colors[j+1]=tone.g;batch.colors[j+2]=tone.b;

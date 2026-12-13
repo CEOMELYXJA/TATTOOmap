@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-10';
+import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-11';
 import { sculptHeart, sculptLips, sculptPlaneWings } from './sculptural-forms.js?v=volume-3';
 
 // Three-dimensional ornaments for tattoos with symbolic, human or object motifs.
