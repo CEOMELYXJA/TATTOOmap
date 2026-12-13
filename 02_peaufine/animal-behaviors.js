@@ -104,11 +104,17 @@ export function animateAnimal(group,time,visitorPosition) {
     const hop=code==='frog'?.13:code==='turtle'?.008:(swimming.has(code)||drifting.has(code))?0:.025+state.run*.09;
     pivot.position.y=base.y+ground+hop*(1-state.rest)*Math.pow(Math.max(0,Math.sin(state.step)),2)+(swimming.has(code)||drifting.has(code)?.04*Math.sin(t*1.13+seed):0);
     if(state.speed>.05){
-      const forwardZ=winged.has(code)||code==='frog'||code==='scorpion'||code==='lioness'||drifting.has(code);
-      const desired=Math.atan2(-vz,vx)-angle+(forwardZ?Math.PI/2:0);
-      if(!Number.isFinite(state.heading))state.heading=desired;
-      const delta=Math.atan2(Math.sin(desired-state.heading),Math.cos(desired-state.heading));
-      state.heading+=delta*(1-Math.exp(-dt*5));
+      // The procedural animal usually faces +X or +Z, but some replacement
+      // GLBs were authored facing the opposite axis. Only apply an override
+      // after that specific asset has actually replaced its fallback model.
+      const isCocotte=group.userData.detailedCocotte?.pivot===pivot;
+      const isYorkshire=group.userData.yorkshireMotion?.pivot===pivot;
+      const isEagle=code==='raptor' && Boolean(group.userData.detailedEagle);
+      const forwardZ=winged.has(code)||code==='frog'||code==='scorpion'||code==='lioness'||code==='bear'||drifting.has(code);
+      const offset=isCocotte||isYorkshire?Math.PI:isEagle?-Math.PI/2:forwardZ?Math.PI/2:0;
+      // A lagging turn can point backwards even when the position moves
+      // forward. Align every moving frame with its actual displacement.
+      state.heading=Math.atan2(-vz,vx)-angle+offset;
       pivot.rotation.y=state.heading;
     }
   }

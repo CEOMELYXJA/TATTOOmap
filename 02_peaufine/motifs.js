@@ -6,7 +6,7 @@ import { buildInsectSculpture } from './insect-sculptures.js?v=7';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=2';
 import { buildSculpture } from './sculptures.js?v=organic-29';
 import { build2024 } from './motifs-2024.js?v=organic-17';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-7';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-8';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals

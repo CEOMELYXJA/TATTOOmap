@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { animalRest, animalRun } from './animal-behaviors.js?v=animals-7';
+import { animalRest, animalRun } from './animal-behaviors.js?v=animals-8';
 
 const cocotteWorkId = 'wix-upload-2026-071';
 let cocottePromise;
