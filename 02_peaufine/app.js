@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-45';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-46';
 import { animalRoamPose, animalMotionSeed } from './animal-behaviors.js?v=animals-7';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-3';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=3';
