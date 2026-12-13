@@ -286,7 +286,7 @@ export function buildPrototypeRose(b) {
 // Shared organic tooth crowns retain the paired upper/lower dental arches
 // while avoiding conspicuous rectangular blocks at close viewing distances.
 function toothCrown() {
-  const g=new THREE.SphereGeometry(1,10,7),p=g.attributes.position;
+  const g=new THREE.SphereGeometry(1,8,6),p=g.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),base=1-.12*Math.max(0,-y);
     const rounded=(v,power)=>Math.sign(v)*Math.pow(Math.abs(v),power);
@@ -294,7 +294,7 @@ function toothCrown() {
   }
   p.needsUpdate=true;g.computeVertexNormals();return g;
 }
-const toothCrownShape=toothCrown();
+const toothCrownShape=toothCrown(), skullSmallOrb=new THREE.SphereGeometry(1,12,8);
 // The nasal aperture has curved lobes and a narrow bridge like a skull,
 // instead of a flat triangular symbol on the front of the face.
 function nasalOpening() {
@@ -306,7 +306,7 @@ function nasalOpening() {
   shape.bezierCurveTo(-.12,.045,-.085,.08,-.075,.13);
   shape.bezierCurveTo(-.065,.18,-.045,.23,0,.245);
   const g=new THREE.ExtrudeGeometry(shape,{depth:.025,bevelEnabled:true,bevelSize:.008,
-    bevelThickness:.008,bevelSegments:2,curveSegments:12});g.computeVertexNormals();return g;
+    bevelThickness:.008,bevelSegments:2,curveSegments:8});g.computeVertexNormals();return g;
 }
 const nasalOpeningShape=nasalOpening();
 function facialBone(b, origin, size, light, character=0) {
@@ -356,19 +356,19 @@ function facialBone(b, origin, size, light, character=0) {
     const eye=p(.25,1.32,.405);
     b.ring(eye,.158*size,.019*size,'#5f5551');
     b.ring(p(.25,1.32,.428),.105*size,.012*size,'#9b795e');
-    b.ball(p(.25,1.32,.431),[.075*size,.075*size,.018*size],'#96523d');
-    b.ball(p(.25,1.32,.449),[.029*size,.029*size,.009*size],dark);
-    b.ball(p(.27,1.345,.457),[.010*size,.010*size,.005*size],'#e8c79f');
+    b.add(skullSmallOrb,p(.25,1.32,.431),[.075*size,.075*size,.018*size],'#96523d');
+    b.add(skullSmallOrb,p(.25,1.32,.449),[.029*size,.029*size,.009*size],dark);
+    b.add(skullSmallOrb,p(.27,1.345,.457),[.010*size,.010*size,.005*size],'#e8c79f');
     b.path([p(.02,2.23,.10),p(.20,2.18,.22),p(.37,2.03,.25),p(.39,1.79,.29)],.012*size,shadow);
     b.path([p(.20,2.18,.22),p(.15,1.98,.36),p(.30,1.86,.38),p(.39,1.79,.29)],.010*size,shadow);
     b.path([p(.40,1.78,.30),p(.45,1.53,.29),p(.44,1.15,.29),p(.31,.95,.38)],.012*size,shadow);
     for(const [x,y,z] of [[.20,2.18,.22],[.39,1.79,.29],[.44,1.15,.29]])
-      b.ball(p(x,y,z),[.022*size,.022*size,.011*size],'#98847a');
+      b.add(skullSmallOrb,p(x,y,z),[.022*size,.022*size,.011*size],'#98847a');
   }else if(character===1){
     b.path([p(-.10,2.21,.12),p(-.13,2.02,.30),p(-.07,1.87,.40),p(-.14,1.70,.41)],.008*size,shadow);
     for(const side of [-1,1])b.path([p(side*.38,1.48,.29),p(side*.42,1.35,.28),p(side*.37,1.20,.32)],.012*size,shadow);
   }else{
-    b.ball(p(.20,2.02,.285),[.078*size,.080*size,.008*size],dark);
+    b.add(skullSmallOrb,p(.20,2.02,.285),[.078*size,.080*size,.008*size],dark);
     for(let i=0;i<7;i++){
       const a=i*Math.PI*2/7,c=Math.cos(a),d=Math.sin(a);
       b.path([p(.20+c*.070,2.02+d*.070,.34),p(.20+c*.13,2.02+d*.13,.33),
