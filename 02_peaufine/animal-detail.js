@@ -84,14 +84,18 @@ function organicGeometry(kind) {
     [.52,1.51,-.51,.31,.38,.23],[.52,1.51,.51,.31,.38,.23]
   ] : kind==='dog' || kind==='pug' ? [
     [0,1.28,0,.82,.49,.42],[.42,1.46,0,.48,.48,.40],[.67,1.82,0,.44,.45,.39],
-    [kind==='pug'?.92:1.01,1.74,0,kind==='pug'?.18:.32,.19,.245]
+    // The muzzle and lower jaw merge into the skull instead of reading
+    // as separate spheres. Pugs retain a shorter muzzle than other dogs.
+    [kind==='pug'?.92:1.01,1.74,0,kind==='pug'?.18:.32,.19,.245],
+    [kind==='pug'?.91:1.01,1.64,0,kind==='pug'?.19:.28,.15,.22]
   ] : kind==='cat' ? [
     [-.06,1.33,0,1.02,.51,.41],[.52,1.53,0,.53,.49,.42],[.91,1.99,0,.43,.43,.42],
     [1.16,1.90,-.125,.15,.13,.15],[1.16,1.90,.125,.15,.13,.15],
-    [1.18,1.90,0,.15,.13,.19]
+    [1.18,1.90,0,.15,.13,.19],[1.12,1.80,0,.19,.12,.19]
   ] : [
     [-.06,1.33,0,1.02,.51,.41],[.52,1.53,0,.53,.49,.42],[.91,1.99,0,.43,.43,.42],
-    [1.13,1.91,-.13,.20,.15,.16],[1.13,1.91,.13,.20,.15,.16],[1.18,1.87,0,.15,.13,.16]
+    [1.13,1.91,-.13,.20,.15,.16],[1.13,1.91,.13,.20,.15,.16],
+    [1.18,1.87,0,.15,.13,.16],[1.11,1.78,0,.20,.13,.19]
   ];
   let bounds=[-1.48,.62,-.70,3.10,2.04,1.40,32,23,17];
   if(kind==='limb-front' || kind==='limb-back') bounds=[-.46,-1.18,-.29,.94,1.70,.58,19,26,14];
@@ -476,6 +480,17 @@ function furDetails(code,variant,b,workId) {
   // Keep the previous approximate triangle budget while using the continuous
   // body's true surface and a stable, tattoo-specific random seed.
   surfaceCoat(b,organicGeometry(kind),shade,seed,feline?590:dog?560:440,code);
+  if(dog && Array.isArray(b.colors)) {
+    // Move the builder's complete eye details together toward the visible
+    // front of the head. Previously most of each eye was buried in the skin.
+    const tones=['#24232b','#80634a','#fff0ce','#ffffff'].map(c=>new THREE.Color(c));
+    for(let j=0;j<b.positions.length;j+=3){
+      const x=b.positions[j],y=b.positions[j+1],z=b.positions[j+2],az=Math.abs(z);
+      if(x<.80||x>1.09||y<1.78||y>2.03||az<.17||az>.36)continue;
+      if(!tones.some(c=>Math.abs(b.colors[j]-c.r)<1e-7&&Math.abs(b.colors[j+1]-c.g)<1e-7&&Math.abs(b.colors[j+2]-c.b)<1e-7))continue;
+      b.positions[j]+=.09;b.positions[j+2]*=.83;
+    }
+  }
   // Feline and canine builders already sculpt their own eyes. Adding a
   // second pair at nearby coordinates caused overlapping, flickering eyes.
   if(code==='gorilla') {
