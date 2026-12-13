@@ -19,10 +19,26 @@ import {
 // Shared periodic microrelief and roughness maps: no large texture per object.
 function surfaceMaps(kind) {
   const size=64, heights=new Float32Array(size*size), normal=new Uint8Array(size*size*4), rough=new Uint8Array(size*size*4);
+  // Periodic, smoothly blended noise keeps the maps tileable while breaking
+  // the repeating stripes that made skin, petals and crafted details flat.
+  const hash=(x,y)=>{let n=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;
+    n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};
+  const noise=(x,y,nx,ny)=>{
+    const px=x/size*nx,py=y/size*ny,ix=Math.floor(px),iy=Math.floor(py);
+    let fx=px-ix,fy=py-iy;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
+    const sample=(a,b)=>hash((a+nx)%nx,(b+ny)%ny);
+    const a=THREE.MathUtils.lerp(sample(ix,iy),sample(ix+1,iy),fx);
+    const b=THREE.MathUtils.lerp(sample(ix,iy+1),sample(ix+1,iy+1),fx);
+    return THREE.MathUtils.lerp(a,b,fy)-.5;
+  };
   for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
     const u=x*Math.PI*2/size,v=y*Math.PI*2/size;
-    const primary=kind==='animal' ? Math.sin(u*5+v*13)*.12 : kind==='petal' ? Math.sin(u*10+Math.sin(v*2))*.08 : Math.sin(u*7)*Math.sin(v*9)*.08;
-    heights[y*size+x]=.5+primary+Math.sin(u*19+v*17)*.035+Math.cos(u*13-v*11)*.025;
+    const broad=noise(x,y,4,4),fine=noise(x,y,16,16),detail=noise(x,y,24,24);
+    // Directional detail is gentle and follows the body or petal UVs; the
+    // coarser irregular pattern stays subtle on small sculptures.
+    const primary=kind==='animal' ? Math.sin(u*5+v*13+broad*1.4)*.055 :
+      kind==='petal' ? Math.sin(u*10+Math.sin(v*2)+broad)*.045 : Math.sin(u*7)*Math.sin(v*9)*.035;
+    heights[y*size+x]=Math.max(0,Math.min(1,.5+primary+broad*.17+fine*.09+detail*.035));
   }
   const sample=(x,y)=>heights[((y+size)%size)*size+(x+size)%size];
   for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
