@@ -3,16 +3,31 @@ import * as THREE from 'three';
 // Curved double-sided membranes, built as actual geometry and shared between
 // works; fins stay in the fish's existing articulated tail/body batches.
 const cache=new Map();
+const touchDetail=typeof globalThis.matchMedia==='function' && globalThis.matchMedia('(pointer: coarse)').matches;
+// Shared contours keep the vein curves exactly on the corresponding 3D fin.
+// Swordfish have a noticeably forked tail, while bettas retain their broad
+// scalloped veil and the anglerfish keeps a smaller, irregular outline.
+function finOutline(kind,a) {
+  if(kind==='betta')return 1+.07*Math.sin(8*a)+.025*Math.sin(15*a);
+  if(kind==='swordfish')return .24+.76*Math.pow(Math.abs(Math.sin(a)),.58);
+  if(kind==='anglerfish')return .84+.12*Math.cos(a*2)+.04*Math.cos(9*a);
+  return .86+.14*Math.cos(a*2);
+}
+function finWave(kind,t,u) {
+  const broad=kind==='betta';
+  return (broad?.052:.025)*Math.sin(t*Math.PI)*Math.cos(u*Math.PI*1.5)
+    +.004*Math.sin(t*Math.PI*3+u*4)*Math.sin(t*Math.PI);
+}
 function finSurface(kind) {
   if(cache.has(kind)) return cache.get(kind);
-  const betta=kind==='betta', sword=kind==='swordfish', angler=kind==='anglerfish';
+  const betta=kind==='betta', sword=kind==='swordfish'||kind==='swordfish-body';
   const angles=betta?1.20:sword?1.17:1.06, length=betta?1.03:sword?.80:.66;
   const rows=12,cols=32, positions=[],uv=[],index=[];
   for(let face=0;face<2;face++) for(let y=0;y<=rows;y++) for(let x=0;x<=cols;x++) {
     const t=y/rows,u=2*x/cols-1,a=u*angles;
-    const outline=betta?1+.07*Math.sin(8*a)+.025*Math.sin(15*a):angler?.84+.12*Math.cos(a*2)+.04*Math.cos(9*a):.86+.14*Math.cos(a*2);
+    const outline=finOutline(kind,a);
     const r=length*t*outline;
-    const wave=(betta?.052:.025)*Math.sin(t*Math.PI)*Math.cos(u*Math.PI*1.5);
+    const wave=finWave(kind,t,u);
     const thickness=(face?-.012:.012)*(1-.55*t);
     positions.push(-r*Math.cos(a),r*Math.sin(a),wave+thickness);uv.push(t,(u+1)/2);
   }
@@ -35,7 +50,11 @@ function addColoredFin(batch,kind,pos,scale,color,tip,rotation=[0,0,0]) {
   const base=new THREE.Color(color),end=new THREE.Color(tip),shade=new THREE.Color(),uv=geo.attributes.uv,idx=geo.index;
   for(let i=0;i<idx.count;i++) {
     const j=idx.getX(i),t=uv.getX(j),v=uv.getY(j);
-    const blend=THREE.MathUtils.clamp(t*.72+.16*Math.sin(v*Math.PI*5)*t,0,.92);
+    // Slightly irregular rays and gently varied pigmentation stay baked in
+    // the same fin geometry rather than appearing as a flat image or card.
+    const rays=.065*Math.pow(Math.abs(Math.sin(v*Math.PI*10+t*.55)),6)*t;
+    const fleck=.018*Math.sin(t*24+v*17)*Math.sin(v*29-t*7)*t;
+    const blend=THREE.MathUtils.clamp(t*.67+.13*Math.sin(v*Math.PI*5)*t+rays+fleck,0,.92);
     shade.copy(base).lerp(end,blend);
     batch.colors[first+i*3]=shade.r;batch.colors[first+i*3+1]=shade.g;batch.colors[first+i*3+2]=shade.b;
   }
@@ -49,17 +68,19 @@ export function addFishFins(body,tail,code,color) {
   for(let i=0;i<9;i++) {
     const a=-half+i*2*half/8,pts=[];
     for(let k=1;k<=7;k++) {
-      const t=k/7,r=length*t*(betta?1+.07*Math.sin(8*a)+.025*Math.sin(15*a):angler?.84+.12*Math.cos(a*2)+.04*Math.cos(9*a):.86+.14*Math.cos(a*2));
-      pts.push([-r*Math.cos(a),r*Math.sin(a),.018+(betta?.052:.025)*Math.sin(t*Math.PI)*Math.cos((a/half)*Math.PI*1.5)]);
+      const t=k/7,r=length*t*finOutline(code,a);
+      pts.push([-r*Math.cos(a),r*Math.sin(a),.018+finWave(code,t,a/half)]);
     }
     tail.path(pts,betta?.008:.006,betta?'#785a80':'#66838d');
     if(i%2===0) tail.path(pts.map(p=>[p[0],p[1],p[2]-.036]),betta?.006:.0045,betta?'#785a80':'#66838d');
   }
-  // Smaller dorsal, ventral and side fins follow the curved torso.
-  addColoredFin(body,code,[-.02,1.08,0],[sword?.65:.42,sword?.65:.42,.8],tint,edge,[0,0,-Math.PI/2]);
-  addColoredFin(body,code,[.04,.70,0],[betta?.62:.30,betta?.62:.30,.8],tint,edge,[0,0,Math.PI/2]);
+  // Smaller dorsal, ventral and side fins follow the curved torso. The
+  // swordfish's split-tail contour is not reused on its dorsal or side fins.
+  const bodyFin=sword?'swordfish-body':code;
+  addColoredFin(body,bodyFin,[-.02,1.08,0],[sword?.65:.42,sword?.65:.42,.8],tint,edge,[0,0,-Math.PI/2]);
+  addColoredFin(body,bodyFin,[.04,.70,0],[betta?.62:.30,betta?.62:.30,.8],tint,edge,[0,0,Math.PI/2]);
   for(const side of [-1,1])
-    addColoredFin(body,code,[.16,.78,side*.21],[betta?.40:.23,betta?.40:.23,.75],tint,edge,[side*.65,0,Math.PI*.27]);
+    addColoredFin(body,bodyFin,[.16,.78,side*.21],[betta?.40:.23,betta?.40:.23,.75],tint,edge,[side*.65,0,Math.PI*.27]);
 }
 
 const turtleCache={};
@@ -108,7 +129,8 @@ function turtleBeak() {
   const g=new THREE.SphereGeometry(1,20,14),p=g.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),front=Math.max(0,x);
-    p.setXYZ(i,1.085+.09*x,.425+.080*y-.035*front*front,.13*z*(1-.26*front));
+    // Taper the front into the hooked keratin beak instead of a round bulb.
+    p.setXYZ(i,1.07+.105*x,.435+.072*y-.030*front*front,.12*z*(1-.60*front));
   }
   g.computeVertexNormals();return turtleCache.beak=g;
 }
@@ -116,10 +138,11 @@ function addTurtleHead(body){
   body.add(turtleHead(),[0,0,0],[1,1,1],'#668159');
   body.add(turtleBeak(),[0,0,0],[1,1,1],'#778865');
   for(const side of [-1,1]){
-    body.ball([.90,.53,side*.174],[.053,.049,.030],'#718c65');
-    body.ball([.91,.535,side*.203],[.035,.037,.020],'#b9b18b');
-    body.ball([.922,.536,side*.221],[.022,.024,.011],'#282a27');
-    body.ball([.929,.545,side*.232],[.006,.006,.004],'#f5edd8');
+    body.ball([.90,.53,side*.174],[.052,.048,.025],'#718c65');
+    body.ball([.91,.535,side*.196],[.033,.035,.014],'#9d9a78');
+    body.ball([.922,.536,side*.209],[.021,.023,.009],'#282a27');
+    body.ball([.929,.545,side*.217],[.006,.006,.003],'#f5edd8');
+    body.path([[.865,.564,side*.174],[.90,.577,side*.177],[.938,.56,side*.164]],.004,'#566f51');
     // The nostrils sit on the upper beak, with a fine closing line below.
     body.ball([1.115,.482,side*.060],[.012,.008,.011],'#464a3d');
     body.path([[1.12,.403,0],[1.113,.395,side*.064],[1.075,.40,side*.115]],.0045,'#626854');
@@ -181,6 +204,49 @@ function makeShellSeams(){
   g.setIndex(index);g.computeVertexNormals();return g;
 }
 const shellSeams=makeShellSeams();
+// Each scute is a shallow, smoothly raised patch following the same dome as
+// the underlying shell. Its outline is inherited from the irregular clipped
+// sites above; no gridded texture or floating rectangular surface is used.
+function makeScuteRelief() {
+  const positions=[],normals=[],cell=[],interior=[],steps=touchDetail?3:5;
+  const emit=(poly,centre,u,v,index)=>{
+    const x=centre[0]*(1-u-v)+poly[0][0]*u+poly[1][0]*v;
+    const z=centre[1]*(1-u-v)+poly[0][1]*u+poly[1][1]*v;
+    const edge=Math.max(0,1-u-v), q=shellPoint(x*.69,z*.52);
+    const swell=Math.sin(Math.min(1,edge)*Math.PI*.5);
+    q[1]+=.006+.012*swell;
+    const n=new THREE.Vector3(q[0]/(.69*.69),(q[1]-.50)/(.50*.50),q[2]/(.52*.52)).normalize();
+    positions.push(...q);normals.push(n.x,n.y,n.z);cell.push(index);interior.push(swell);
+  };
+  for(let index=0;index<scutes.length;index++){
+    const poly=scutes[index];if(poly.length<3)continue;
+    const centre=scuteSites[index];
+    for(let k=0;k<poly.length;k++){
+      const edge=[poly[k],poly[(k+1)%poly.length]];
+      for(let a=0;a<steps;a++)for(let b=0;b<steps-a;b++){
+        const u=a/steps,v=b/steps,d=1/steps;
+        emit(edge,centre,u,v,index);emit(edge,centre,u+d,v,index);emit(edge,centre,u,v+d,index);
+        if(a+b<steps-1){emit(edge,centre,u+d,v,index);emit(edge,centre,u+d,v+d,index);emit(edge,centre,u,v+d,index);}
+      }
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  g.setAttribute('scuteIndex',new THREE.Float32BufferAttribute(cell,1));
+  g.setAttribute('scuteInterior',new THREE.Float32BufferAttribute(interior,1));return g;
+}
+const shellRelief=makeScuteRelief();
+function addScuteRelief(body) {
+  const first=body.colors.length;body.add(shellRelief,[0,0,0],[1,1,1],'#8a795a');
+  const index=shellRelief.attributes.scuteIndex,amount=shellRelief.attributes.scuteInterior;
+  const p=shellRelief.attributes.position,base=new THREE.Color('#8a795a'),light=new THREE.Color('#b7a47b'),dark=new THREE.Color('#5f563f'),shade=new THREE.Color();
+  for(let i=0;i<p.count;i++){
+    const variation=((index.getX(i)*7)%11)/10,raised=amount.getX(i);
+    const grain=.5+.5*Math.sin(p.getX(i)*41+p.getZ(i)*13)*Math.cos(p.getZ(i)*43);
+    shade.copy(base).lerp(light,.10+.10*variation+.10*grain).lerp(dark,(1-raised)*.21);
+    const j=first+i*3;body.colors[j]=shade.r;body.colors[j+1]=shade.g;body.colors[j+2]=shade.b;
+  }
+}
 function colorShell(body,geo) {
   const first=body.colors.length;body.add(geo,[0,0,0],[1,1,1],'#8a795a');
   const p=geo.attributes.position,index=geo.index;
@@ -229,6 +295,7 @@ export function addTurtleShellAndFlippers(body,part) {
     return addPath(points,radius,color);
   };
   colorShell(body,turtleShell());
+  addScuteRelief(body);
   addTurtleHead(body);
   // The contour geometry follows the dome even between the corners.
   body.add(shellSeams,[0,0,0],[1,1,1],'#5a5141');
