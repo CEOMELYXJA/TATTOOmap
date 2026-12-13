@@ -35,7 +35,11 @@ const truckHood=loft([[.12,.47,.63,.22],[.26,.54,.64,.25],[.95,.51,.65,.24],
   [1.18,.43,.66,.25],[1.23,.30,.66,.18]]);
 const wheelRing=new THREE.TorusGeometry(.22,.065,10,32);
 const wheelHub=new THREE.TorusGeometry(.105,.018,8,24);
-const millRoof=new THREE.ConeGeometry(.39,.34,24);
+const millRoof=new THREE.ConeGeometry(.39,.34,48);
+const millTower=new THREE.LatheGeometry([
+  new THREE.Vector2(.46,.12),new THREE.Vector2(.445,.26),new THREE.Vector2(.405,.65),
+  new THREE.Vector2(.365,1.04),new THREE.Vector2(.325,1.43),new THREE.Vector2(.29,1.68)
+],48);
 // Curved cloth with shallow folds, modelled as one shaded 3D surface.
 function reaperRobe() {
   const profile=new THREE.SplineCurve([
@@ -79,13 +83,19 @@ function scytheGeometry() {
     bevelSize:.012,bevelSegments:3,curveSegments:18});g.computeVertexNormals();return g;
 }
 const scytheBlade=scytheGeometry();
-function featherGeometry() {
-  const points=[],indices=[],rows=10,columns=6;
+function featherGeometry(detail=false) {
+  const points=[],indices=[],rows=detail?20:10,columns=detail?10:6;
   for(let face=0;face<2;face++)for(let row=0;row<=rows;row++){
     const t=row/rows,width=Math.pow(Math.sin(Math.PI*t),.75)*(1-.18*t);
     for(let col=0;col<=columns;col++){
-      const u=col/columns*2-1;
-      points.push(u*width,t,.10*Math.sin(Math.PI*t)*(1-u*u)+.09*t*t+(face?-.012:.012));
+      const u=col/columns*2-1,edge=Math.abs(u);
+      // A raised shaft and very shallow diagonal barbs live in the surface,
+      // while the layered outline tapers naturally rather than ending square.
+      const shaft=detail?.055*Math.exp(-u*u*28)*Math.sin(Math.PI*t):0;
+      const barb=detail?.008*Math.sin(t*65+edge*9)*edge*(1-edge)*Math.sin(Math.PI*t):0;
+      const asymmetry=detail?1+(u<0?-.07:.05)*Math.sin(Math.PI*t):1;
+      const center=.10*Math.sin(Math.PI*t)*(1-u*u)+.09*t*t+shaft+barb;
+      points.push(u*width*asymmetry,t,center+(face?-.012:.012));
     }
   }
   const offset=(rows+1)*(columns+1);
@@ -93,10 +103,15 @@ function featherGeometry() {
     const a=face*offset+row*(columns+1)+col,b=a+columns+1;
     if(face)indices.push(a,a+1,b,a+1,b+1,b);else indices.push(a,b,a+1,a+1,b,b+1);
   }
+  // Join both surfaces around their perimeter so each feather is a real volume.
+  if(detail)for(let row=0;row<rows;row++)for(const col of [0,columns]) {
+    const a=row*(columns+1)+col,b=a+columns+1,c=a+offset,d=b+offset;
+    if(col===0)indices.push(a,c,b,b,c,d);else indices.push(a,b,c,b,d,c);
+  }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
-const feather=featherGeometry(),suckerRim=new THREE.TorusGeometry(1,.23,6,12),follicle=new THREE.SphereGeometry(1,8,6),scorpionJoint=new THREE.TorusGeometry(1,.045,6,18),up=new THREE.Vector3(0,1,0),zero=[0,0,0];
+const feather=featherGeometry(),wingFeather=featherGeometry(true),suckerRim=new THREE.TorusGeometry(1,.23,6,12),follicle=new THREE.SphereGeometry(1,8,6),scorpionJoint=new THREE.TorusGeometry(1,.045,6,18),up=new THREE.Vector3(0,1,0),zero=[0,0,0];
 function taperedTube(b,points,base,tip,color) {
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
   const steps=Math.max(24,points.length*5),sides=8,frames=curve.computeFrenetFrames(steps,false);
@@ -154,6 +169,9 @@ function mechanism(b,workId) {
     b.add(gear,[x,y,z-.065],[r,r,1],stone);
     b.ring([x,y,z+.075],r*.70,.024,silver);
     b.ring([x,y,z+.085],r*.32,.023,silver);
+    // Subtle machined bands add relief to the bevel without extra objects.
+    b.ring([x,y,z+.074],r*.77,.008,0x7d7973);
+    b.ring([x,y,z+.092],r*.25,.008,0xeee6d8);
     b.ball([x,y,z+.05],[.105,.105,.10],ink);
     b.ball([x,y,z+.155],[.045,.045,.028],silver);
     for(let i=0;i<8;i++){
@@ -446,7 +464,16 @@ function wings(b) {
       const tip=[side*(.35+t*1.17),.66+.78*t+layer*.13,-.08-t*.1+layer*.045];
       const a=new THREE.Vector3(...root),d=new THREE.Vector3(...tip).sub(a),len=d.length();
       const q=new THREE.Quaternion().setFromUnitVectors(up,d.normalize());
-      b.add(feather,root,[layer?.11:.15,len,.12],(i+layer)%2?stone:silver,zero,q);
+      const base=(i+layer)%2?stone:silver,start=b.colors.length;
+      b.add(wingFeather,root,[layer?.11:.15,len,.12],base,zero,q);
+      // Soft tonal transitions run from the root through the feather tip.
+      const color=new THREE.Color(base),shadow=new THREE.Color(stone),light=new THREE.Color(silver);
+      const positions=wingFeather.attributes.position,index=wingFeather.index;
+      for(let vertex=0;vertex<index.count;vertex++) {
+        const j=index.getX(vertex),v=positions.getY(j),u=Math.abs(positions.getX(j));
+        color.set(base).lerp(shadow,.18*(1-v)).lerp(light,.14*v+.06*Math.max(0,1-u*8));
+        const k=start+vertex*3;b.colors[k]=color.r;b.colors[k+1]=color.g;b.colors[k+2]=color.b;
+      }
       b.path([root,[side*(.27+t*1.15),1.13+.43*t+layer*.07,.025+layer*.045],tip],.010,stone);
     }
     b.rod([side*.12,1.32,0],[side*.29,.83,.05],.07,.018,stone);
@@ -684,13 +711,17 @@ function anubis(b) {
 
 function windmill(b) {
   // Rounded tower with masonry and four sculpted, latticed sails.
-  b.rod([0,.12,0],[0,1.68,0],.46,.29,stone);
+  // A higher-resolution taper removes the visible ten-sided cylinder while
+  // keeping the existing tower silhouette and masonry courses.
+  b.add(millTower,zero,[1,1,1],stone);
   b.add(millRoof,[0,1.84,0],[1,1,1],darkRoof);
   for(let level=0;level<5;level++){
     const y=.30+level*.24,r=.46-(y-.12)*.10;
     b.ring([0,y,0],r,.008,0x78736e,[Math.PI/2,0,0]);
   }
   b.poly([[-.10,0],[.10,0],[.10,.38],[0,.45],[-.10,.38]],.045,[0,.20,.43],ink);
+  b.path([[-.11,.20,.46],[-.11,.57,.46],[0,.66,.46],[.11,.57,.46],[.11,.20,.46]],.012,0xb1a99e);
+  b.ball([.055,.39,.475],[.012,.012,.009],silver);
   b.ball([0,1.36,.35],[.10,.10,.07],silver);
   for(let i=0;i<4;i++) {
     const a=i*Math.PI/2,x=Math.sin(a),y=Math.cos(a);
