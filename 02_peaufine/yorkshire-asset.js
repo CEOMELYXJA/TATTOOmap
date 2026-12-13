@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-8';
+import { animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-9';
 
 // An individually assigned Yorkshire sculpture for this photographed pet.
 // It is loaded only nearby and retains the procedural fallback on failure.

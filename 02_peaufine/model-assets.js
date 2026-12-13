@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { animalRest, animalRun } from './animal-behaviors.js?v=animals-8';
+import { animalRest, animalRun } from './animal-behaviors.js?v=animals-9';
 
 // Load only when the matching artwork enters view. Sharing this promise keeps
 // embedded textures and geometry in memory once, even as the player returns.

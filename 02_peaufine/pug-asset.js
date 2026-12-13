@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { animalRest, animalRun } from './animal-behaviors.js?v=animals-8';
+import { animalRest, animalRun } from './animal-behaviors.js?v=animals-9';
 
 const pugWorkId = 'wix-upload-2026-073';
 let pugPromise;

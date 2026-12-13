@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { animalRest, animalRun } from './animal-behaviors.js?v=animals-8';
+import { animalRest, animalRun } from './animal-behaviors.js?v=animals-9';
 
 const sleepyCatWorkId = 'wix-upload-2025-023';
 let sleepyCatPromise;

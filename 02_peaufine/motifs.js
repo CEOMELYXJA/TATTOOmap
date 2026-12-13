@@ -4,9 +4,9 @@ import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-10';
 import { buildInsectSculpture } from './insect-sculptures.js?v=7';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=2';
-import { buildSculpture } from './sculptures.js?v=organic-30';
+import { buildSculpture } from './sculptures.js?v=organic-31';
 import { build2024 } from './motifs-2024.js?v=organic-17';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-8';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-9';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
