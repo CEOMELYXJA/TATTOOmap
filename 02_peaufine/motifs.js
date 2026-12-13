@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-9';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-10';
-import { buildInsectSculpture } from './insect-sculptures.js?v=7';
+import { buildInsectSculpture } from './insect-sculptures.js?v=8';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=2';
 import { buildSculpture } from './sculptures.js?v=organic-31';
 import { build2024 } from './motifs-2024.js?v=organic-17';

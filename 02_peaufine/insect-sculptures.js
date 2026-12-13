@@ -7,15 +7,21 @@ const wingCache=new Map();
 const touchDetail=typeof globalThis.matchMedia==='function' && globalThis.matchMedia('(pointer: coarse)').matches;
 const ink='#29282d',ivory='#e4dcd1';
 function point(kind,lower,side,u,v,face=1) {
-  const narrow=kind==='insect',ornament=kind==='ornamental';
-  const length=narrow?(lower?.87:1.23):(lower?.86:1.11);
+  const narrow=kind==='insect',ornament=kind==='ornamental',moth=kind==='moth';
+  const length=narrow?(lower?.87:1.23):moth?(lower?.89:1.15):(lower?.86:1.11);
   const x=side*(.05+length*u);
-  const centre=lower?-.035-(narrow?.18:.27)*u:.06+(narrow?.29:.38)*u;
-  const width=(narrow?(lower?.105:.12):(lower?.24:.27))*Math.pow(Math.max(.0001,Math.sin(Math.PI*u)),.62);
-  const scallop=ornament?.027*Math.sin(u*5*Math.PI)*(u>.3?1:0):.012*Math.sin(u*4*Math.PI);
+  // Upper and lower wings do not share the same outline. Moth wings have a
+  // fuller, rounder tip; the upper butterfly wing rises more toward its apex.
+  const centre=lower?-.035-(narrow?.18:moth?.22:.27)*u:.06+(narrow?.29:moth?.28:.38)*u;
+  const envelope=Math.pow(Math.max(.0001,Math.sin(Math.PI*u)),moth?.48:narrow?.62:.58);
+  const tipFullness=1+(moth?.20:.12)*u;
+  const width=(narrow?(lower?.105:.12):moth?(lower?.27:.31):(lower?.24:.27))*envelope*tipFullness;
+  const scallop=ornament?.027*Math.sin(u*5*Math.PI)*(u>.3?1:0):.009*Math.sin(u*(moth?3:4)*Math.PI);
   const y=centre+v*(width+scallop);
+  // A continuously bowed membrane catches the existing light on both sides.
   const ripple=.004*Math.sin((v+1)*Math.PI*5+u*3)*Math.sin(Math.PI*u)*(1-v*v);
-  const z=face*(.009+ripple)+.055*Math.sin(Math.PI*u)*(1-v*v)+.035*u*u;
+  const shell=(.010+.005*envelope)*(1-.35*Math.abs(v));
+  const z=face*(shell+ripple)+(.067+(moth?.012:0))*Math.sin(Math.PI*u)*(1-v*v)+.040*u*u;
   return [x,y,z];
 }
 function surface(kind,lower,side) {
@@ -120,11 +126,46 @@ function beeBody(b) {
 
 }
 
+// Tiny tapered hairs attach directly to the blended thorax and abdomen.
+// The generated solid geometry is shared across encounters and remains in
+// the existing body batch, so it does not add a separate draw call.
+const butterflyHairCache=new Map();
+function butterflyHairs(code) {
+  const key=code==='moth'?'moth':'butterfly';if(butterflyHairCache.has(key))return butterflyHairCache.get(key);
+  const positions=[],indices=[],count=touchDetail?55:key==='moth'?150:95;
+  for(let i=0;i<count;i++) {
+    const u=((i*47)%count+.5)/count*1.7-.85,theta=i*2.399963;
+    const radius=Math.sqrt(Math.max(0,1-u*u));
+    const root=new THREE.Vector3(Math.cos(theta)*radius*.084,1.34+u*.37,.03+Math.sin(theta)*radius*.11);
+    const normal=new THREE.Vector3(root.x/(.084*.084),(root.y-1.34)/(.37*.37),(root.z-.03)/(.11*.11)).normalize();
+    const tangent=new THREE.Vector3(-normal.z,.12,normal.x).normalize();
+    const other=new THREE.Vector3().crossVectors(normal,tangent).normalize();
+    const length=(key==='moth'?.044:.026)+(i%7)*.002,width=.0015+(i%3)*.0003,base=positions.length/3;
+    for(let row=0;row<=2;row++) {
+      const t=row/2,c=root.clone().addScaledVector(normal,length*t).addScaledVector(tangent,.004*t*t);
+      for(let corner=0;corner<3;corner++) {
+        const a=corner*2*Math.PI/3,r=width*(1-t)+.0001;
+        const q=c.clone().addScaledVector(tangent,Math.cos(a)*r).addScaledVector(other,Math.sin(a)*r);
+        positions.push(q.x,q.y,q.z);
+      }
+    }
+    for(let row=0;row<2;row++)for(let corner=0;corner<3;corner++){
+      const a=base+row*3+corner,b=base+row*3+(corner+1)%3;
+      indices.push(a,b,a+3,b,b+3,a+3);
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();butterflyHairCache.set(key,g);return g;
+}
+
 function butterflyAnatomy(b,code) {
   const light=code==='moth'?'#b7a89c':'#bcb5aa';
+  b.add(butterflyHairs(code),[0,0,0],[1,1,1],code==='moth'?'#9e9084':'#999187');
   for(const side of [-1,1]) {
-    b.ball([side*.075,1.73,.137],[.038,.046,.025],'#373438');
-    b.ball([side*.084,1.744,.157],[.008,.010,.004],light);
+    b.ball([side*.075,1.73,.137],[.040,.048,.028],'#373438');
+    b.ball([side*.075,1.73,.162],[.024,.031,.009],'#5c5454');
+    b.ball([side*.077,1.731,.169],[.016,.023,.006],'#262427');
+    b.ball([side*.084,1.744,.175],[.008,.010,.004],light);
     for(let j=0;j<3;j++) {
       const y=1.48-j*.08;
       b.path([[side*.06,y,.06],[side*.14,y-.035,.10],[side*.19,y-.13,.13]],.006,'#464044');
@@ -169,15 +210,22 @@ function ornament(b) {
 // Drop-in replacement for butterfly(b, part, code, variant).
 // Each side retains one original flutter pivot for animation and interaction.
 export function buildInsectSculpture(b,part,code,variant) {
-  const kind=code==='insect'?'insect':variant==='ornamental'?'ornamental':'butterfly';
+  const kind=code==='insect'?'insect':variant==='ornamental'?'ornamental':code==='moth'?'moth':'butterfly';
   const color=variant==='blackwork'||variant==='mothdog'||variant==='ornamental'||code==='insect'?'#a39a9a':code==='moth'?'#b7a49a':'#cb906a';
   if(code==='insect') beeBody(b);
   else { addOrganicBody(code,variant,b); butterflyAnatomy(b,code); }
   if(variant==='ornamental')ornament(b);
   for(const side of [-1,1]) {
     if(code!=='insect') {
-      b.path([[side*.045,1.79,.07],[side*.11,1.94,.08],[side*.19,2.02,.055]],.008,ink);
-      b.ball([side*.19,2.02,.055],[.012,.012,.012],ink);
+      b.path([[side*.045,1.79,.07],[side*.11,1.94,.08],[side*.19,2.02,.055]],.007,ink);
+      if(code==='moth') {
+        // Paired delicate feather-like antenna branches distinguish moths.
+        for(let j=0;j<5;j++) {
+          const t=j/5,x=side*(.075+.10*t),y=1.86+.14*t,z=.07;
+          b.rod([x,y,z],[x+side*(.035+.009*j),y+.025,z],.003,.0015,ink);
+          b.rod([x,y,z],[x-side*.025,y+.025,z],.003,.0015,ink);
+        }
+      } else b.ball([side*.19,2.02,.055],[.012,.016,.012],ink);
     }
     const wing=part('flutter',side,[side*.04,1.43,0]);
     for(const lower of [false,true]) {
