@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-8';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-9';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-10';
-import { buildInsectSculpture } from './insect-sculptures.js?v=6';
+import { buildInsectSculpture } from './insect-sculptures.js?v=7';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=2';
-import { buildSculpture } from './sculptures.js?v=organic-28';
+import { buildSculpture } from './sculptures.js?v=organic-29';
 import { build2024 } from './motifs-2024.js?v=organic-17';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-7';
 import {

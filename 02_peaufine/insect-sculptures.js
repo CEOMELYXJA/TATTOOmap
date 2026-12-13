@@ -89,17 +89,35 @@ function beeBody(b) {
     }
   }
   b.path([[0,.96,0],[0,.87,.012],[0,.81,.01]],.014,'#4b4542');
-  // Fine, individual 3D setae on the thorax, grouped into one buffer.
-  const vertices=[];
-  for(let i=0;i<(touchDetail?85:150);i++) {
-    const angle=i*2.399963, y=1.45+((i*37)%101)/100*.30;
-    const radius=.19*Math.sqrt(Math.max(0,1-((y-1.60)/.23)**2));
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius+.025;
-    const dx=Math.cos(angle)*.025,dz=Math.sin(angle)*.025;
-    vertices.push(x-.002,y,z,x+.002,y,z,x+dx,y+.035,z+dz);
+  // Short, tapered setae grow from the curved thorax and abdomen. Their
+  // roots, direction and length vary, while each coat shares the body batch.
+  const vertices=[],faces=[],count=touchDetail?150:320;
+  for(let i=0;i<count;i++) {
+    const thorax=i%3!==0, k=thorax?i*37:i*53;
+    const v=((k%311)+.5)/311*1.88-.94, around=i*2.399963;
+    const ring=Math.sqrt(Math.max(0,1-v*v)),rx=thorax?.205:.18,ry=thorax?.225:.35,rz=thorax?.18:.16;
+    const cy=thorax?1.60:1.27,cz=thorax?.025:0;
+    const root=new THREE.Vector3(Math.cos(around)*ring*rx,cy+v*ry,cz+Math.sin(around)*ring*rz);
+    const normal=new THREE.Vector3(root.x/(rx*rx),(root.y-cy)/(ry*ry),(root.z-cz)/(rz*rz)).normalize();
+    const tangent=new THREE.Vector3(-normal.z,.12,normal.x).normalize();
+    const side=new THREE.Vector3().crossVectors(normal,tangent).normalize();
+    const length=.023+(i%7)*.0028, width=.0015+(i%4)*.00035,base=vertices.length/3;
+    for(let row=0;row<=2;row++) {
+      const t=row/2,center=root.clone().addScaledVector(normal,length*t).addScaledVector(tangent,.006*t*t);
+      for(let corner=0;corner<3;corner++) {
+        const a=corner*2*Math.PI/3,r=width*(1-t)+.00012;
+        const q=center.clone().addScaledVector(tangent,Math.cos(a)*r).addScaledVector(side,Math.sin(a)*r);
+        vertices.push(q.x,q.y,q.z);
+      }
+    }
+    for(let row=0;row<2;row++)for(let corner=0;corner<3;corner++) {
+      const a=base+row*3+corner,b=base+row*3+(corner+1)%3;
+      faces.push(a,b,a+3,b,b+3,a+3);
+    }
   }
   const hairs=new THREE.BufferGeometry();hairs.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  hairs.computeVertexNormals();b.add(hairs,[0,0,0],[1,1,1],'#b29a7e');hairs.dispose();
+  hairs.setIndex(faces);hairs.computeVertexNormals();b.add(hairs,[0,0,0],[1,1,1],'#b29a7e');hairs.dispose();
+
 }
 
 function butterflyAnatomy(b,code) {

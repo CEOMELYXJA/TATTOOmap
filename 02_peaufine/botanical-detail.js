@@ -3,22 +3,26 @@ const touchDetail=typeof globalThis.matchMedia==='function' && globalThis.matchM
 
 // Rounded, genuinely three-dimensional petal shells. Three short bands allow
 // a soft colour transition without a texture, transparent card or extra draw.
-function petalPoint(t,u,variation,back=false) {
-  const phase=variation*1.71;
-    const sinT=Math.sin(Math.PI*t);
-    const width=Math.pow(Math.max(0,sinT),.68)*(.84+.16*t);
-    // Small asymmetries, a curled lip and shallow lengthwise ribs turn each
-    // petal into a gently irregular sculpted shell rather than a flat fan.
-    const skew=.025*Math.sin(t*Math.PI)*Math.sin(phase+t*2.4);
-    const ripple=.022*Math.pow(t,2.8)*Math.sin(u*7.2+phase);
-    const bowl=(1-u*u)*sinT;
-    const ribs=.009*Math.cos(u*12+phase)*sinT*(1-u*u);
-    const shell=(back?-.020:.020)*sinT*(1-u*u);
-    return new THREE.Vector3(u*width+skew,t,.12*sinT+.13*t*t+.075*bowl+ripple+ribs+shell);
+function petalPoint(t,u,variation,back=false,kind='flower') {
+  const phase=variation*1.71,sinT=Math.sin(Math.PI*t);
+  const rounded=kind==='blossom',lotus=kind==='lotus',sunflower=kind==='sunflower';
+  // Cherry blossoms have broad, gently notched tips; lotus and sunflower
+  // petals taper, while mixed flowers remain broad and softly rounded.
+  const width=rounded?Math.pow(Math.sin(Math.PI*t*.5),.72):
+    Math.pow(Math.max(0,sinT),lotus?.78:sunflower?.76:.58)*(.84+.16*t);
+  const skew=.025*sinT*Math.sin(phase+t*2.4);
+  const ripple=(rounded?.012:.022)*Math.pow(t,2.8)*Math.sin(u*7.2+phase);
+  const bowl=(1-u*u)*sinT;
+  const ribs=.009*Math.cos(u*12+phase)*sinT*(1-u*u);
+  const shell=(back?-.020:.020)*(rounded?width:sinT)*(1-u*u);
+  const tip=rounded?-.13*u*u*Math.pow(t,4)-.035*Math.exp(-u*u*34)*Math.pow(t,12):0;
+  const curl=(lotus?.19:.13)*t*t;
+  return new THREE.Vector3(u*width+skew,t+tip,.12*sinT+curl+.075*bowl+ripple+ribs+shell);
 }
-function makePetalBand(from,to,variation) {
+
+function makePetalBand(from,to,variation,kind) {
   const vertices=[], normals=[], indices=[], rows=touchDetail?5:8, columns=touchDetail?8:14;
-  const point=(t,u,back)=>petalPoint(t,u,variation,back);
+  const point=(t,u,back)=>petalPoint(t,u,variation,back,kind);
   for(let back=0;back<2;back++) for(let row=0;row<=rows;row++) {
     const t=from+(to-from)*row/rows;
     for(let col=0;col<=columns;col++) {
@@ -38,14 +42,24 @@ function makePetalBand(from,to,variation) {
     if(back) indices.push(a,a+1,b,a+1,b+1,b);
     else indices.push(a,b,a+1,a+1,b,b+1);
   }
+  // Join the two sculpted surfaces along the rounded tip and edges.
+  for(let row=0;row<rows;row++)for(const col of [0,columns]){
+    const a=row*(columns+1)+col,b=a+columns+1;
+    indices.push(a,b,a+layer,b,b+layer,a+layer);
+  }
+  if(to===1)for(let col=0;col<columns;col++){
+    const a=rows*(columns+1)+col;indices.push(a,a+1,a+layer,a+1,a+layer+1,a+layer);
+  }
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
   geometry.setIndex(indices);return geometry;
 }
-const petalShapes=Array.from({length:4},(_,variation)=>[
-  makePetalBand(0,1/3,variation),makePetalBand(1/3,2/3,variation),makePetalBand(2/3,1,variation)
-]);
+const petalShapes=Object.fromEntries(['flower','blossom','sunflower','lotus'].map(kind=>[
+  kind,Array.from({length:4},(_,variation)=>[
+    makePetalBand(0,1/3,variation,kind),makePetalBand(1/3,2/3,variation,kind),makePetalBand(2/3,1,variation,kind)
+  ])
+]));
 
 // A folded leaf shell with a raised centre, built along local +Y.
 function leafPoint(t,u,back=false) {
@@ -125,7 +139,8 @@ function shadedPetal(b,geometry,origin,size,rotation,base,tip,shift) {
   const p=geometry.attributes.position,ix=geometry.index;
   for(let i=0;i<ix.count;i++) {
     const n=ix.getX(i),t=THREE.MathUtils.clamp(p.getY(n),0,1),u=p.getX(n);
-    const blend=THREE.MathUtils.clamp(.09+t*.35+shift+.018*Math.sin(u*12+t*7),0,.72);
+    const vein=Math.exp(-u*u*18)*Math.sin(Math.PI*t)*.025;
+    const blend=THREE.MathUtils.clamp(.09+t*.35+shift+.018*Math.sin(u*12+t*7)+vein,0,.72);
     shade.copy(a).lerp(c,blend);const j=first+i*3;
     b.colors[j]=shade.r;b.colors[j+1]=shade.g;b.colors[j+2]=shade.b;
   }
@@ -135,7 +150,16 @@ function leaf(b,start,end,width,color) {
   const a=new THREE.Vector3(...start),z=new THREE.Vector3(...end),direction=z.clone().sub(a),len=direction.length();
   if(len<.001)return;
   const q=new THREE.Quaternion().setFromUnitVectors(UP,direction.normalize());
+  const first=b.colors.length;
   b.add(leafGeometry,start,[width,len,width*.65],color,[0,0,0],q);
+  const leafBase=new THREE.Color(color),leafLight=new THREE.Color(mix(color,'#d6dcba',.30)),shade=new THREE.Color();
+  const positions=leafGeometry.attributes.position,index=leafGeometry.index;
+  for(let i=0;i<index.count;i++){
+    const n=index.getX(i),t=positions.getY(n),u=positions.getX(n);
+    const sunlight=THREE.MathUtils.clamp(.06+.17*t+.035*Math.sin(t*13+u*5),0,.3);
+    shade.copy(leafBase).lerp(leafLight,sunlight);const j=first+i*3;
+    b.colors[j]=shade.r;b.colors[j+1]=shade.g;b.colors[j+2]=shade.b;
+  }
   // Follow the curved shell in its own frame so the raised veins stay on the
   // leaf when it tilts in any direction. Small palm leaflets stay lightweight.
   const point=(t,u)=>{
@@ -199,6 +223,13 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
   const tip=shape.tip || (rose?'#e48991':sun?'#f2c05d':lotus?'#f2c8cf':'#eed0cf');
   const layers=shape.layers || (rose?3:lotus?3:sun?2:1);
   const count=shape.petals || (rose?10:sun?17:lotus?10:small?5:7);
+  const kind=lotus?'lotus':sun?'sunflower':small?'blossom':'flower';
+  // Curved sepals connect every bloom to its stalk, including non-roses.
+  const sepal=shape.blackwork?'#777a74':'#607d54';
+  for(let i=0;i<(sun?7:5);i++){
+    const a=i*Math.PI*2/(sun?7:5);
+    b.add(leafGeometry,[x,y,z-.09*scale],[(sun?.045:.06)*scale,(sun?.31:.24)*scale,.04*scale],sepal,[.23,0,-a]);
+  }
   for(let layer=0;layer<layers;layer++) {
     const n=Math.max(4,count-layer*(rose?2:1));
     const spread=(rose?.13:lotus?.12:.10)*scale*(1-layer*.15);
@@ -209,16 +240,16 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
       const origin=[x+Math.sin(angle)*spread,y+Math.cos(angle)*spread*.82,z+layer*.045*scale];
       const rotation=[-.24-layer*.13+(rand()-.5)*.10,Math.sin(angle)*.12+(rand()-.5)*.08,-angle];
       const sizes=[width*(.94+rand()*.12),length*(.91+rand()*.18),scale*(.60+rand()*.10)];
-      const shapeIndex=Math.floor(rand()*petalShapes.length), variation=(rand()-.5)*.08;
+      const shapeIndex=Math.floor(rand()*petalShapes[kind].length), variation=(rand()-.5)*.08;
       for(let band=0;band<3;band++)
-        shadedPetal(b,petalShapes[shapeIndex][band],origin,sizes,rotation,base,tip,variation);
+        shadedPetal(b,petalShapes[kind][shapeIndex][band],origin,sizes,rotation,base,tip,variation);
       // Trace the actual curved shell, in its own frame, rather than drawing
       // straight lines in world space that can float above tilted petals.
       if(i%2===0 && scale>.38){
         const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation));
         const offset=new THREE.Vector3(...origin),size=new THREE.Vector3(...sizes);
         const rib=(u,t)=>{
-          const p=petalPoint(t,u,shapeIndex).multiply(size);p.z+=.003*scale;
+          const p=petalPoint(t,u,shapeIndex,false,kind).multiply(size);p.z+=.003*scale;
           return p.applyQuaternion(q).add(offset).toArray();
         };
         const veins=touchDetail?[0]:[-.38,0,.38];
@@ -230,9 +261,10 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
   const center=shape.blackwork?'#87827d':sun?'#704d2e':rose?mix(base,tip,.18):'#be9d64';
   b.ball([x,y+.015*scale,z+.12*scale],[scale*(sun?.20:.10),scale*(sun?.18:.095),.11*scale],center);
   if(!rose){
-    const num=sun?(touchDetail?64:104):12;
+    const num=sun?(touchDetail?64:104):lotus?15:small?10:12;
     for(let i=0;i<num;i++){
-      const a=i*2.399963,r=(sun?.168*Math.sqrt((i+.5)/num):.019*Math.sqrt(i))*scale;
+      const a=i*2.399963+(sun?0:(rand()-.5)*.16);
+      const r=(sun?.168*Math.sqrt((i+.5)/num):(lotus?.082:.060)*Math.sqrt((i+.5)/num))*scale;
       const sx=x+Math.cos(a)*r,sy=y+Math.sin(a)*r*.85;
       if(sun){
         // A convex, densely packed seed head; the relief follows the disc.
@@ -241,8 +273,15 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
         b.add(antherGeometry,[sx,sy+.015*scale,z+depth*scale],
           [.013*scale,.013*scale,.009*scale],seed);
       } else {
-        b.rod([sx,sy,z+.14*scale],[sx,sy+.045*scale,z+.19*scale],.004*scale,.003*scale,center);
-        b.add(antherGeometry,[sx,sy+.045*scale,z+.19*scale],[.012*scale,.012*scale,.012*scale],mix(center,'#e9d29b',.5));
+        // Splayed filaments and individual pollen tips follow each bloom's
+        // cup; their proportions differ for lotus, blossom and mixed flowers.
+        const reach=(lotus?.025:.018)*scale, length=(lotus?.115:small?.070:.085)*scale;
+        const tipX=sx+Math.cos(a)*reach,tipY=sy+Math.sin(a)*reach;
+        const tipZ=z+.14*scale+length*(.88+rand()*.24);
+        const filament=shape.blackwork?'#a5a09a':mix(center,'#e4d5a5',.45);
+        const pollen=shape.blackwork?'#c0bbb4':lotus?'#e8bd70':mix(center,'#e9d29b',.58);
+        b.rod([sx,sy,z+.14*scale],[tipX,tipY,tipZ],.004*scale,.0025*scale,filament);
+        b.add(antherGeometry,[tipX,tipY,tipZ],[.012*scale,.012*scale,.009*scale],pollen);
       }
     }
   }

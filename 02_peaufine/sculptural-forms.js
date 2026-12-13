@@ -37,11 +37,13 @@ function lipsGeometry() {
     const start=(lip*2+back)*layer,sign=lip?-1:1;
     for(let row=0;row<=rows;row++) for(let col=0;col<=columns;col++){
       const v=row/rows,u=col/columns*2-1,envelope=Math.pow(Math.max(0,1-u*u),.68);
-      const seam=1+.025*Math.cos(u*Math.PI*.5);
+      // The upper and lower surfaces part at the centre, exposing the
+      // recessed mouth and teeth rather than overlapping as a closed mask.
+      const seam=1+sign*.095*envelope+.012*Math.cos(u*Math.PI*.5);
       const bow=lip?(.94+.06*Math.cos(u*Math.PI)):(.88+.12*Math.cos(u*Math.PI*2));
       const y=seam+sign*(lip?.33:.29)*bow*envelope*v;
       // Very fine creases follow the lip curvature without separate lines.
-      const folds=1+.024*Math.cos(u*39+lip*.8)*Math.sin(Math.PI*v);
+      const folds=1+(.018*Math.cos(u*39+lip*.8)+.009*Math.sin(u*73-v*3))*Math.sin(Math.PI*v);
       const depth=.095+(back?-1:1)*.17*Math.sin(Math.PI*v)*envelope*folds;
       positions.push(u*.98,y,depth);
       if(row<rows&&col<columns){

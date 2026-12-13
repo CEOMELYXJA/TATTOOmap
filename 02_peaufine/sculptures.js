@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-10';
-import { sculptHeart, sculptLips, sculptPlaneWings } from './sculptural-forms.js?v=volume-2';
+import { sculptHeart, sculptLips, sculptPlaneWings } from './sculptural-forms.js?v=volume-3';
 
 // Three-dimensional ornaments for tattoos with symbolic, human or object motifs.
 // Coordinates are local to a motif, facing +Z. The shared builder batches the pieces.
@@ -163,6 +163,20 @@ const smallBoneSphere=new THREE.SphereGeometry(1,10,8);
 const smallBoneRod=new THREE.CylinderGeometry(1,1,1,6,1);
 
 function heart(b,seed,workId) {
+  if(workId==='wix-upload-2024-008') {
+    // The photographed rose is accompanied by two overlapping calligraphic
+    // heart outlines, not a filled red emblem. The strokes remain sculptural.
+    for(const [x,y,s,tilt] of [[-.32,1.16,.63,.18],[.33,.82,.54,-.20]]) {
+      const c=Math.cos(tilt),sine=Math.sin(tilt),points=[];
+      for(let i=0;i<=72;i++) {
+        const a=i*tau/72,u=.0625*16*Math.sin(a)**3,
+          v=.0625*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a));
+        points.push([x+s*(u*c-v*sine),y+s*(u*sine+v*c),.035*Math.sin(a)]);
+      }
+      b.path(points,.025,'#575251');
+    }
+    return;
+  }
   const first=b.colors.length;
   sculptHeart(b,coral);
   if(workId==='wix-upload-2026-040') {
@@ -379,6 +393,11 @@ function eye(b,seed,workId) {
   b.path([[-.93,1,0],[-.5,1.42,.1],[.12,1.51,.18],[.63,1.3,.08],[.96,1,0],[.28,.73,.1],[-.36,.74,.1],[-.93,1,0]],.075,brass);
   b.ball([0,1.1,.12],[.34,.29,.15],'#d0c5b5');
   b.ball([0,1.10,.25],[.20,.20,.045],'#8c827a');
+  b.ring([0,1.10,.294],.185,.010,'#4c4647');
+  for(let i=0;i<16;i++) {
+    const a=i*tau/16,x=Math.cos(a),y=Math.sin(a);
+    b.rod([x*.12,1.10+y*.12,.294],[x*.17,1.10+y*.17,.29],.003,.003,'#b9afa3');
+  }
   b.ball([0,1.10,.288],[.095,.13,.035],ink);
   b.ball([-.035,1.16,.318],[.025,.032,.01],pale);
   b.path([[-.90,1.31,.04],[-.42,1.56,.10],[.08,1.65,.12],[.52,1.48,.07],[.93,1.18,.02]],.035,ink);
