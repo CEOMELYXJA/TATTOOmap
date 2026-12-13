@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOrganicBody } from './animal-detail.js?v=organic-10';
+import { addOrganicBody } from './animal-detail.js?v=organic-11';
 // Volumetric interpretations of subjects identified in the 2024 archive.
 // Built with the shared geometry batcher so identical motifs can be reused.
 const ink = 0x29292c;
@@ -76,7 +76,7 @@ function featherGeometry() {
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
-const feather=featherGeometry(),suckerRim=new THREE.TorusGeometry(1,.23,6,14),up=new THREE.Vector3(0,1,0),zero=[0,0,0];
+const feather=featherGeometry(),suckerRim=new THREE.TorusGeometry(1,.23,6,14),follicle=new THREE.SphereGeometry(1,8,6),up=new THREE.Vector3(0,1,0),zero=[0,0,0];
 function taperedTube(b,points,base,tip,color) {
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
   const steps=Math.max(24,points.length*5),sides=8,frames=curve.computeFrenetFrames(steps,false);
@@ -454,7 +454,17 @@ function lioness(b) {
     b.ball([side*.50,1.8,.11],[.11,.14,.055],coat);
     b.ball([side*.27,1.43,.39],[.16,.085,.06],shadow,[0,0,-side*.2]);
     b.ball([side*.27,1.44,.44],[.066,.045,.025],ink);
-    for(let i=0;i<3;i++) b.path([[side*.28,.99-i*.055,.53],[side*.56,.97-i*.07,.58],[side*.78,.98-i*.08,.52]],.008,ink);
+    // Tapered whiskers and their follicles follow the muzzle rather than
+    // forming identical straight lines, echoing the photographed lioness.
+    for(let row=0;row<3;row++)for(let col=0;col<3;col++) {
+      const x=side*(.15+col*.065),y=1.075-row*.055;
+      b.add(follicle,[x,y,.525],[.008,.008,.004],shadow);
+    }
+    for(let i=0;i<5;i++) {
+      const y=1.03-i*.052;
+      taperedTube(b,[[side*.19,y,.54],[side*.38,y+.015,.575],[side*.64,y+.025-i*.012,.57],
+        [side*(.82+i*.025),y+.02-i*.025,.51]],.0065,.0012,i%2?0xd4cfc4:0x77716a);
+    }
     b.path([[side*.12,1.67,.40],[side*.32,1.61,.38],[side*.46,1.55,.27]],.026,shadow);
   }
   b.ball([0,1.12,.57],[.16,.11,.075],ink);
@@ -503,34 +513,97 @@ function elk(b) {
   taperedTube(b,[[.59,1.58,0],[.68,1.34,0],[.71,1.15,0]],.10,.012,coat);
 }
 
+// Rounded, closed ear shells and sculpted fabric surfaces are shared by the
+// Anubis artwork. Their curvature and banding live in the geometry/colour
+// batch, so there are no extra draw calls, images or separate stiff panels.
+function jackalEar() {
+  const p=[],idx=[],rows=20,cols=12,layer=(rows+1)*(cols+1);
+  for(let face=0;face<2;face++)for(let r=0;r<=rows;r++){
+    const t=r/rows,width=(.38*Math.pow(1-t,.78)+.015)*(1+.10*Math.sin(Math.PI*t));
+    for(let c=0;c<=cols;c++){
+      const u=2*c/cols-1;
+      p.push(u*width,t,.09*Math.sin(Math.PI*t)*(1-u*u)+(face?-.035:.035)*(1-.6*t));
+    }
+  }
+  for(let face=0;face<2;face++)for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const a=face*layer+r*(cols+1)+c,b=a+cols+1;
+    if(face)idx.push(a,a+1,b,a+1,b+1,b);else idx.push(a,b,a+1,a+1,b,b+1);
+  }
+  for(let r=0;r<rows;r++)for(const c of [0,cols]){
+    const a=r*(cols+1)+c,b=a+cols+1;idx.push(a,b,a+layer,b,b+layer,a+layer);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+}
+const jackalEarShape=jackalEar();
+function anubisFabric(side,collar=false) {
+  const p=[],uv=[],idx=[],rows=24,cols=14,layer=(rows+1)*(cols+1);
+  for(let face=0;face<2;face++)for(let r=0;r<=rows;r++){
+    const t=r/rows;
+    for(let c=0;c<=cols;c++){
+      const u=2*c/cols-1;
+      const folds=.012*Math.cos(u*Math.PI*3.5)*(1-u*u)+.006*Math.sin(t*Math.PI*12);
+      if(collar){
+        const width=.42+.32*t;
+        p.push(u*width,1.06-.43*t-.22*(1-u*u),.08+.18*(1-u*u)+folds+(face?-.035:.035));
+      } else {
+        const width=.12+.07*t,centre=.37+.32*t;
+        p.push(side*(centre+u*width),1.69-1.29*t,.04+.10*(1-u*u)+folds+(face?-.035:.035));
+      }
+      uv.push(t,(u+1)*.5);
+    }
+  }
+  for(let face=0;face<2;face++)for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const a=face*layer+r*(cols+1)+c,b=a+cols+1,reverse=(face===1)!==(side===-1);
+    if(reverse)idx.push(a,a+1,b,a+1,b+1,b);else idx.push(a,b,a+1,a+1,b,b+1);
+  }
+  for(let r=0;r<rows;r++)for(const c of [0,cols]){
+    const a=r*(cols+1)+c,b=a+cols+1;idx.push(a,b,a+layer,b,b+layer,a+layer);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+const anubisPanels=[anubisFabric(-1),anubisFabric(1)],anubisCollar=anubisFabric(0,true);
+function addAnubisFabric(b,geo,base,dark) {
+  const first=b.colors.length;b.add(geo,zero,[1,1,1],base);
+  const uv=geo.attributes.uv,idx=geo.index,a=new THREE.Color(base),z=new THREE.Color(dark),c=new THREE.Color();
+  for(let i=0;i<idx.count;i++){
+    const j=idx.getX(i),t=uv.getX(j),u=uv.getY(j);
+    const stripe=THREE.MathUtils.smoothstep(Math.sin(t*Math.PI*12),-.22,.22);
+    const shade=.10+.11*Math.abs(u-.5)+stripe*.48;
+    c.copy(a).lerp(z,Math.min(.72,shade));const k=first+i*3;
+    b.colors[k]=c.r;b.colors[k+1]=c.g;b.colors[k+2]=c.b;
+  }
+}
+function jackalNose(){
+  const s=new THREE.Shape();s.moveTo(-.14,.06);s.quadraticCurveTo(0,.11,.14,.06);
+  s.quadraticCurveTo(.10,-.025,0,-.08);s.quadraticCurveTo(-.10,-.025,-.14,.06);
+  const g=new THREE.ExtrudeGeometry(s,{depth:.05,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:3,curveSegments:12});
+  g.computeVertexNormals();return g;
+}
+const jackalNoseShape=jackalNose();
 function anubis(b) {
   // Restrained black-and-grey treatment follows the photographed Anubis tattoo.
   const dark=0x34383a,mid=0x777574,light=0xb6b0a8;
   addOrganicBody('anubis','',b);
   for(const side of [-1,1]) {
-    // Three-dimensional upright ear shells with inset inner surfaces.
-    b.add(feather,[side*.22,1.80,-.01],[.18,.76,.14],dark,[0,0,-side*.12]);
-    b.add(feather,[side*.24,1.91,.075],[.085,.52,.035],mid,[0,0,-side*.12]);
-    b.path([[side*.10,1.87,.27],[side*.23,1.91,.29],[side*.38,1.79,.23]],.024,light);
+    // Upright closed ear volumes taper naturally; the inset retains depth.
+    b.add(jackalEarShape,[side*.22,1.80,-.01],[.48,.76,.75],dark,[0,0,-side*.12]);
+    b.add(jackalEarShape,[side*.24,1.91,.075],[.23,.52,.30],mid,[0,0,-side*.12]);
+    b.path([[side*.10,1.87,.27],[side*.23,1.91,.29],[side*.38,1.79,.23]],.012,mid);
     b.ball([side*.22,1.67,.30],[.12,.055,.038],mid,[0,0,-side*.13]);
     b.ball([side*.23,1.68,.33],[.047,.031,.022],ink);
     b.ball([side*.245,1.69,.349],[.012,.009,.005],0xe7e1d6);
-    // Curved hanging headdress with engraved alternating bands.
-    taperedTube(b,[[side*.38,1.65,-.02],[side*.52,1.35,.01],[side*.58,.94,.05],[side*.69,.46,.08]],.13,.105,mid);
-    for(let i=0;i<5;i++) {
-      const y=1.46-i*.19,x=side*(.46+i*.043);
-      b.path([[x-side*.105,y,.105],[x,y-.015,.14],[x+side*.10,y,.105]],.018,dark);
-    }
-    b.path([[side*.12,1.70,.35],[side*.19,1.49,.42],[side*.12,1.36,.54]],.014,light);
+    // Continuous curved headdress with raised folds and shaded textile bands.
+    addAnubisFabric(b,anubisPanels[side<0?0:1],mid,dark);
+    b.path([[side*.12,1.70,.35],[side*.19,1.49,.42],[side*.12,1.36,.54]],.008,mid);
   }
-  b.ball([0,1.34,.72],[.14,.10,.08],ink);
-  b.path([[-.17,1.18,.58],[0,1.12,.63],[.17,1.18,.58]],.012,light);
-  // Sculpted collar layers remain curved around the bust, not a flat plaque.
-  for(let i=0;i<4;i++) {
-    const r=.42+i*.095,y=1.06-i*.12;
-    b.path([[-r,y,.08],[-r*.62,y-.15,.19],[0,y-.24,.26],[r*.62,y-.15,.19],[r,y,.08]],.055,i%2?dark:mid);
-  }
-  b.path([[-.08,1.81,.29],[0,1.93,.30],[.08,1.81,.29],[0,1.73,.33],[-.08,1.81,.29]],.014,light);
+  b.add(jackalNoseShape,[0,1.34,.65],[1,1,1],ink);
+  for(const side of [-1,1])b.ball([side*.065,1.355,.726],[.022,.012,.008],0x222426);
+  b.path([[-.17,1.18,.58],[0,1.12,.63],[.17,1.18,.58]],.007,mid);
+  // Curving, closed collar replaces disconnected cylindrical stripes.
+  addAnubisFabric(b,anubisCollar,mid,dark);
+  b.path([[-.08,1.81,.29],[0,1.93,.30],[.08,1.81,.29],[0,1.73,.33],[-.08,1.81,.29]],.010,mid);
 }
 
 function windmill(b) {

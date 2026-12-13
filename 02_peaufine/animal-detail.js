@@ -37,11 +37,15 @@ function organicGeometry(kind) {
   const shapes=kind==='limb-front' ? [
     [0,0,0,.225,.43,.19],[.005,-.31,0,.155,.34,.15],
     [.015,-.60,0,.125,.27,.125],[-.01,-.83,0,.105,.21,.11],
-    [.08,-.99,0,.21,.12,.136]
+    [.07,-.99,0,.19,.115,.13],[.22,-.99,-.092,.075,.075,.038],
+    [.23,-.99,-.031,.080,.077,.038],[.23,-.99,.031,.080,.077,.038],
+    [.22,-.99,.092,.075,.075,.038]
   ] : kind==='limb-back' ? [
     [0,0,0,.225,.43,.19],[-.095,-.30,0,.16,.35,.15],
     [-.17,-.56,0,.13,.26,.125],[-.09,-.80,0,.11,.23,.11],
-    [.08,-.99,0,.21,.12,.136]
+    [.07,-.99,0,.19,.115,.13],[.22,-.99,-.092,.075,.075,.038],
+    [.23,-.99,-.031,.080,.077,.038],[.23,-.99,.031,.080,.077,.038],
+    [.22,-.99,.092,.075,.075,.038]
   ] : kind==='bird' || kind==='raptor' || kind==='dragon' || kind==='owl' ? [
     [0,1.62,0,.32,.36,.68],[0,1.78,.50,kind==='owl'?.42:.28,kind==='owl'?.38:.29,.32]
   ] : kind==='butterfly' ? [
@@ -90,7 +94,7 @@ function organicGeometry(kind) {
     [1.13,1.91,-.13,.20,.15,.16],[1.13,1.91,.13,.20,.15,.16],[1.18,1.87,0,.15,.13,.16]
   ];
   let bounds=[-1.48,.62,-.70,3.10,2.04,1.40,32,23,17];
-  if(kind==='limb-front' || kind==='limb-back') bounds=[-.46,-1.18,-.29,.94,1.70,.58,16,26,12];
+  if(kind==='limb-front' || kind==='limb-back') bounds=[-.46,-1.18,-.29,.94,1.70,.58,19,26,14];
   if(kind==='gorilla') bounds=[-1.20,.25,-.80,2.55,2.70,1.60,28,29,18];
   if(kind==='bear') bounds=[-.70,.05,-.55,1.40,1.80,1.10,22,27,18];
   if(kind==='mane') bounds=[-.18,.91,-.99,1.38,1.78,1.98,25,30,30];
@@ -116,7 +120,7 @@ function organicGeometry(kind) {
     for(const [cx,cy,cz,rx,ry,rz] of shapes) {
       const a=(x-cx)/rx,b=(y-cy)/ry,c=(z-cz)/rz;
       const next=(Math.sqrt(a*a+b*b+c*c)-1)*Math.min(rx,ry,rz);
-      const k=kind==='seahorse'?.075:kind.startsWith('limb-')?.09:.19,h=Math.max(k-Math.abs(d-next),0)/k;
+      const k=kind==='seahorse'?.075:kind.startsWith('limb-')?(y<-.88?.025:.09):.19,h=Math.max(k-Math.abs(d-next),0)/k;
       d=Math.min(d,next)-h*h*k*.25;
     }
     return d;
@@ -167,13 +171,55 @@ export function addOrganicLimb(back, color, b, {offset=origin, widthScale=1, foo
   const geometry=organicGeometry(back?'limb-back':'limb-front');
   const first=Array.isArray(b.colors)?b.colors.length:0;
   b.add(geometry,offset,[widthScale,1,widthScale],color);
-  if(!Array.isArray(b.colors) || footColor===color) return;
-  const p=geometry.attributes.position, base=new THREE.Color(color), foot=new THREE.Color(footColor), shade=new THREE.Color();
-  for(let i=0;i<p.count;i++) {
-    // Blend the paw into the leg, without a hard seam or extra mesh.
-    const blend=1-THREE.MathUtils.smoothstep(p.getY(i),-.99,-.75);
-    shade.copy(base).lerp(foot,blend);
-    const j=first+i*3;b.colors[j]=shade.r;b.colors[j+1]=shade.g;b.colors[j+2]=shade.b;
+  if(Array.isArray(b.colors) && footColor!==color) {
+    const p=geometry.attributes.position, base=new THREE.Color(color), foot=new THREE.Color(footColor), shade=new THREE.Color();
+    for(let i=0;i<p.count;i++) {
+      // Blend the paw into the leg, without a hard seam or extra mesh.
+      const blend=1-THREE.MathUtils.smoothstep(p.getY(i),-.99,-.75);
+      shade.copy(base).lerp(foot,blend);
+      const j=first+i*3;b.colors[j]=shade.r;b.colors[j+1]=shade.g;b.colors[j+2]=shade.b;
+    }
+  }
+  // Short hairs follow the true curved skin and share the original animated
+  // limb batch. The compact budget applies to each independently moving paw.
+  const surface=coatSurface(geometry),p=geometry.attributes.position,n=geometry.attributes.normal;
+  if(!surface.total)return;
+  const rnd=random(hash(`${back}:${color}:${widthScale}`)),positions=[],indices=[];
+  const count=touchDetail?20:34;
+  for(let attempt=0,accepted=0;attempt<count*6&&accepted<count;attempt++) {
+    const target=rnd()*surface.total;let low=0,high=surface.cumulative.length-1;
+    while(low<high){const mid=(low+high)>>1;if(surface.cumulative[mid]<target)low=mid+1;else high=mid;}
+    const i=surface.triangles[low],root=Math.sqrt(rnd()),v=rnd(),weights=[1-root,root*(1-v),root*v];
+    const point=new THREE.Vector3(),normal=new THREE.Vector3();
+    for(let k=0;k<3;k++){
+      point.addScaledVector(new THREE.Vector3().fromBufferAttribute(p,i+k),weights[k]);
+      normal.addScaledVector(new THREE.Vector3().fromBufferAttribute(n,i+k),weights[k]);
+    }
+    // Do not hide the sculpted toes under hair.
+    if(point.y<-.88)continue;
+    normal.normalize();accepted++;
+    const down=new THREE.Vector3(-.12,-1,.06*(rnd()-.5));down.addScaledVector(normal,-down.dot(normal));
+    if(down.lengthSq()<.001)down.set(1,0,0).cross(normal);
+    down.normalize().addScaledVector(normal,.18).normalize();
+    const side=new THREE.Vector3().crossVectors(down,normal).normalize();
+    const length=.035+rnd()*.035,width=.0014+rnd()*.0012,base=positions.length/3;
+    for(let row=0;row<=2;row++){
+      const t=row/2,centre=point.clone().addScaledVector(down,length*t).addScaledVector(normal,.002*t*t);
+      for(let corner=0;corner<3;corner++){
+        const a=corner*2*Math.PI/3,r=width*(1-t)+.0001;
+        const q=centre.clone().addScaledVector(side,Math.cos(a)*r).addScaledVector(normal,Math.sin(a)*r);
+        positions.push(q.x,q.y,q.z);
+      }
+    }
+    for(let row=0;row<2;row++)for(let corner=0;corner<3;corner++){
+      const a=base+row*3+corner,c=base+row*3+(corner+1)%3;indices.push(a,c,a+3,c,c+3,a+3);
+    }
+  }
+  if(positions.length){
+    const hair=new THREE.BufferGeometry();hair.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    hair.setIndex(indices);hair.computeVertexNormals();
+    const hairColour=new THREE.Color(color).lerp(new THREE.Color('#e2d2bd'),.12);
+    b.add(hair,offset,[widthScale,1,widthScale],hairColour);hair.dispose();
   }
 }
 
@@ -430,11 +476,9 @@ function furDetails(code,variant,b,workId) {
   // Keep the previous approximate triangle budget while using the continuous
   // body's true surface and a stable, tattoo-specific random seed.
   surfaceCoat(b,organicGeometry(kind),shade,seed,feline?590:dog?560:440,code);
-  if(code==='tiger'&&variant==='blackwork') sideEye(b,1.362,2.09,.294,'#aaa9a2',.85);
-  else if(code==='cat'&&variant!=='sleepy') sideEye(b,1.14,2.075,.388,variant==='black'?'#b4b3a7':'#b4bd72',.86,'slit');
-  else if(feline&&code!=='cat'&&variant!=='sleepy') sideEye(b,1.11,2.065,.377,'#b89151',1.08);
-  else if(dog) sideEye(b,.918,1.908,.329,'#80634a',.96);
-  else if(code==='gorilla') {
+  // Feline and canine builders already sculpt their own eyes. Adding a
+  // second pair at nearby coordinates caused overlapping, flickering eyes.
+  if(code==='gorilla') {
     sideEye(b,.79,2.29,.308,'#846e5a',.84);
     for(const side of [-1,1]){
       // Nostril and rounded lid details sit on the existing muzzle and brow.
@@ -449,7 +493,7 @@ function furDetails(code,variant,b,workId) {
       for(let i=0;i<3;i++)dot(b,[side*(.055+i*.027),1.22-i*.013,.366],[.004,.004,.003],'#9f7870');
     }
   }
-  else if(code==='elk') sideEye(b,.91,2.03,.266,'#95816b',.45);
+  // The elk builder also supplies its own eyes and highlights.
 }
 
 function featherDetail(part,code,variant) {
