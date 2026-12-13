@@ -10,7 +10,7 @@ import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behav
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
-} from './prototype-details.js?v=organic-22';
+} from './prototype-details.js?v=organic-23';
 
 // Each stationary body or animated limb is one draw, including all of its colours.
 // Recipes are baked once, then the geometry is shared between encounters.

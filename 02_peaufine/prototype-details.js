@@ -31,6 +31,27 @@ function bearNoseHeart() {
     bevelThickness:.004,bevelSegments:3,curveSegments:12});g.computeVertexNormals();return g;
 }
 const bearNoseHeartShape=bearNoseHeart();
+// A single rounded surface follows the lifted arm from its shoulder to the
+// paw. Building a small continuous tube is lighter than overlapping spheres.
+function bearRaisedArm(b,side,colour) {
+  const curve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side*.34,.72,.01),new THREE.Vector3(side*.41,.87,.05),
+    new THREE.Vector3(side*.43,1.02,.12),new THREE.Vector3(side*.30,1.10,.22)
+  ]),steps=28,sides=14,frames=curve.computeFrenetFrames(steps,false),p=[],idx=[];
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,at=curve.getPointAt(t),end=t>.83?Math.sqrt((1-t)/.17):1;
+    const radius=(.125+.065*Math.sin(Math.PI*t))*end;
+    for(let j=0;j<=sides;j++){
+      const a=j*Math.PI*2/sides,normal=frames.normals[i],binormal=frames.binormals[i];
+      p.push(at.x+radius*(normal.x*Math.cos(a)+binormal.x*Math.sin(a)),
+        at.y+radius*(normal.y*Math.cos(a)+binormal.y*Math.sin(a)),
+        at.z+radius*(normal.z*Math.cos(a)+binormal.z*Math.sin(a)));
+      if(i<steps&&j<sides){const k=i*(sides+1)+j;idx.push(k,k+sides+1,k+1,k+1,k+sides+1,k+sides+2);}
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setIndex(idx);g.computeVertexNormals();b.add(g,[0,0,0],[1,1,1],colour);g.dispose();
+}
 export function littleBear(b) {
   const peach = '#d99a5e', cream = '#ffe1a8', pink = '#ce767e';
   // Preserve the body's existing subtle fur tones while bringing its warm
@@ -46,12 +67,22 @@ export function littleBear(b) {
     b.ball([side*.33,1.63,.15],[.105,.108,.035],pink);
     b.ball([side*.15,1.33,.32],[.050,.061,.032],'#42333e');
     b.ball([side*.14,1.36,.34],[.012,.015,.009],'#fff5de');
-    b.ball([side*.40,.78,0],[.16,.29,.14],peach,[0,0,side*.37]);
+    // The raised paw stays part of the same smooth forearm surface.
+    bearRaisedArm(b,side,peach);
     b.ball([side*.26,.20,.11],[.21,.20,.22],peach);
   }
+  // Mouth, lower lip and tongue are dimensional surfaces set beneath the
+  // muzzle, preserving the heart-shaped nose and existing eye animations.
+  b.ball([0,1.087,.313],[.145,.105,.045],'#57383d');
+  b.ball([0,1.044,.352],[.056,.067,.024],'#cf747e');
+  b.path([[0,1.015,.375],[0,1.036,.378],[0,1.052,.378]],.004,'#9d5b65');
   b.ball([0,1.19,.31],[.17,.115,.07],cream);
   b.ball([0,1.25,.37],[.064,.047,.037],pink);
   b.add(bearNoseHeartShape,[0,1.25,.407],[1,1,1],'#9c555c');
+  // Short sculpted tufts echo the crown of hair in the reference image.
+  for(const [x,h] of [[-.075,.11],[0,.14],[.075,.10]]) {
+    b.path([[x,1.62,.06],[x+.022,1.69,.075],[x+.055,1.69+h*.45,.07]],.014,'#bd804a');
+  }
   // A small raised sun on the belly echoes the character's photographed
   // emblem. The colored dots stay present as three separate stitched accents.
   b.ball([0,.70,.316],[.14,.14,.025],'#d27e83');
