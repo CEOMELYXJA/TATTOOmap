@@ -83,15 +83,29 @@ function organicGeometry(kind) {
     [.45,1.45,0,.38,.41,.65],[.25,1.77,0,.28,.49,.61],
     [.52,1.51,-.51,.31,.38,.23],[.52,1.51,.51,.31,.38,.23]
   ] : kind==='dog' || kind==='pug' ? [
-    [0,1.28,0,.82,.49,.42],[.42,1.46,0,.48,.48,.40],[.67,1.82,0,.44,.45,.39],
+    // Ribcage, tucked abdomen and rounded haunch give the back and chest
+    // their own anatomical profiles while remaining one continuous skin.
+    [-.38,1.29,0,.49,.43,.37],[.17,1.32,0,.62,.51,.41],
+    [.44,1.35,0,.39,.49,.38],[.42,1.46,0,.48,.48,.40],[.67,1.82,0,.44,.45,.39],
     // The muzzle and lower jaw merge into the skull instead of reading
     // as separate spheres. Pugs retain a shorter muzzle than other dogs.
     [kind==='pug'?.92:1.01,1.74,0,kind==='pug'?.18:.32,.19,.245],
     [kind==='pug'?.91:1.01,1.64,0,kind==='pug'?.19:.28,.15,.22]
   ] : kind==='cat' ? [
-    [-.06,1.33,0,1.02,.51,.41],[.52,1.53,0,.53,.49,.42],[.91,1.99,0,.43,.43,.42],
+    [-.47,1.34,0,.54,.43,.37],[.10,1.31,0,.70,.47,.39],
+    [.47,1.46,0,.49,.51,.41],[.52,1.53,0,.53,.49,.42],[.91,1.99,0,.43,.43,.42],
     [1.16,1.90,-.125,.15,.13,.15],[1.16,1.90,.125,.15,.13,.15],
     [1.18,1.90,0,.15,.13,.19],[1.12,1.80,0,.19,.12,.19]
+  ] : kind==='lion' || kind==='cub' ? [
+    // Big cats have a fuller shoulder and a narrower waist than the small
+    // domestic cat. The cub retains a rounder abdomen and softer cheeks.
+    [-.48,1.33,0,.52,kind==='cub'?.47:.43,.37],
+    [.08,1.30,0,.71,kind==='cub'?.49:.46,.39],
+    [.43,1.43,0,.53,.55,.44],[.52,1.53,0,.53,.49,.42],
+    [.91,1.99,0,.43,.43,.42],
+    [1.13,1.91,-.13,kind==='cub'?.18:.20,.15,.16],
+    [1.13,1.91,.13,kind==='cub'?.18:.20,.15,.16],
+    [1.18,1.87,0,.15,.13,.16],[1.11,1.78,0,.20,.13,.19]
   ] : [
     [-.06,1.33,0,1.02,.51,.41],[.52,1.53,0,.53,.49,.42],[.91,1.99,0,.43,.43,.42],
     [1.13,1.91,-.13,.20,.15,.16],[1.13,1.91,.13,.20,.15,.16],
@@ -243,7 +257,8 @@ export function addOrganicBody(code,variant,b) {
     greyTiger?'#817f7c':tiger?'#ce8035':cat?(variant==='black'?'#35323c':
     variant==='sleepy'||variant==='cocotte'?'#898783':'#9d806a'):dog?(variant==='small-dog'?'#ab8365':'#99877e'):
     pug?'#c9af86':code==='lion'&&variant==='crowned'?'#89827c':'#bd965d';
-  const kind=greyTiger?'tiger-grey':dog?'dog':pug?'pug':cat?'cat':wingedInsect?'butterfly':
+  const kind=greyTiger?'tiger-grey':dog?'dog':pug?'pug':cat?'cat':
+    ['lion','cub'].includes(code)?code:wingedInsect?'butterfly':
     ['bird','raptor','dragon','owl','turtle','seahorse','jellyfish','elk','anubis','lioness','scorpion',
       'gorilla','bear','frog','octopus','fish','betta','anglerfish','swordfish'].includes(code)?code:'feline';
   const geometry=organicGeometry(kind), first=Array.isArray(b.colors)?b.colors.length:0;
@@ -475,8 +490,7 @@ function furDetails(code,variant,b,workId) {
   else if(code==='bear') { centre=[0,.66,0];radii=[.40,.48,.28];shade=['#cd906f','#e2a075','#f0b58b']; }
   else { centre=[-.13,1.15,0];radii=[.83,.48,.36];shade=['#676159','#817970','#928b80']; }
   const seed=hash(`${workId}:${code}:${variant}`);
-  const kind=code==='tiger'&&variant==='blackwork'?'tiger-grey':dog||code==='cat'?code:
-    feline?'feline':code;
+  const kind=code==='tiger'?(variant==='blackwork'?'tiger-grey':'feline'):code;
   // Keep the previous approximate triangle budget while using the continuous
   // body's true surface and a stable, tattoo-specific random seed.
   surfaceCoat(b,organicGeometry(kind),shade,seed,feline?590:dog?560:440,code);
