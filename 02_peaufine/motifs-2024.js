@@ -9,14 +9,18 @@ const bark = 0x524b40;
 const pine = 0x365348;
 
 // Shared curved geometry keeps the sculpted archive objects efficient.
-function loft(rings,segments=24) {
-  const positions=[], indices=[];
-  for(let i=0;i<rings.length;i++) {
-    const [z,width,centerY,height]=rings[i];
+function loft(rings,segments=32) {
+  // Smooth cross-sections keep the truck's original proportions while
+  // rounding the broad panels between the supplied profile stations.
+  const profile=new THREE.CatmullRomCurve3(rings.map(([z,w,y])=>new THREE.Vector3(z,w,y)));
+  const height=new THREE.CatmullRomCurve3(rings.map(([, , ,h])=>new THREE.Vector3(h,0,0)));
+  const rows=(rings.length-1)*4,positions=[],indices=[];
+  for(let i=0;i<=rows;i++) {
+    const t=i/rows,p=profile.getPoint(t),h=height.getPoint(t).x;
     for(let j=0;j<=segments;j++) {
       const angle=j*Math.PI*2/segments;
-      positions.push(Math.cos(angle)*width,centerY+Math.sin(angle)*height,z);
-      if(i<rings.length-1 && j<segments){
+      positions.push(Math.cos(angle)*p.y,p.z+Math.sin(angle)*h,p.x);
+      if(i<rows && j<segments){
         const a=i*(segments+1)+j,b=a+segments+1;
         indices.push(a,b,a+1,a+1,b,b+1);
       }
@@ -32,10 +36,26 @@ const truckHood=loft([[.12,.47,.63,.22],[.26,.54,.64,.25],[.95,.51,.65,.24],
 const wheelRing=new THREE.TorusGeometry(.22,.065,10,32);
 const wheelHub=new THREE.TorusGeometry(.105,.018,8,24);
 const millRoof=new THREE.ConeGeometry(.39,.34,24);
-const robeGeometry=new THREE.LatheGeometry([
-  new THREE.Vector2(.62,0),new THREE.Vector2(.60,.10),new THREE.Vector2(.54,.35),
-  new THREE.Vector2(.47,.65),new THREE.Vector2(.39,.99),new THREE.Vector2(.32,1.25)
-],24);
+// Curved cloth with shallow folds, modelled as one shaded 3D surface.
+function reaperRobe() {
+  const profile=new THREE.SplineCurve([
+    new THREE.Vector2(.62,0),new THREE.Vector2(.60,.10),new THREE.Vector2(.54,.35),
+    new THREE.Vector2(.47,.65),new THREE.Vector2(.39,.99),new THREE.Vector2(.32,1.25)
+  ]),positions=[],indices=[],rows=36,segments=48;
+  for(let i=0;i<=rows;i++) {
+    const t=i/rows,p=profile.getPoint(t);
+    for(let j=0;j<=segments;j++) {
+      const a=j*Math.PI*2/segments;
+      const fold=(.025+.028*(1-t))*Math.sin(a*7+.35*Math.sin(t*4));
+      const r=p.x+fold;
+      positions.push(Math.cos(a)*r,p.y,Math.sin(a)*r);
+      if(i<rows&&j<segments){const k=i*(segments+1)+j;indices.push(k,k+segments+1,k+1,k+1,k+segments+1,k+segments+2);}
+    }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const robeGeometry=reaperRobe();
 function gearGeometry() {
   const shape=new THREE.Shape(),teeth=16;
   for(let i=0;i<teeth*4;i++){
@@ -480,8 +500,11 @@ function reaper(b) {
   b.add(robeGeometry,[0,.20,-.12],[1,1,.60],robe);
   b.path([[-.24,1.33,.16],[-.34,.89,.20],[-.42,.29,.13]],.045,edge);
   b.path([[.23,1.32,.16],[.35,.84,.21],[.44,.26,.12]],.045,edge);
-  b.path([[-.25,1.28,0],[-.61,.97,.04],[-.79,1.17,.05]],.11,robe);
-  b.path([[.25,1.28,0],[.54,1.0,.06],[.67,1.18,.08]],.11,robe);
+  // Sculpted, tapered sleeves and cuffs retain the same arms and pose.
+  taperedTube(b,[[-.25,1.28,0],[-.45,1.13,.02],[-.61,.97,.04],[-.79,1.17,.05]],.14,.075,robe);
+  taperedTube(b,[[.25,1.28,0],[.42,1.13,.03],[.54,1.0,.06],[.67,1.18,.08]],.14,.075,robe);
+  b.path([[-.45,1.13,.095],[-.57,1.05,.12],[-.66,1.05,.12]],.012,edge);
+  b.path([[.40,1.14,.105],[.51,1.07,.14],[.59,1.08,.14]],.012,edge);
   b.rod([-.84,.12,.1],[-.67,2.18,.1],.055,.04,stone);
   b.add(scytheBlade,[-.67,2.17,.06],[1,1,1],silver);
   b.path([[-.67,2.17,.13],[-.23,2.35,.13],[.23,2.41,.13],[.68,2.32,.13],[1.09,2.12,.13]],.009,stone);
