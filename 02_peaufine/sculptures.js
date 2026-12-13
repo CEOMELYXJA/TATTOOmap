@@ -17,10 +17,28 @@ function roundedSolid(width,height,depth,radius) {
   shape.lineTo(x+width,y+height-r);shape.quadraticCurveTo(x+width,y+height,x+width-r,y+height);
   shape.lineTo(x+r,y+height);shape.quadraticCurveTo(x,y+height,x,y+height-r);
   shape.lineTo(x,y+r);shape.quadraticCurveTo(x,y,x+r,y);
-  const g=new THREE.ExtrudeGeometry(shape,{depth:depth*.82,bevelEnabled:true,bevelSegments:3,
-    bevelSize:Math.min(.025,r*.28),bevelThickness:depth*.09,curveSegments:8,steps:1});
+  const g=new THREE.ExtrudeGeometry(shape,{depth:depth*.82,bevelEnabled:true,bevelSegments:6,
+    bevelSize:Math.min(.025,r*.28),bevelThickness:depth*.09,curveSegments:14,steps:2});
   g.translate(0,0,-depth*.41);g.computeVertexNormals();return g;
 }
+// Shared restrained colour variation follows the sculpted solid's own surface;
+// the same helper is used by the cassette layers and the ornamental cross.
+function addCraftedSolid(b,geometry,position,base,light,shade) {
+  const first=b.colors.length;
+  b.add(geometry,position,[1,1,1],base);
+  const p=geometry.attributes.position,n=geometry.attributes.normal,index=geometry.index;
+  const count=index?index.count:p.count;
+  const color=new THREE.Color(),original=new THREE.Color(base),bright=new THREE.Color(light),dark=new THREE.Color(shade);
+  geometry.computeBoundingBox();
+  const box=geometry.boundingBox,height=Math.max(.001,box.max.y-box.min.y);
+  for(let i=0;i<count;i++) {
+    const j=index?index.getX(i):i,y=(p.getY(j)-box.min.y)/height;
+    const front=Math.max(0,n.getZ(j)),edge=1-Math.abs(n.getZ(j));
+    color.copy(original).lerp(bright,.035+front*(.035+.07*y)).lerp(dark,.05*edge);
+    const k=first+i*3;b.colors[k]=color.r;b.colors[k+1]=color.g;b.colors[k+2]=color.b;
+  }
+}
+
 const cassetteShell=roundedSolid(1.98,1.20,.38,.13);
 const cassetteInset=roundedSolid(1.67,.63,.055,.10);
 const cassetteLabel=roundedSolid(1.31,.24,.025,.035);
@@ -65,13 +83,18 @@ function helmetGuard(side) {
 }
 const helmetGuards=[helmetGuard(-1),helmetGuard(1)];
 function shipHullGeometry() {
-  const vertices=[],indices=[],sections=[[-1.06,.04,.30,.10],[-.90,.20,.32,.18],
-    [-.53,.30,.34,.22],[.20,.31,.34,.22],[.72,.22,.37,.19],[1.02,.04,.43,.10]],segments=24;
-  for(let i=0;i<sections.length;i++){
-    const [x,w,y,h]=sections[i];
+  const sections=[[-1.06,.04,.30,.10],[-.90,.20,.32,.18],
+    [-.53,.30,.34,.22],[.20,.31,.34,.22],[.72,.22,.37,.19],[1.02,.04,.43,.10]];
+  // Continuous profiles preserve the photographed ship's proportions while
+  // smoothing the long transitions between bow, hull and stern.
+  const profile=new THREE.CatmullRomCurve3(sections.map(([x,w,y])=>new THREE.Vector3(x,w,y)));
+  const height=new THREE.CatmullRomCurve3(sections.map(([, , ,h])=>new THREE.Vector3(h,0,0)));
+  const vertices=[],indices=[],segments=32,rows=30;
+  for(let i=0;i<=rows;i++){
+    const t=i/rows,p=profile.getPoint(t),h=height.getPoint(t).x;
     for(let j=0;j<=segments;j++){
-      const a=j*tau/segments;vertices.push(x,y+Math.sin(a)*h,Math.cos(a)*w);
-      if(i<sections.length-1&&j<segments){const k=i*(segments+1)+j;
+      const a=j*tau/segments;vertices.push(p.x,p.z+Math.sin(a)*h,Math.cos(a)*p.y);
+      if(i<rows&&j<segments){const k=i*(segments+1)+j;
         indices.push(k,k+1,k+segments+1,k+1,k+segments+2,k+segments+1);}
     }
   }
@@ -1112,9 +1135,9 @@ const sculptures = {
     // Three-dimensional shell, inset reels and a loose curved ribbon echo the
     // photographed cassette without turning it into a flat image.
     const body='#45434a',edge='#a5a0a0',label='#c6bdb1',dark='#24252a';
-    b.add(cassetteShell,[0,1.02,0],[1,1,1],body);
-    b.add(cassetteInset,[0,1.17,.215],[1,1,1],'#797777');
-    b.add(cassetteLabel,[0,.95,.257],[1,1,1],label);
+    addCraftedSolid(b,cassetteShell,[0,1.02,0],body,edge,dark);
+    addCraftedSolid(b,cassetteInset,[0,1.17,.215],'#797777',label,body);
+    addCraftedSolid(b,cassetteLabel,[0,.95,.257],label,'#e0d5c7','#857c76');
     for(const x of [-.48,.48]) {
       b.ball([x,1.22,.255],[.245,.245,.035],dark);
       b.ring([x,1.22,.294],.205,.023,edge);
@@ -1162,13 +1185,33 @@ const sculptures = {
     // The reference is a square-rigged sailing ship. The closed hull and
     // gently filled double-sided sails are dimensional from every side.
     const hull='#6f625b',sail='#d0c7b7',rig='#6e665f';
+    const hullStart=b.colors.length;
     b.add(shipHull,[0,0,0],[1,1,1],hull);
+    // Restrained, continuous wood tones vary on the curved surface itself.
+    const hp=shipHull.attributes.position,hi=shipHull.index;
+    const woodBase=new THREE.Color(hull),woodLight=new THREE.Color('#938175'),hullTone=new THREE.Color();
+    for(let i=0;i<hi.count;i++) {
+      const k=hi.getX(i),x=hp.getX(k),y=hp.getY(k),z=hp.getZ(k);
+      const grain=(.5+.5*Math.sin(y*70+Math.sin(x*5)*1.4+z*2))*.11;
+      hullTone.copy(woodBase).lerp(woodLight,.08+grain);
+      const c=hullStart+i*3;b.colors[c]=hullTone.r;b.colors[c+1]=hullTone.g;b.colors[c+2]=hullTone.b;
+    }
     b.path([[-.95,.46,.16],[-.50,.51,.29],[.24,.51,.30],[.79,.50,.16],[1,.43,.02]],.024,brass);
     for(const z of [-.23,.23])b.path([[-.77,.31,z],[-.35,.26,z],[.25,.26,z],[.72,.33,z]],.008,'#9b8775');
     for(const x of [-.39,.37]) {
       b.rod([x,.47,0],[x,2.24,0],.027,.015,rig);
       for(const [y,w,h] of [[.72,.78,.38],[1.17,.68,.34],[1.57,.57,.30],[1.91,.44,.23]]){
+        const first=b.colors.length;
         b.add(shipSail,[x,y,.025],[w,h,1],sail);
+        // Colour follows the fabric billow; both faces keep their own volume.
+        const p=shipSail.attributes.position,ix=shipSail.index;
+        const light=new THREE.Color(sail),shadow=new THREE.Color('#a99b8c'),tone=new THREE.Color();
+        for(let i=0;i<ix.count;i++) {
+          const k=ix.getX(i),u=Math.abs(p.getX(k))*2,v=p.getY(k);
+          const fold=.07+.10*u+.035*Math.sin(v*Math.PI*5)*Math.sin(v*Math.PI);
+          tone.copy(light).lerp(shadow,fold);
+          const c=first+i*3;b.colors[c]=tone.r;b.colors[c+1]=tone.g;b.colors[c+2]=tone.b;
+        }
         b.rod([x-w*.50,y+h,.025],[x+w*.50,y+h,.025],.012,.009,rig);
       }
       b.path([[x,2.24,-.01],[x-.34,.55,-.12],[x+.31,.55,-.12],[x,2.24,-.01]],.006,rig);
@@ -1180,8 +1223,8 @@ const sculptures = {
     // Rounded cross with open, curved terminals echoes the ornate photographed
     // piece behind the skull while keeping its original 3D placement.
     const body='#77716f',rim='#b8aea1',shade='#4a4547';
-    b.add(crossStem,[0,1,0],[1,1,1],body);
-    b.add(crossArms,[0,1.36,0],[1,1,1],body);
+    addCraftedSolid(b,crossStem,[0,1,0],body,rim,shade);
+    addCraftedSolid(b,crossArms,[0,1.36,0],body,rim,shade);
     for(const side of [-1,1]) {
       b.path([[side*.13,.17,.13],[side*.23,.12,.14],[side*.34,.18,.14],
         [side*.37,.27,.12],[side*.29,.30,.12]],.024,rim);
