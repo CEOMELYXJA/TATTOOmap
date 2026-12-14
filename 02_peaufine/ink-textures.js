@@ -1,0 +1,84 @@
+import * as THREE from 'three';
+
+// A fine second layer, separate from the eight base finishes. A motif inherits
+// its own texture, so a rose beside a skull retains the same delicate veins as
+// a freestanding flower. Unclassified and future ornaments get stippled ink.
+const accents=new Map();
+function assign(name,codes) {
+  for(const code of codes.split(' ')) accents.set(code,name);
+}
+assign('cashmere','tiger lion cub lioness cat dog pug gorilla bear elk anubis paw');
+
+const maps=new Map();
+const patterns={
+  cashmere:(u,v,n)=>.72*n(u+.032*n(u,v,6,3),v,56,6)+.28*n(u,v,31,4),
+  stipple:(u,v,n)=>.58*n(u,v,50,50)+.24*n(u,v,10,10)-.24*Math.max(0,n(u,v,25,25))**2
+};
+function hash(x,y) {
+  let h=Math.imul(x,73856093)^Math.imul(y,19349663);
+  h=Math.imul(h^(h>>>13),1274126177);
+  return ((h^(h>>>16))>>>0)/4294967296-.5;
+}
+function noise(u,v,w,h){
+  const x=(u+1)*w,y=(v+1)*h,i=Math.floor(x),j=Math.floor(y);
+  const a=i%w,b=j%h,c=(i+1)%w,d=(j+1)%h;
+  const sx=(x-i)**2*(3-2*(x-i)),sy=(y-j)**2*(3-2*(y-j));
+  return (1-sy)*((1-sx)*hash(a,b)+sx*hash(c,b))+sy*((1-sx)*hash(a,d)+sx*hash(c,d));
+}
+function texture(name) {
+  if(maps.has(name)) return maps.get(name);
+  const size=128, data=new Uint8Array(size*size);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++)
+    data[y*size+x]=THREE.MathUtils.clamp(Math.round(128+252*patterns[name](x/size,y/size,noise)),0,255);
+  const map=new THREE.DataTexture(data,size,size,THREE.RedFormat);
+  map.name='ink-'+name;
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;map.needsUpdate=true;maps.set(name,map);
+  return map;
+}
+
+const decorated=new WeakMap();
+function finish(base,name,projection) {
+  if(!base || !(base.isMeshStandardMaterial||base.isMeshBasicMaterial)) return base;
+  if(!decorated.has(base))decorated.set(base,new Map());
+  const variants=decorated.get(base),key=name+':'+projection;
+  if(variants.has(key))return variants.get(key);
+  const mat=base.clone(),atlas=texture(name);
+  const previousKey=base.customProgramCacheKey();
+  mat.userData.inkTexture=name;
+  mat.onBeforeCompile=function(shader,renderer){
+    // Retain any pre-existing wing animation and artist-authored PBR maps.
+    base.onBeforeCompile.call(this,shader,renderer);
+    shader.uniforms.inkPattern={value:atlas};
+    const uv=projection==='uv'?'uv*3.0':'vec2(position.x+.56*position.z,position.y-.43*position.z)*1.48';
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvInkCoord='+uv+';');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;\nuniform sampler2D inkPattern;')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float inkDetail=texture2D(inkPattern,vInkCoord).r-.5;
+        diffuseColor.rgb*=1.0+.39*inkDetail;`)
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor-.25*inkDetail,.04,1.0);`);
+  };
+  mat.customProgramCacheKey=()=>previousKey+'-ink-v1-'+projection;
+  variants.set(key,mat);return mat;
+}
+
+// Replacements arrive asynchronously at the pivot, or underneath the retained
+// pond for aquatic works. Listen only on those two roots, never the landscape.
+export function textureMotif(code,pivot,piece) {
+  const name=accents.get(code)||'stipple';
+  const apply=root=>root.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    const projection=mesh.geometry.attributes.uv?'uv':'local';
+    const decorate=m=>finish(m,name,projection);
+    mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
+  });
+  apply(piece);
+  const onAdd=event=>apply(event.child);
+  pivot.addEventListener('childadded',onAdd);
+  piece.addEventListener('childadded',onAdd);
+}

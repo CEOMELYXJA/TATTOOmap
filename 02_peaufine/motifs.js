@@ -13,6 +13,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
+import { textureMotif } from './ink-textures.js?v=1';
 import { fireMaterial } from './firelight.js?v=1';
 const tattooFire=fireMaterial(true);
 import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=1';
@@ -825,6 +826,7 @@ export function createMotif(work){
     if(!templates.has(key)) templates.set(key,makeTemplate(code,variant,identitySeed,work.id));
     const piece=templates.get(key).clone(), pivot=new THREE.Group();
     pivot.add(piece); group.add(pivot);
+    textureMotif(code,pivot,piece);
     if(i>0){
       const angle=(i-1)*2.40+.47;
       pivot.position.set(Math.cos(angle)*1.62,0,Math.sin(angle)*1.0+.45);
