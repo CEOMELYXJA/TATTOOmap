@@ -8,7 +8,9 @@ function assign(name,codes) {
   for(const code of codes.split(' ')) accents.set(code,name);
 }
 assign('cashmere','tiger lion cub lioness cat dog pug gorilla bear elk anubis paw');
+assign('barbs','bird owl raptor wings');
 assign('veins','rose flower blossom palm sunflower lotus forest');
+assign('nacre','seahorse fish betta swordfish anglerfish dragon snake turtle jellyfish');
 assign('ivory','skull reaper');
 assign('chased','compass mechanism scales helmet vehicle plane cassette');
 assign('silk','insect butterfly moth scorpion heart');
@@ -16,11 +18,13 @@ assign('silk','insect butterfly moth scorpion heart');
 const maps=new Map();
 const patterns={
   cashmere:(u,v,n)=>.72*n(u+.032*n(u,v,6,3),v,56,6)+.28*n(u,v,31,4),
+  barbs:(u,v,n)=>.55*n(u,v-.23*Math.abs(Math.sin(3*Math.PI*u)),7,51)+.30*n(u,v,32,17),
   veins:(u,v,n)=>{
     const rib=Math.abs(Math.sin(Math.PI*4*u+.28*Math.sin(v*6.283185)));
     const arc=Math.cos(2*Math.PI*(v*15-rib*.64)+n(u,v,6,9));
     return .36*Math.exp(-rib*rib*62)+.28*Math.max(0,arc)**6+.26*n(u,v,33,5)-.10;
   },
+  nacre:(u,v,n)=>.24*Math.sin(2*Math.PI*11*v+2.1*Math.cos(u*44*Math.PI)+n(u,v,6,7))+.32*n(u,v,18,11),
   ivory:(u,v,n)=>{
     const seam=n(u+.058*n(u,v,6,9),v,7,4);
     return .38*seam-.28*Math.exp(-seam*seam*480)+.31*n(u,v,34,34)+.06;
