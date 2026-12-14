@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skinFinish } from './skin-grain.js?v=1';
 import { tideFinish } from './tide-skin.js?v=1';
 import { keratinFinish } from './keratin.js?v=1';
 import { fitFace } from './animal-face.js?v=1';
@@ -66,11 +67,11 @@ function texture(name) {
 }
 
 const decorated=new WeakMap();
-function finish(base,name,projection,geometry,tide) {
+function finish(base,name,projection,geometry,tide,region) {
   if(/^Whisker|^Pad$|^Nose|^Teeth$|^Tongue$|^Claw$|^Beak$/.test(base?.name||''))return base;
   if(!base || !(base.isMeshStandardMaterial||base.isMeshBasicMaterial)) return base;
   if(!decorated.has(base))decorated.set(base,new Map());
-  const variants=decorated.get(base),key=name+':'+projection+':'+tide;
+  const variants=decorated.get(base),key=name+':'+projection+':'+tide+':'+region;
   if(variants.has(key))return variants.get(key);
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
@@ -108,6 +109,7 @@ function finish(base,name,projection,geometry,tide) {
   animalFinish(mat,geometry);
   keratinFinish(mat,name,projection);
   tideFinish(mat,tide);
+  skinFinish(mat,region);
   variants.set(key,mat);return mat;
 }
 
@@ -122,7 +124,10 @@ export function textureMotif(code,pivot,piece) {
     const projection=mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
       mesh.geometry.attributes.uv?'uv':'local';
     const tide=mesh.geometry.attributes.tidalArm?'octopus':code==='jellyfish'?'jellyfish':'';
-    const decorate=m=>finish(m,name,projection,mesh.geometry,tide);
+    const finishName=code==='gorilla'&&mesh.userData.motion==='ape-face'?'suede':name;
+    const region=code==='gorilla'?(mesh.userData.motion==='ape-face'?'ape':mesh.userData.motion?'knuckle':''):
+      code==='hand'?'hand':code==='face'||code==='lips'?'portrait':'';
+    const decorate=m=>finish(m,finishName,projection,mesh.geometry,tide,region);
     mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
     if(name==='cashmere')dressCoat(mesh,code);
   });

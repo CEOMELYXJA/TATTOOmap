@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mapSurface, markSurface, swimScales } from './keratin.js?v=1';
+import { buildSilverback, poseApe, rigApe } from './silverback.js?v=1';
 import { serpent } from './serpents.js?v=1';
 import { eagleCrest, birdFace } from './avian-relief.js?v=1';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
@@ -15,14 +16,14 @@ import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-26';
 import { mapArms } from './cephalopod.js?v=1';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-12';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-13';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { textureMotif } from './ink-textures.js?v=9';
+import { textureMotif } from './ink-textures.js?v=10';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=1';
 const tattooFire=fireMaterial(true);
@@ -103,10 +104,6 @@ class Batch {
     }
     return new THREE.Mesh(geometry,this.material);
   }
-}
-
-function leg(b,x,z,back,color,thickness=.16) {
-  addOrganicLimb(back,color,b,{offset:[x,1.12,z],widthScale:thickness/.16});
 }
 
 // Four separate pivots let the animal move its legs without duplicating the body.
@@ -319,29 +316,6 @@ function dog(b,part,pug,variant) {
   }
   b.ball([pug?1.15:1.38,1.82,0],[.075,.073,.12],ink);
   b.path(pug?[[-.68,1.40,0],[-.94,1.73,0],[-.74,1.92,.02],[-.61,1.74,.04]]:[[-.66,1.4,0],[-1.07,1.47,.04],[-1.36,1.76,.1]],.092,color);
-}
-
-function primateOrBear(b,gorilla) {
-  const fur=gorilla?'#44454b':'#d79778', cheeks=gorilla?'#605750':'#f1c6a2';
-  if(gorilla) addOrganicBody('gorilla','',b);
-  else {
-    b.ball([-.18,1.25,0],[.63,.79,.49],fur,[0,0,.26]);
-    b.ball([.16,1.88,0],[.57,.56,.62],fur);
-    b.ball([.53,2.18,0],[.42,.48,.415],fur);
-  }
-  b.ball([.83,2.07,0],[.24,.26,.29],cheeks);
-  b.ball([1.0,2.13,0],[.11,.085,.16],ink);
-  for (const s of [-1,1]){
-    leg(b,-.4,s*.30,true,fur,.215);
-    const z=s*.45;
-    b.ball([.24,1.76,z],[.34,.41,.27],fur);
-    b.rod([.29,1.71,z],[.56,1.09,z*1.15],.23,.17,fur);
-    b.rod([.56,1.09,z*1.15],[.80,.27,z],.205,.135,fur);
-    b.ball([.83,.17,z],[.23,.16,.17],cheeks);
-    b.ball([.37,gorilla?2.25:2.53,s*.34],[.13,.15,.10],fur);
-    b.ball([.79,2.29,s*.252],[.081,.079,.055],ink);
-    if (gorilla) b.ball([.73,2.37,s*.195],[.145,.081,.18],fur,[.18*s,0,0]);
-  }
 }
 
 // Closed, rounded feather volume. Its slightly arched spine and tapered edge
@@ -606,7 +580,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   switch(code){
     case 'tiger': case 'lion': case 'cub': case 'cat': feline(body,part,code,variant); break;
     case 'dog': case 'pug': dog(body,part,code==='pug',variant); break;
-    case 'gorilla': primateOrBear(body,true); break;
+    case 'gorilla': buildSilverback(body,part,materialFor); break;
     case 'bear': littleBear(body); break;
     case 'flame': buildSculpturalFlame(body); break;
     case 'heart':
@@ -650,7 +624,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   // The open rainbow has no solid surface to carry the generic heart glint.
   const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
   if (!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
-  if(!swimmers.has(code)&&!['face','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  if(!swimmers.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   if (variant === 'blackwork' || floralDesign.blackwork) {
@@ -669,6 +643,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   for(const {batch,motion,side,pos} of parts){
     const mesh=batch.mesh();
     if(motion==='veil-betta')mesh.material=swimMaterial(mesh.material);
+    if(motion.startsWith('ape-'))rigApe(mesh,motion);
     mesh.position.set(...pos); mesh.userData={motion,side}; root.add(mesh);
   }
   // These portraits span two material batches in the same modelling space.
@@ -694,6 +669,10 @@ function makeTemplate(code,variant,identitySeed,workId) {
     root.rotation.set(0,frame.yaw,frame.roll);
     root.scale.setScalar(scale);
     root.position.set(0,-frame.base*scale,0);
+    return root;
+  }
+  if(code==='gorilla'){
+    root.scale.setScalar(1.011);
     return root;
   }
   const box=new THREE.Box3().setFromObject(root), size=box.getSize(new THREE.Vector3());
@@ -898,6 +877,7 @@ export function createMotif(work){
   // The animated pivot already includes any flight height. Keep the aim
   // point relative to that pivot so a hovering bird is not counted twice.
   group.userData.focusHeight=primaryBounds.getCenter(new THREE.Vector3()).y-group.children[0].position.y;
+  if(models[0]==='gorilla')group.userData.focusHeight=1.889;
   const framing=framed?new THREE.Box3().setFromObject(group):primaryBounds;
   group.userData.viewExtent=framing.getSize(new THREE.Vector3());
   group.userData.animatedParts=animated;
@@ -945,6 +925,9 @@ export function animateMotif(group,time,visitorPosition){
       case 'falling-sand': obj.material.uniforms.time.value=time; break;
       case 'fish-body': obj.position.x=.12*Math.sin(t*1.1); obj.position.y=.07*Math.sin(t*1.5); break;
       case 'crest-wing': obj.rotation.z=p.side*Math.sin(t*1.67)*.058;break;
+      case 'ape-arm':case 'ape-leg':case 'ape-face':
+        poseApe(obj,p.motion,p.side,t,obj.parent.parent.userData.locomotion);
+        break;
       case 'fore-paddle':
         obj.rotation.x=p.side*(.036+.179*Math.sin(2.04*t));
         obj.rotation.y=p.side*(.11+.123*Math.cos(2.04*t));break;

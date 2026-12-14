@@ -184,12 +184,12 @@ export function animateAnimal(group,time,visitorPosition){
     state.rest=pose.rest;state.run=Math.max(0,Math.min(1,(state.speed-1.8)/2));
     state.travelled+=distance;
     const legLength=(pivot.children[0]?.scale.x||1)*pivot.scale.x;
-    const stride=resting.has(code)?1.17/(Math.max(.45,legLength)*(.28+.17*state.run)):code==='turtle'?3.2:2.05;
+    const stride=resting.has(code)?1.17/(Math.max(.45,legLength)*(.28+.17*state.run)):code==='gorilla'?Math.PI*2/(1.47*legLength):code==='turtle'?3.2:2.05;
     state.step+=distance*stride;
     pivot.position.x=c*dx-s*dz;pivot.position.z=s*dx+c*dz;
     const ground=group.userData.terrain?group.userData.terrain(worldX,worldZ)-group.position.y:0;
     const aquatic=swimming.has(code)||drifting.has(code);
-    const hop=code==='frog'?.21:code==='turtle'?.008:aquatic||winged.has(code)?0:.023+state.run*.058;
+    const hop=code==='frog'?.21:code==='gorilla'?.011:code==='turtle'?.008:aquatic||winged.has(code)?0:.023+state.run*.058;
     const proximity=visitorPosition?Math.max(0,1-Math.hypot(worldX-visitorPosition.x,worldZ-visitorPosition.z)/6):0;
     const float=winged.has(code)?(.12+proximity*.16)*Math.sin((t+seed+i)*1.4):aquatic?.04*Math.sin(t*1.13+seed):0;
     pivot.position.y=base.y+ground+float+hop*(1-state.rest)*Math.max(0,Math.sin(state.step))**2;
