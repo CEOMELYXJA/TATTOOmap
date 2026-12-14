@@ -10,6 +10,40 @@ export function addSculptedFace(batch, width, height, colour, options={}) {
   const beard=options.beardColour?new THREE.Color(options.beardColour):null;
   const base=new THREE.Color(colour),tone=new THREE.Color(),first=Array.isArray(batch.colors)?batch.colors.length:0;
   const gaussian=(x,y,cx,cy,sx,sy)=>Math.exp(-(((x-cx)/sx)**2)-(((y-cy)/sy)**2));
+  function facialRelief(x,y){
+    let relief=(beard?.12:.102)*gaussian(x,y,0,1.32,.10,.25)
+      +(beard?.13:.127)*gaussian(x,y,0,1.13,.09,.085);
+    relief+=.024*gaussian(x,y,0,.97,.21,.07)+.025*gaussian(x,y,0,.78,.25,.10);
+    // Bridge, nostril wings and the transition into the upper lip remain part
+    // of the skin surface instead of appearing as separate attached balls.
+    relief+=.020*gaussian(x,y,0,1.27,.075,.19);
+    relief-=.009*gaussian(x,y,0,1.045,.035,.055);
+    relief+=.014*gaussian(x,y,0,1.005,.16,.035);
+    for(const sign of [-1,1]) {
+      relief-=.045*gaussian(x,y,sign*.235,1.43,.14,.085);
+      relief+=.023*gaussian(x,y,sign*.26,1.20,.17,.15);
+      relief+=.022*gaussian(x,y,sign*.235,1.54,.16,.075);
+      relief+=(beard?.045:.024)*gaussian(x,y,sign*.075,1.105,.05,.045);
+      // Taper the edges of the orbit into the cheek and brow rather than
+      // leaving a circular depression around the separately modelled eyes.
+      relief+=.010*gaussian(x,y,sign*.235,1.48,.15,.045);
+      relief+=.008*gaussian(x,y,sign*.235,1.37,.13,.040);
+      relief+=.009*gaussian(x,y,sign*.31,1.25,.12,.13);
+      if(beard) relief-=.035*gaussian(x,y,sign*.10,1.07,.035,.028);
+    }
+    if(beard)for(const sign of [-1,1]){
+      relief+=.038*gaussian(x,y,sign*.325,1.20,.135,.143);
+      relief-=.029*gaussian(x,y,sign*.298,.99,.047,.058);
+    }
+    return relief;
+  }
+  function frontDepth(x,y){
+    let uy=(y-1.23)/height;
+    if(beard&&uy<-.76)uy=-.76+(uy+.76)/.9;
+    const taper=1-(beard?.15:.16)*Math.max(0,-uy);
+    const uz=Math.sqrt(Math.max(0,1-(x/(width*taper))**2-uy*uy));
+    return .015+.405*uz+uz**1.2*facialRelief(x,y);
+  }
   for(let i=0;i<a.count;i++) {
     const ux=a.getX(i),uy=a.getY(i),uz=a.getZ(i);
     const taper=beard?1-.15*Math.max(0,-uy):1-.16*Math.max(0,-uy);
@@ -20,29 +54,7 @@ export function addSculptedFace(batch, width, height, colour, options={}) {
     const y=1.23+facialY*height;
     let z=uz*.405+.015;
     const front=Math.pow(Math.max(0,uz),1.2);
-    if(front>0) {
-      let relief=(beard?.12:.09)*gaussian(x,y,0,1.32,.10,.25)
-        +(beard?.13:.105)*gaussian(x,y,0,1.13,.09,.085);
-      relief+=.024*gaussian(x,y,0,.97,.21,.07)+.025*gaussian(x,y,0,.78,.25,.10);
-      // Bridge, nostril wings and the transition into the upper lip remain part
-      // of the skin surface instead of appearing as separate attached balls.
-      relief+=.020*gaussian(x,y,0,1.27,.075,.19);
-      relief-=.009*gaussian(x,y,0,1.045,.035,.055);
-      relief+=.014*gaussian(x,y,0,1.005,.16,.035);
-      for(const sign of [-1,1]) {
-        relief-=.045*gaussian(x,y,sign*.235,1.43,.14,.085);
-        relief+=.023*gaussian(x,y,sign*.26,1.20,.17,.15);
-        relief+=.022*gaussian(x,y,sign*.235,1.54,.16,.075);
-        relief+=(beard?.045:.024)*gaussian(x,y,sign*.075,1.105,.05,.045);
-        // Taper the edges of the orbit into the cheek and brow rather than
-        // leaving a circular depression around the separately modelled eyes.
-        relief+=.010*gaussian(x,y,sign*.235,1.48,.15,.045);
-        relief+=.008*gaussian(x,y,sign*.235,1.37,.13,.040);
-        relief+=.009*gaussian(x,y,sign*.31,1.25,.12,.13);
-        if(beard) relief-=.035*gaussian(x,y,sign*.10,1.07,.035,.028);
-      }
-      z+=front*relief;
-    }
+    if(front>0)z+=front*facialRelief(x,y);
     a.setXYZ(i,x,y,z);
   }
   a.needsUpdate=true;g.computeVertexNormals();
@@ -57,26 +69,33 @@ export function addSculptedFace(batch, width, height, colour, options={}) {
       const edge=.67+.32*Math.min(1,Math.abs(x)/(width*.9));
       const jaw=1-THREE.MathUtils.smoothstep(y,edge-.11,edge+.045);
       const sideFade=THREE.MathUtils.smoothstep(Math.abs(x),width*.24,width*.85);
-      const stubble=.70*jaw+.10*sideFade*jaw;
-      tone.lerp(beard,Math.min(.80,stubble));
+      const stubble=.93*jaw+.07*sideFade*jaw;
+      tone.lerp(beard,Math.min(.96,stubble));
     }
     // Soft, neutral tonal variation follows the facial anatomy.  It is baked
     // into the same mesh and retains a monochrome portrait's original palette.
     if(z>.08) {
-      let light=.018*gaussian(x,y,0,1.30,.09,.25)
+      // Occlusion is painted once onto the surface. The brow, nostrils and
+      // philtrum stay readable in the diffuse, green light under the trees.
+      const shadow=gaussian(x,y,0,1.067,.123,.038)*.49+gaussian(x,y,0,.832,.181,.036)*.22;
+      let light=-shadow+.018*gaussian(x,y,0,1.30,.09,.25)
         +.014*gaussian(x,y,0,.78,.24,.12);
       for(const sign of [-1,1]) {
         light+=.016*gaussian(x,y,sign*.29,1.22,.15,.14);
-        light-=.024*gaussian(x,y,sign*.235,1.43,.14,.07);
+        light-=.43*gaussian(x,y,sign*.235,1.437,.148,.084);
+        light-=.28*gaussian(x,y,sign*.109,1.221,.055,.169);
+        light-=.20*gaussian(x,y,sign*.354,.946,.118,.106);
+        light+=.124*gaussian(x,y,sign*.287,1.259,.124,.114);
         light-=.012*gaussian(x,y,sign*.17,.99,.10,.07);
       }
-      tone.multiplyScalar(1+light);
+      tone.multiplyScalar(Math.max(.18,1+light));
     }
     const j=first+i*3;
     batch.colors[j]=tone.r;batch.colors[j+1]=tone.g;batch.colors[j+2]=tone.b;
   }
   g.dispose();
   if(beard) addShortSculptedHair(batch,width,height);
+  return frontDepth;
 }
 
 // Swept cap and tapered 3D locks cover the crown as a single continuous
@@ -197,19 +216,33 @@ export function addOrganicPortrait(batch, shapes, cavities, colour, options={}) 
     values[index(x,y,z)]=field(x0+x*dx,y0+y*dy,z0+z*dz);
   const offsets=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
   const tetra=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
-  const positions=[],normals=[];
+  // A contour edge is shared by adjacent tetrahedra, often six times over.
+  // Interpolate it once and retain the smooth normal across the whole seam.
+  const positions=[],normals=[],triangles=[],edges=new Map();
   function vertex(x,y,z){
     const xm=Math.max(0,x-1),xp=Math.min(nx,x+1),ym=Math.max(0,y-1),yp=Math.min(ny,y+1),zm=Math.max(0,z-1),zp=Math.min(nz,z+1);
     const n=new THREE.Vector3((values[index(xp,y,z)]-values[index(xm,y,z)])/(Math.max(1,xp-xm)*dx),
       (values[index(x,yp,z)]-values[index(x,ym,z)])/(Math.max(1,yp-ym)*dy),
       (values[index(x,y,zp)]-values[index(x,y,zm)])/(Math.max(1,zp-zm)*dz)).normalize();
-    return {p:new THREE.Vector3(x0+x*dx,y0+y*dy,z0+z*dz),n,d:values[index(x,y,z)]};
+    const id=index(x,y,z);
+    return {p:new THREE.Vector3(x0+x*dx,y0+y*dy,z0+z*dz),n,d:values[id],id};
   }
-  function crossing(a,b){const t=a.d/(a.d-b.d);return {p:a.p.clone().lerp(b.p,t),n:a.n.clone().lerp(b.n,t).normalize()};}
+  function crossing(a,b){
+    const key=Math.min(a.id,b.id)*values.length+Math.max(a.id,b.id);
+    let v=edges.get(key);
+    if(!v){
+      const t=a.d/(a.d-b.d);
+      const p=a.p.clone().lerp(b.p,t),n=a.n.clone().lerp(b.n,t).normalize();
+      v={p,n,id:positions.length/3};
+      positions.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);
+      edges.set(key,v);
+    }
+    return v;
+  }
   function triangle(a,b,c){
     const face=b.p.clone().sub(a.p).cross(c.p.clone().sub(a.p));
     if(face.dot(a.n)<0) [b,c]=[c,b];
-    for(const v of [a,b,c]) {positions.push(v.p.x,v.p.y,v.p.z);normals.push(v.n.x,v.n.y,v.n.z);}
+    triangles.push(a.id,b.id,c.id);
   }
   for(let z=0;z<nz;z++) for(let y=0;y<ny;y++) for(let x=0;x<nx;x++){
     const d=offsets.map(([a,b,c])=>values[index(x+a,y+b,z+c)]);
@@ -230,13 +263,15 @@ export function addOrganicPortrait(batch, shapes, cavities, colour, options={}) 
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  geometry.setIndex(triangles);
+  geometry.userData.constantTint=!options.sideColour;
   geometry.computeBoundingSphere();
   const first=batch.colors?.length||0;
   batch.add(geometry,[0,0,0],[1,1,1],colour);
   if(options.sideColour && Array.isArray(batch.colors)) {
     const base=new THREE.Color(colour), side=new THREE.Color(options.sideColour), shade=new THREE.Color();
-    for(let i=0;i<positions.length;i+=3){
-      const x=positions[i], t=Math.max(0,Math.min(1,(x+.025)/.13));
+    for(let i=0;i<triangles.length*3;i+=3){
+      const x=positions[triangles[i/3]*3], t=Math.max(0,Math.min(1,(x+.025)/.13));
       shade.copy(base).lerp(side,t*t*(3-2*t));
       batch.colors[first+i]=shade.r;batch.colors[first+i+1]=shade.g;batch.colors[first+i+2]=shade.b;
     }

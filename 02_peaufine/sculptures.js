@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-11';
+import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-12';
+import { smile as smileRelief, expression, beardLocks, navigator, calavera, sleeve } from './portrait-relief.js?v=1';
 import { sculptHeart, sculptLips, sculptPlaneWings } from './sculptural-forms.js?v=volume-4';
 
 // Three-dimensional ornaments for tattoos with symbolic, human or object motifs.
@@ -337,14 +338,16 @@ const skullProfiles={
 function skull(target,identitySeed,workId) {
   if(workId==='wix-upload-2024-022') { embracingSkeletons(target,identitySeed);return; }
   const profile=skullProfiles[workId?.replace('wix-upload-','')] || {};
+  if(profile.mark==='portrait')return calavera(target);
   if(profile.mark==='stars'){
+    sleeve(target);
     sculptCranium(target,identitySeed,workId,profile,[.22,2.23,-.13],1,-.28,-.17);
     sculptCranium(target,identitySeed+31,workId,
       {width:.58,height:.72,jaw:.34,eyeW:.161,eyeH:.195,bone:'#aba49c'},
-      [-.36,1.14,.07],.74,.37,.45);
+      [-.36,1.14,.07],.795,.37,.40);
     return;
   }
-  sculptCranium(target,identitySeed,workId,profile,[0,1.86,0],1,profile.mark==='portrait'?.21:0,0);
+  sculptCranium(target,identitySeed,workId,profile,[0,1.86,0],1,0,0);
 }
 
 function sculptCranium(target,identitySeed,workId,profile,origin,size,yaw,tilt) {
@@ -382,7 +385,7 @@ function sculptCranium(target,identitySeed,workId,profile,origin,size,yaw,tilt) 
   // Nasal aperture and temporal hollows are recessed, with rounded edges.
   sockets.push([0,1.09,.46,.105,.155,.29]);
   b.ball([0,1.095,.185],[.083,.125,.035],shadow);
-  addOrganicPortrait(b,bones,sockets,bone,mark==='portrait'?{sideColour:'#e3d3bd'}:{});
+  addOrganicPortrait(b,bones,sockets,bone);
   if(mark==='clock') {
     // The brass dial is recessed into one orbit. Two concentric arcs and
     // radial spokes echo the separate mechanical sculpture from this work.
@@ -395,24 +398,6 @@ function sculptCranium(target,identitySeed,workId,profile,origin,size,yaw,tilt) 
     }
     b.path([[x-.086,y+.062,.427],[x,y,.445],[x+.041,y+.119,.426]],.013,'#d5ab6e');
     b.ball([x,y,.451],[.024,.024,.017],'#e6c899');
-  } else if(mark==='portrait') {
-    // The tattoo pairs a single living eye with an exposed bone socket.
-    const x=-eyeX,y=eyeY;
-    b.ball([x,y,.382],[.165,.081,.055],'#d6c9b9');
-    b.ball([x,y,.431],[.066,.065,.016],'#806f60');
-    b.ball([x,y,.445],[.041,.044,.011],shadow);
-    b.ball([x-.016,y+.017,.455],[.012,.012,.007],'#fff1d9');
-    b.path([[x-.157,y,.392],[x,y+.083,.441],[x+.16,y,.419]],.015,shadow);
-    for(let i=-2;i<=2;i++) {
-      const u=x+i*.053,v=y-.116+.007*i*i;
-      b.path([[u-.026,v,.415],[u,v-.046,.426],[u+.026,v,.429]],.009,shadow);
-    }
-    // Swept locks echo the asymmetrical portrait framing the skull.
-    for(let i=0;i<5;i++){
-      const d=i*.041;
-      b.path([[.18,2.19,-.05],[-.18,2.27-d,.04],[-.55-d,1.77,.11],
-        [-.57-d,1.28,.18],[-.47-d,.87,.26],[-.66-d,.57,.10]],.078-i*.007,i%2?'#494249':'#302e35');
-    }
   } else if(mark==='stars') {
     // Four-point highlights in relief, on the orbital opening and above it.
     for(const [x,y,z,r] of [[eyeX,eyeY,.435,.145],[eyeX+.114,eyeY-.052,.41,.044],[-.23,2.36,0,.124],[-.015,2.40,0,.054]]){
@@ -442,7 +427,7 @@ function sculptCranium(target,identitySeed,workId,profile,origin,size,yaw,tilt) 
     b.path([[x,.85,z+.034],[x,.84,z+.036]],.0045,shadow);
   }
   // Vary fissures and proportions deterministically between different works.
-  const side=mark==='portrait'?1:rand()>.5?1:-1, x=side*(.10+rand()*.16);
+  const side=rand()>.5?1:-1, x=side*(.10+rand()*.16);
   const fissure=(u,v)=>[u,1.47+height*v,depth*Math.sqrt(Math.max(0,1-(u/width)**2-v*v))-.023];
   b.path([fissure(x,.76),fissure(x+side*.065,.62),fissure(x+side*.018,.55),
     fissure(x+side*.13,.38)],.008,edge);
@@ -556,7 +541,7 @@ function portraitHair(b,style) {
 function elderBeard(b) {
   const p=[],index=[],rows=28,cols=24,layer=(rows+1)*(cols+1);
   const point=(u,t,back=false)=>{
-    const width=.46*(1-.30*t),x=u*width,y=1.01-.72*t+.035*t*Math.cos(u*5);
+    const width=.46*(1-.53*t),x=u*width,y=.957+.181*u*u-.672*t+.035*t*Math.cos(u*5);
     const z=.24+.19*(1-u*u)-.07*t+.009*Math.sin(u*27+t*8)+(back?-.045:0);
     return [x,y,z];
   };
@@ -629,14 +614,13 @@ function photographedFace(b,workId) {
   const isSkull=workId==='wix-upload-2024-043';
   const isTiger=workId==='wix-upload-2026-070';
   if(!isMan&&!isElder&&!isSkull&&!isTiger)return false;
-  const width=isMan?.53:isElder?.58:.54, height=isMan?.82:isElder?.80:.73;
-  const skin=isTiger?'#bd947a':isMan?'#aaa39d':'#a8a49e';
+  const width=isMan?.553:isElder?.575:.54, height=isMan?.754:isElder?.801:.73;
+  const skin=isTiger?'#bd947a':isMan?'#ce9980':isElder?'#bd8e72':'#c39986';
   const hair=isTiger?'#443a37':isMan?'#343235':'#292b2e';
-  const eyeY=isMan?1.43:isElder?1.41:1.43, eyeX=isMan?.225:.235;
-  const cavities=isSkull?[[eyeX,eyeY,.41,.13,.11,.18]]:[];
+  const eyeY=1.43, eyeX=.235;
   // Forehead, bridge and nose are one surface; a softer chin establishes age
   // and silhouette without a collection of floating facial spheres.
-  addSculptedFace(b,width,height,skin,
+  const front=addSculptedFace(b,width,height,skin,
     isSkull?{sideColour:paleBone}:isTiger?{sideColour:'#c78c50'}:isMan?{beardColour:'#45413e'}:{});
   if(isElder) {
     b.ball([0,1.36,-.23],[.74,.94,.32],hair);
@@ -657,45 +641,31 @@ function photographedFace(b,workId) {
       b.path([[.10,1.56,.34],[.24,1.59,.32],[.40,1.51,.25]],.020,paleBone);
       continue;
     }
-    if(isElder) {
-      b.path([[side*(eyeX-.10),eyeY,.40],[side*eyeX,eyeY-.025,.425],[side*(eyeX+.10),eyeY,.39]],.018,inkLine);
-    } else if(isMan) {
-      // Half-closed eyes and understated highlights match the smiling portrait.
-      b.ball([side*eyeX,eyeY,.347],[.092,.029,.022],'#aaa29c');
-      b.ball([side*eyeX,eyeY,.367],[.026,.025,.010],'#55504d');
-      b.ball([side*eyeX,eyeY,.377],[.012,.020,.006],inkLine);
-      b.ball([side*(eyeX-.008),eyeY+.008,.383],[.004,.005,.003],'#d8d1c8');
-    } else {
-      b.ball([side*eyeX,eyeY,.37],[.105,.052,.06],'#d5cec0');
-      b.ball([side*eyeX,eyeY,.427],[.038,.041,.015],isTiger?'#6b9b78':'#514d48');
-      b.ball([side*eyeX,eyeY,.440],[.018,.030,.009],inkLine);
-      b.ball([side*(eyeX-.012),eyeY+.016,.449],[.008,.010,.005],'#f1eee3');
+    if(!isTiger) {
+      expression(b,front,side,isMan?'man':isElder?'elder':'skull');
+      continue;
     }
-    if(!isElder) {
-      const depth=isMan?.373:.407, thick=isMan?.005:.009;
-      b.path([[side*(eyeX-.095),eyeY+.004,depth],[side*eyeX,eyeY+(isMan?.030:.057),depth+.006],
-        [side*(eyeX+.095),eyeY+.004,depth-.025]],thick,isMan?'#655d59':isTiger?'#846b5d':'#78716b');
-      b.path([[side*(eyeX-.080),eyeY-.018,depth],[side*eyeX,eyeY-(isMan?.030:.050),depth+.005],
-        [side*(eyeX+.080),eyeY-.016,depth-.025]],isMan?.004:.006,isMan?'#8d8079':isTiger?'#a27a69':'#8f8780');
-    }
-    if(!isMan) b.path([[side*.09,eyeY+.14,.38],[side*eyeX,eyeY+.18,.36],[side*.40,eyeY+.12,.25]],.012,hair);
-    if(isElder)for(let i=0;i<2;i++)b.path([[side*.13,eyeY-.10-i*.04,.39],[side*.27,eyeY-.12-i*.04,.37],[side*.38,eyeY-.07-i*.04,.28]],.008,'#77736e');
+    b.ball([side*eyeX,eyeY,.37],[.105,.052,.06],'#d5cec0');
+    b.ball([side*eyeX,eyeY,.427],[.038,.041,.015],'#6b9b78');
+    b.ball([side*eyeX,eyeY,.440],[.018,.030,.009],inkLine);
+    b.ball([side*(eyeX-.012),eyeY+.016,.449],[.008,.010,.005],'#f1eee3');
+    b.path([[side*(eyeX-.095),eyeY+.004,.407],[side*eyeX,eyeY+.057,.413],
+      [side*(eyeX+.095),eyeY+.004,.382]],.009,'#846b5d');
+    b.path([[side*(eyeX-.080),eyeY-.018,.407],[side*eyeX,eyeY-.050,.412],
+      [side*(eyeX+.080),eyeY-.016,.382]],.006,'#a27a69');
+    b.path([[side*.09,eyeY+.14,.38],[side*eyeX,eyeY+.18,.36],[side*.40,eyeY+.12,.25]],.012,hair);
   }
   if(isElder) {
     elderBeard(b);
+    beardLocks(b);
   }
   if(isMan) {
-    // Hundreds of fine individual eyebrow and moustache hairs sit close to
+    // Fine individual moustache hairs sit close to
     // the surface, instead of two dark tubular strokes.
     const strands=[], rand=identityFactors(17419);
     for(const side of [-1,1]) {
-      for(let j=0;j<115;j++) {
-        const x=.12+rand()*.26, y=1.565+.035*Math.sin((x-.12)/.26*Math.PI)+(rand()-.5)*.024;
-        const z=.015+.405*Math.sqrt(Math.max(.01,1-(x/width)**2-((y-1.23)/height)**2))+.026, dx=.014+rand()*.015;
-        strands.push([[side*x,y,z],[side*(x+dx*.5),y+.012,z-.002],[side*(x+dx),y+.015,z-.004],.0014+rand()*.001]);
-      }
-      for(let j=0;j<90;j++) {
-        const x=.018+rand()*.19, y=1.02+rand()*.035,z=.465-.09*(x/.25)**2;
+      for(let j=0;j<135;j++) {
+        const x=.018+rand()*.205, y=.998+rand()*.05,z=front(x,y)+.007;
         strands.push([[side*x,y,z],[side*(x+.008),y-.015,z+.002],[side*(x+.014),y-.025,z-.003],.001+rand()*.001]);
       }
     }
@@ -722,33 +692,23 @@ function photographedFace(b,workId) {
     b.path([[.10,1.53,.34],[.20,1.57,.37],[.32,1.53,.33],[.38,1.43,.28],
       [.34,1.34,.32],[.24,1.31,.38],[.13,1.34,.39]],.024,paleBone);
     b.path([[.10,1.24,.43],[.18,1.18,.44],[.31,1.17,.37],[.39,1.23,.28]],.019,'#aaa49b');
-    b.path([[.03,1.14,.47],[.10,1.08,.46],[.13,1.00,.45],[.20,.98,.43]],.018,inkLine);
-    b.path([[.13,.99,.42],[.24,.94,.40],[.35,.98,.33]],.015,paleBone);
-    for(let i=0;i<6;i++) {
-      const x=.035+i*.054,z=.452-i*.015;
-      b.ball([x,.925,z],[.025,.056,.023],i%2?'#cfc7b9':'#bdb5a9');
-      b.path([[x-.014,.924,z+.020],[x+.014,.924,z+.020]],.003,'#79746f');
-    }
     // The human side has an ornamental fringe beneath its eye in the source.
     for(let i=0;i<5;i++) {
       const x=-.37+i*.065;
-      b.path([[x,1.31,.30+i*.012],[x+.025,1.27,.32+i*.012],[x+.05,1.30,.34+i*.01]],.009,inkLine);
+      b.path([[x,1.31,front(x,1.31)+.006],[x+.025,1.27,front(x+.025,1.27)+.006],
+        [x+.05,1.30,front(x+.05,1.30)+.006]],.007,inkLine);
     }
   } else {
-    const smile=isMan?.045:0;
     // The lips and nostrils sit on the outside of the continuous facial
     // surface. Their small sculpted volumes remain visible under scene light.
     if(isMan) {
-      b.path([[-.20,.994,.385],[-.12,.967,.418],[0,.952,.44],
-        [.12,.967,.418],[.20,.994,.385]],.009,'#635954');
-      b.path([[-.15,.955,.409],[-.07,.936,.435],[0,.932,.44],
-        [.07,.936,.435],[.15,.955,.409]],.012,'#9b8880');
-    } else {
-      b.path([[-.20,.97+smile,.465],[-.11,.956+smile*.4,.515],
-        [0,.952+smile*.3,.535],[.11,.956+smile*.4,.515],[.20,.97+smile,.465]],.012,inkLine);
+      smileRelief(b,front);
+    } else if(!isElder) {
+      b.path([[-.20,.97,.465],[-.11,.956,.515],
+        [0,.952,.535],[.11,.956,.515],[.20,.97,.465]],.012,inkLine);
       b.path([[-.14,.927,.49],[0,.918,.525],[.14,.927,.49]],.014,isTiger?'#9b6b62':'#8a7e77');
     }
-    for(const side of [-1,1]) {
+    if(isTiger)for(const side of [-1,1]) {
       const nz=.552;
       b.ball([side*.052,1.075,nz],[.016,.008,.006],'#756c68');
       b.path([[side*.028,1.068,nz-.002],[side*.052,1.060,nz-.007],[side*.075,1.077,nz-.022]],.005,isTiger?'#956a5b':'#817772');
@@ -832,6 +792,7 @@ function face(b,green=false,identitySeed,workId) {
 }
 
 function compass(b,seed,workId) {
+  if(workId==='wix-upload-2024-041')return navigator(b);
   const metal='#948b7e', edge='#c9bdab', dark='#393a3c';
   if(workId==='wix-upload-2025-014') {
     // This tattoo places a slender eight-point compass rose over the skull,
@@ -871,15 +832,7 @@ function compass(b,seed,workId) {
     b.ring([0,1,.01],.80,.012,edge);
     b.ring([0,1,.038],.72,.009,metal);
   }
-  if(workId==='wix-upload-2024-041') {
-    // Longer alternating points distinguish the ornate compass framing the
-    // bearded portrait from the enclosed navigation dials in other works.
-    for(let i=0;i<12;i++) {
-      const a=i*tau/12,r=.76, len=i%3===0?.40:.23;
-      const x=Math.sin(a)*r,y=1+Math.cos(a)*r;
-      b.add(compassRay,[x,y,.005],[.09,len,.23],i%2?metal:dark,[0,0,-a]);
-    }
-  }
+
 }
 
 function glyph(b,index,x=0,y=0,scale=1){
