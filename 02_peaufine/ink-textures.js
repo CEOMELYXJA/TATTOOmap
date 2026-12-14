@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { fitFace } from './animal-face.js?v=1';
+import { animalFinish, dressCoat } from './animal-light.js?v=1';
 
 // A fine second layer, separate from the eight base finishes. A motif inherits
 // its own texture, so a rose beside a skull retains the same delicate veins as
@@ -62,7 +64,8 @@ function texture(name) {
 }
 
 const decorated=new WeakMap();
-function finish(base,name,projection) {
+function finish(base,name,projection,geometry) {
+  if(/^Whisker|^Pad$|^Nose|^Teeth$|^Tongue$|^Claw$|^Beak$/.test(base?.name||''))return base;
   if(!base || !(base.isMeshStandardMaterial||base.isMeshBasicMaterial)) return base;
   if(!decorated.has(base))decorated.set(base,new Map());
   const variants=decorated.get(base),key=name+':'+projection;
@@ -82,11 +85,12 @@ function finish(base,name,projection) {
       .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;\nuniform sampler2D inkPattern;')
       .replace('#include <color_fragment>',`#include <color_fragment>
         float inkDetail=texture2D(inkPattern,vInkCoord).r-.5;
-        diffuseColor.rgb*=1.0+.39*inkDetail;`)
+        diffuseColor.rgb*=1.0+${base.name==='Fur'?'.13':/^Eye_/.test(base.name)?'.02':'.39'}*inkDetail;`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor-.25*inkDetail,.04,1.0);`);
   };
   mat.customProgramCacheKey=()=>previousKey+'-ink-v1-'+projection;
+  animalFinish(mat,geometry);
   variants.set(key,mat);return mat;
 }
 
@@ -95,10 +99,13 @@ function finish(base,name,projection) {
 export function textureMotif(code,pivot,piece) {
   const name=accents.get(code)||'stipple';
   const apply=root=>root.traverse(mesh=>{
+    if(mesh.userData.hasCoat)return;
     if(!mesh.isMesh)return;
+    fitFace(mesh,code,pivot.parent?.userData.workId);
     const projection=mesh.geometry.attributes.uv?'uv':'local';
-    const decorate=m=>finish(m,name,projection);
+    const decorate=m=>finish(m,name,projection,mesh.geometry);
     mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
+    if(name==='cashmere')dressCoat(mesh,code);
   });
   apply(piece);
   const onAdd=event=>apply(event.child);
