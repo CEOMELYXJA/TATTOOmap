@@ -88,3 +88,38 @@ dialog#albumDialog #albumList a:hover{background:#3a3939}
   .side-right .mapheading,.side-right .mapbottom{display:none}
   .side-right .mapcard #minimap{width:100%;height:auto;margin:0}
 }
+
+/* Leave the artwork clear when the crosshair has a subject. */
+#aim:has(+ .interaction:not([hidden])){opacity:.46;transform:translate(-50%,-50%) scale(.55)}
+@media (max-width:750px){
+  .interaction{
+    top:91px;bottom:auto;right:14px;left:auto;transform:none;
+    max-width:calc(100% - 145px);padding:9px 11px;letter-spacing:.035em;
+    font-size:10px;line-height:22px;cursor:pointer
+  }
+  .interaction span:first-child{font-size:13px;vertical-align:middle}
+  .interaction strong{margin:0 7px}
+  .interaction:not([hidden]){display:flex;align-items:center;min-height:44px}
+  .interaction #nearTitle{white-space:normal;line-height:1.2}
+  .side-right{top:144px;bottom:auto}
+  .side-right[open]{max-height:calc(100dvh - 266px);overflow-y:auto;overscroll-behavior:contain}
+  .side-right .searchline input{font-size:16px;min-width:0}
+  .side-right .searchline input::placeholder{font-size:12px}
+  .side-right .results button{min-height:40px}
+}
+@media (max-width:375px){
+  .interaction strong{display:none}
+  .interaction span:first-child{margin-right:4px}
+}
+@media (max-width:750px) and (max-height:635px){
+  .side-right{top:128px}
+  .side-right[open]{max-height:calc(100dvh - 194px)}
+  .interaction{top:78px}
+}
+@media (pointer:coarse) and (max-height:500px){
+  .side-right{top:78px;bottom:auto;width:168px;right:12px;max-height:calc(100dvh - 141px);overflow-y:auto}
+  .interaction{top:auto;bottom:66px;right:auto;left:50%;transform:translateX(-50%);max-width:40vw;font-size:9px;line-height:12px;padding:5px 7px}
+  .interaction strong{display:none}
+  .interaction #nearTitle{white-space:normal;line-height:1.15}
+  .interaction span:first-child{margin-right:4px}
+}

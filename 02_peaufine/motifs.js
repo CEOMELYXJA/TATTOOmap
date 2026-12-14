@@ -20,7 +20,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { textureMotif } from './ink-textures.js?v=7';
+import { textureMotif } from './ink-textures.js?v=8';
 import { fireMaterial } from './firelight.js?v=1';
 const tattooFire=fireMaterial(true);
 import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=3';
@@ -911,7 +911,11 @@ export function createMotif(work){
   }
   const primaryBounds=new THREE.Box3().setFromObject(portrait?group:group.children[0]);
   group.userData.motionSeed=(seed%997)*.016;
-  group.userData.focusHeight=primaryBounds.getCenter(new THREE.Vector3()).y-(framed?group.children[0].position.y:0);
+  // The animated pivot already includes any flight height. Keep the aim
+  // point relative to that pivot so a hovering bird is not counted twice.
+  group.userData.focusHeight=primaryBounds.getCenter(new THREE.Vector3()).y-group.children[0].position.y;
+  const framing=framed?new THREE.Box3().setFromObject(group):primaryBounds;
+  group.userData.viewExtent=framing.getSize(new THREE.Vector3());
   group.userData.animatedParts=animated;
   return group;
 }
