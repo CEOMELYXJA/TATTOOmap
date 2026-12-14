@@ -48,7 +48,10 @@ export function animalMotionSeed(id){
   let h=0;for(const ch of String(id||''))h=(Math.imul(h,31)+ch.charCodeAt(0))>>>0;
   return (h%997)*.016;
 }
-export function animalRoamPose(code,homeX,homeZ,index,seed,time){
+export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId){
+  // The framed plush and its rainbow form a single animated sculpture.
+  // Search, streaming and animation must agree on the same location.
+  if(workId==='wix-upload-2026-040')return null;
   if(!roaming.has(code))return null;
   const t=Number.isFinite(time)?Math.max(0,time):0, phase=index*1.7+(Number(seed)||0);
   const isResting=resting.has(code), rest=isResting?animalRest(code,t,phase):0;
@@ -69,7 +72,7 @@ export function animateAnimal(group,time,visitorPosition) {
   for(let i=0;i<group.children.length;i++){
     const pivot=group.children[i],code=pivot.userData.animalCode,base=pivot.userData.animalBase;
     if(!base)continue;
-    const pose=animalRoamPose(code,group.position.x,group.position.z,i,seed,t);
+    const pose=animalRoamPose(code,group.position.x,group.position.z,i,seed,t,group.userData.workId);
     if(!pose)continue;
     let state=pivot.userData.locomotion;
     if(!state)state=pivot.userData.locomotion={x:pose.x,z:pose.z,time:t,step:seed,socialX:0,socialZ:0};
