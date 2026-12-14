@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-9';
+import { mapPetals, petalFinish } from './petal-light.js?v=1';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-10';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { buildInsectSculpture } from './insect-sculptures.js?v=12';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=3';
@@ -83,7 +84,12 @@ class Batch {
   }
   mesh() {
     if (!this.positions.length) return null;
-    return new THREE.Mesh(packGeometry(this),this.material);
+    const geometry=packGeometry(this);
+    if(this.spans.some(span=>span.petal)){
+      mapPetals(geometry,this.spans);
+      return new THREE.Mesh(geometry,petalFinish(this.material));
+    }
+    return new THREE.Mesh(geometry,this.material);
   }
 }
 
