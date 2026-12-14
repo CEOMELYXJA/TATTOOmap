@@ -8,8 +8,7 @@ export function mapPetals(geometry,spans){
     if(!span.petal)continue;
     const phase=Math.round((span.turn-Math.floor(span.turn))*255);
     for(let i=0;i<span.length;i++){
-      const src=span.index.getX(i),n=span.start+i;
-      const out=4*(geometry.index?geometry.index.getX(n):n);
+      const src=i,out=4*(span.packedStart+i);
       coords[out]=Math.round(span.petal.getX(src)*255);
       coords[out+1]=Math.round(span.petal.getY(src)*255);
       coords[out+2]=Math.round(span.petal.getZ(src)*255);

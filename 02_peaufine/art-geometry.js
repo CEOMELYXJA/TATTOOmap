@@ -91,9 +91,24 @@ export function stroke(points,radius) {
 export function packGeometry(batch) {
   const {positions:p,normals:n,colors:c,spans}=batch;
   const count=p.length/3;
-  const indices=new Uint32Array(count);
-  let used=0;
-  for(const {start,length,index,vertices} of spans) {
+  const corners=spans.reduce((total,s)=>total+(s.faces?.count??s.length),0);
+  const indices=new Uint32Array(corners);
+  let used=0,cursor=0;
+  for(const span of spans) {
+    const {start,length,index,vertices,faces}=span;
+    if(faces){
+      // Shells painted per vertex never need to be expanded to triangles.
+      // Copying toward the start also accommodates earlier compressed parts.
+      span.packedStart=used;
+      if(used!==start){
+        p.copyWithin(used*3,start*3,(start+length)*3);
+        n.copyWithin(used*3,start*3,(start+length)*3);
+        c.copyWithin(used*3,start*3,(start+length)*3);
+      }
+      for(let j=0;j<faces.count;j++)indices[cursor++]=used+faces.getX(j);
+      used+=length;
+      continue;
+    }
     const lookup=index?new Uint32Array(vertices):null;
     for(let i=0;i<length;i++) {
       const src=(start+i)*3, key=index?index.getX(i):0;
@@ -103,7 +118,7 @@ export function packGeometry(batch) {
         if(p[src]===p[q]&&p[src+1]===p[q+1]&&p[src+2]===p[q+2]&&
            n[src]===n[q]&&n[src+1]===n[q+1]&&n[src+2]===n[q+2]&&
            c[src]===c[q]&&c[src+1]===c[q+1]&&c[src+2]===c[q+2]) {
-          indices[start+i]=previous;
+          indices[cursor++]=previous;
           continue;
         }
       }
@@ -111,7 +126,7 @@ export function packGeometry(batch) {
       for(let k=0;k<3;k++) {
         p[dst+k]=p[src+k];n[dst+k]=n[src+k];c[dst+k]=c[src+k];
       }
-      indices[start+i]=used++;
+      indices[cursor++]=used++;
       if(lookup) lookup[key]=used;
     }
   }
@@ -120,7 +135,7 @@ export function packGeometry(batch) {
   result.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
   result.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
   result.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
-  if(used<count) result.setIndex(new THREE.BufferAttribute(used<65535?new Uint16Array(indices):indices,1));
+  if(used<corners) result.setIndex(new THREE.BufferAttribute(used<65535?new Uint16Array(indices):indices,1));
   result.computeBoundingSphere();
   return result;
 }
