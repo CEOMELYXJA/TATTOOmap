@@ -78,6 +78,7 @@ export function buildVeilBetta(b){
     },(d,v)=>new THREE.Color('#7eb9c4').lerp(new THREE.Color('#38476b'),d**5*.83)
         .multiplyScalar(.79+.18*Math.sin(i*17+j)+.23*Math.sin(v*Math.PI)));
   }
+  for(const span of b.spans)span.surface='betta';
   for(const s of [-1,1]){
     const eye=[.51,1.46,s*.146];
     b.ball(eye,[.07,.071,.028],ink);

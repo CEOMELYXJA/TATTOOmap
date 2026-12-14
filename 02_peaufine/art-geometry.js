@@ -96,10 +96,10 @@ export function packGeometry(batch) {
   let used=0,cursor=0;
   for(const span of spans) {
     const {start,length,index,vertices,faces}=span;
+    span.packedStart=used;
     if(faces){
       // Shells painted per vertex never need to be expanded to triangles.
       // Copying toward the start also accommodates earlier compressed parts.
-      span.packedStart=used;
       if(used!==start){
         p.copyWithin(used*3,start*3,(start+length)*3);
         n.copyWithin(used*3,start*3,(start+length)*3);
