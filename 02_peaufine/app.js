@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GroveVisibility, growTree, varyStands } from './groves.js?v=2';
 import { Meadow } from './meadow.js?v=1';
+import { ForestShade } from './forest-shade.js?v=1';
+import { plantWildflowers } from './wildflowers.js?v=1';
 import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=2';
 import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
@@ -149,9 +151,12 @@ function makeGround(){
   const skirtMaterial=groundMaterial.clone();skirtMaterial.side=THREE.DoubleSide;
   // Keep the same texture callbacks as the foreground material.
   applyTexture(skirtMaterial,'normalMap','ground-normal.jpg',[48,48]);
+  forestShade.bind(groundMaterial);
+  forestShade.bind(skirtMaterial);
   scene.add(new THREE.Mesh(skirt,skirtMaterial));
 }
 const groveVisibility=new GroveVisibility();
+const forestShade=new ForestShade();
 function placeInstanced(geometry,material,count,positionFn){const m=new THREE.InstancedMesh(geometry,material,count);const dummy=new THREE.Object3D();for(let i=0;i<count;i++){const p=positionFn(i);dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.sx||1,p.sy||1,p.sz||1);dummy.rotation.set(p.rx||0,p.rot||0,p.rz||0);if(p.quaternion)dummy.quaternion.copy(p.quaternion);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)}m.instanceMatrix.needsUpdate=true;scene.add(m);return m}
 
 // Select one isolated leaf or pine sprig from each photographic texture atlas.
@@ -325,15 +330,10 @@ function trees(){
   };
   plantBatches(stands,limbs,leafClusters,wood,leaves);
   horizonForest(wood,leaves);
-  // Flower meadow: one draw call per palette, not thousands of individual meshes.
-  const flowerGeo=new THREE.IcosahedronGeometry(.12,0);
-  const paletteFlowers=[0xe2c48d,0xe7d9ca,0x9fb2c6,0xe3aba3];
-  for(let colorIndex=0;colorIndex<4;colorIndex++){
-    const floral=[];for(let i=0;i<250;i++){const b=biomes[(i+colorIndex)%3],a=rand()*6.28,r=8+Math.sqrt(rand())*48,x=b.x+Math.cos(a)*r,z=b.z+Math.sin(a)*r;
-      floral.push({x,y:terrain(x,z)+.20+rand()*.24,z,sx:.8+rand(),sy:1+rand(),sz:1})}
-    placeInstanced(flowerGeo,new THREE.MeshStandardMaterial({color:paletteFlowers[colorIndex],emissive:paletteFlowers[colorIndex],emissiveIntensity:.18}),floral.length,i=>floral[i]);
-  }
+  forestShade.bake(stands);
   meadow=new Meadow(scene,isTouch,terrain,rng);
+  forestShade.bind(meadow.primary.mesh.material);
+  plantWildflowers({biomes,rand,terrain,placeInstanced,visibility:groveVisibility,wind:meadow.time,shade:forestShade});
 }
 let meadow;
 // A deep belt of full-height trees continues beyond the walkable map. Low and
@@ -770,6 +770,7 @@ function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.get
   updateSkyEffects(prefersReducedMotion.matches ? 0 : t);
   updateCampfire(prefersReducedMotion.matches ? 0 : t);
   animateDecor(t);
+  forestShade.update(camera,activeMotifs,t);
   if(groveVisibility.update(camera))meadow.update(camera,groveVisibility.view);
   renderer.render(scene,camera);
   frameCounter++;if(t-fpsLast>1){$('#fps').textContent=String(Math.round(frameCounter/(t-fpsLast)));frameCounter=0;fpsLast=t}
