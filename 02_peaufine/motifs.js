@@ -4,7 +4,7 @@ import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { buildInsectSculpture } from './insect-sculptures.js?v=12';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=3';
-import { buildSculpture } from './sculptures.js?v=organic-32';
+import { buildSculpture } from './sculptures.js?v=organic-33';
 import { build2024 } from './motifs-2024.js?v=organic-25';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-10';
 import {
@@ -13,6 +13,8 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
+import { fireMaterial } from './firelight.js?v=1';
+const tattooFire=fireMaterial(true);
 import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=1';
 
 // Each stationary body or animated limb stays in one draw.
@@ -657,7 +659,7 @@ export const supportedModels = Object.freeze((
 ).split(' '));
 function makeTemplate(code,variant,identitySeed,workId) {
   const floralDesign=floralPhotoDesigns[workId]?.[code] || {};
-  const root=new THREE.Group(), body=new Batch(materialFor(code)), parts=[];
+  const root=new THREE.Group(), body=new Batch(code==='flame'?tattooFire:materialFor(code)), parts=[];
   function part(motion,side,pos){
     const batch=new Batch(materialFor(code));
     parts.push({batch,motion,side,pos});

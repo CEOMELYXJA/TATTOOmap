@@ -249,12 +249,14 @@ function embracingSkeletons(b,seed) {
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,angle));
     const at=p=>new THREE.Vector3(...p).multiplyScalar(scale).applyQuaternion(q).add(new THREE.Vector3(x,y,0)).toArray();
     const variation=(id%7)*.006;
+    const broad=x<0;
+    const socket=broad?.182:.15, chin=broad?.42:.325;
     const ball=(pos,size,color)=>b.ball(at(pos),size.map(v=>v*scale),color,[0,0,angle]);
     const line=(pts,r,color)=>b.path(pts.map(at),r*scale,color);
-    ball([0,1.92,0],[.61+variation,.74,.46],bone);
-    ball([0,1.35,.10],[.38,.26,.34],bone);
+    ball([0,1.92,0],[(broad?.64:.55)+variation,broad?.69:.78,.46],bone);
+    ball([0,1.35,.10],[chin,.26,.34],bone);
     for(const side of [-1,1]) {
-      ball([side*.24,1.87,.407],[.17,.15,.053],'#383637');
+      ball([side*.24,1.87,.407],[socket,broad?.127:.179,.053],'#383637');
       ball([side*.35,1.55,.27],[.11,.16,.12],bone);
       line([[side*.08,2.02,.42],[side*.24,2.06,.40],[side*.38,1.99,.33]],.022,light);
       line([[side*.13,1.70,.42],[side*.26,1.63,.40],[side*.37,1.68,.31]],.015,dark);
@@ -319,19 +321,51 @@ function embracingSkeletons(b,seed) {
   }
 }
 
-function skull(b,identitySeed,workId) {
-  if(workId==='wix-upload-2024-022') { embracingSkeletons(b,identitySeed);return; }
-  // Keep the jaw above the dense grass without moving the scenery or changing
-  // how this tattoo's animation and selection are attached.
-  const target=b, lift=.48, raised=p=>[p[0],p[1]+lift,p[2]];
-  b={add:(geo,pos,scale,color,rotation,orientation)=>target.add(geo,raised(pos),scale,color,rotation,orientation),
-    ball:(pos,radii,color,rotation)=>target.ball(raised(pos),radii,color,rotation),
-    path:(points,radius,color)=>target.path(points.map(raised),radius,color)};
+// Collected skulls keep their artwork-specific anatomy even while an optional
+// GLB is loading. The sleeve is a double portrait, not a single generic head.
+const skullProfiles={
+  '2024-016':{width:.69,height:.66,jaw:.46,eyeW:.192,eyeH:.16,bone:'#bba58a',mark:'clock'},
+  '2024-029':{width:.62,height:.77,jaw:.35,eyeW:.171,eyeH:.20,bone:'#b2b3af'},
+  '2024-034':{width:.615,height:.82,jaw:.405,eyeW:.18,eyeH:.16,bone:'#d0c6b6'},
+  '2024-043':{width:.56,height:.87,jaw:.36,eyeW:.162,eyeH:.19,bone:'#b6a198',mark:'portrait'},
+  '2024-044':{width:.65,height:.78,jaw:.415,eyeW:.201,eyeH:.153,bone:'#ded3c1',mark:'stars'},
+  '2025-014':{width:.565,height:.75,jaw:.34,eyeW:.167,eyeH:.185,bone:'#ccc5be'},
+  '2025-024':{width:.635,height:.71,jaw:.445,eyeW:.184,eyeH:.147,bone:'#b6b2ad'},
+  '2025-026':{width:.59,height:.68,jaw:.39,eyeW:.196,eyeH:.178,bone:'#d6c8be'}
+};
+
+function skull(target,identitySeed,workId) {
+  if(workId==='wix-upload-2024-022') { embracingSkeletons(target,identitySeed);return; }
+  const profile=skullProfiles[workId?.replace('wix-upload-','')] || {};
+  if(profile.mark==='stars'){
+    sculptCranium(target,identitySeed,workId,profile,[.22,2.23,-.13],1,-.28,-.17);
+    sculptCranium(target,identitySeed+31,workId,
+      {width:.58,height:.72,jaw:.34,eyeW:.161,eyeH:.195,bone:'#aba49c'},
+      [-.36,1.14,.07],.74,.37,.45);
+    return;
+  }
+  sculptCranium(target,identitySeed,workId,profile,[0,1.86,0],1,profile.mark==='portrait'?.21:0,0);
+}
+
+function sculptCranium(target,identitySeed,workId,profile,origin,size,yaw,tilt) {
+  // Transform the full head, including cavities and relief, in a single batch.
+  const orientation=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,yaw,tilt));
+  const offset=new THREE.Vector3(...origin);
+  const place=([x,y,z])=>new THREE.Vector3(x,y-1.38,z).multiplyScalar(size).applyQuaternion(orientation).add(offset).toArray();
+  const rotate=(r=[0,0,0])=>new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)).premultiply(orientation);
+  const dimensions=values=>values.map(x=>x*size);
+  const b={
+    colors:target.colors,
+    add:(geo,pos,scale,color,r)=>target.add(geo,place(pos),dimensions(scale),color,undefined,rotate(r)),
+    ball:(pos,radii,color,r)=>target.ball(place(pos),dimensions(radii),color,new THREE.Euler().setFromQuaternion(rotate(r)).toArray().slice(0,3)),
+    path:(points,radius,color)=>target.path(points.map(place),radius*size,color),
+    ring:(pos,radius,tube,color)=>target.ring(place(pos),radius*size,tube*size,color,[0,yaw,tilt])
+  };
   const rand=identityFactors(identitySeed);
-  const width=.57+rand()*.10, height=.73+rand()*.10;
-  const jaw=.37+rand()*.065, eyeX=.235+rand()*.035, eyeY=1.38+rand()*.035;
-  const eyeW=.17+rand()*.025, eyeH=.155+rand()*.025;
-  const depth=.49+rand()*.04, bone='#c8beb0', shadow='#37373b', edge='#8e867e';
+  const {width=.545+rand()*.145,height=.68+rand()*.19,jaw=.345+rand()*.11,
+    eyeW=.16+rand()*.045,eyeH=.14+rand()*.06,bone='#c8beb0',mark}=profile;
+  const eyeX=width*.412, eyeY=1.38+rand()*.035;
+  const depth=.49+rand()*.04, shadow='#302e35', edge=mark==='clock'?'#79614b':'#817873';
   // Cranium, upper palate, zygomatic arches and chin intersect as one bone.
   // The mandible is narrower than the cranial vault, as in the source tattoos.
   const bones=[[0,1.47,-.025,width,height,depth],
@@ -348,7 +382,44 @@ function skull(b,identitySeed,workId) {
   // Nasal aperture and temporal hollows are recessed, with rounded edges.
   sockets.push([0,1.09,.46,.105,.155,.29]);
   b.ball([0,1.095,.185],[.083,.125,.035],shadow);
-  addOrganicPortrait(b,bones,sockets,bone);
+  addOrganicPortrait(b,bones,sockets,bone,mark==='portrait'?{sideColour:'#e3d3bd'}:{});
+  if(mark==='clock') {
+    // The brass dial is recessed into one orbit. Two concentric arcs and
+    // radial spokes echo the separate mechanical sculpture from this work.
+    const x=-eyeX,y=eyeY;
+    b.ring([x,y,.405],.18,.027,'#6b5042');
+    b.ring([x,y,.427],.147,.009,'#d5ab6e');
+    for(let i=0;i<12;i++){
+      const a=i*tau/12,dx=Math.cos(a),dy=Math.sin(a);
+      b.path([[x+.122*dx,y+.122*dy,.425],[x+.157*dx,y+.157*dy,.425]],.007,'#d5ab6e');
+    }
+    b.path([[x-.086,y+.062,.427],[x,y,.445],[x+.041,y+.119,.426]],.013,'#d5ab6e');
+    b.ball([x,y,.451],[.024,.024,.017],'#e6c899');
+  } else if(mark==='portrait') {
+    // The tattoo pairs a single living eye with an exposed bone socket.
+    const x=-eyeX,y=eyeY;
+    b.ball([x,y,.382],[.165,.081,.055],'#d6c9b9');
+    b.ball([x,y,.431],[.066,.065,.016],'#806f60');
+    b.ball([x,y,.445],[.041,.044,.011],shadow);
+    b.ball([x-.016,y+.017,.455],[.012,.012,.007],'#fff1d9');
+    b.path([[x-.157,y,.392],[x,y+.083,.441],[x+.16,y,.419]],.015,shadow);
+    for(let i=-2;i<=2;i++) {
+      const u=x+i*.053,v=y-.116+.007*i*i;
+      b.path([[u-.026,v,.415],[u,v-.046,.426],[u+.026,v,.429]],.009,shadow);
+    }
+    // Swept locks echo the asymmetrical portrait framing the skull.
+    for(let i=0;i<5;i++){
+      const d=i*.041;
+      b.path([[.18,2.19,-.05],[-.18,2.27-d,.04],[-.55-d,1.77,.11],
+        [-.57-d,1.28,.18],[-.47-d,.87,.26],[-.66-d,.57,.10]],.078-i*.007,i%2?'#494249':'#302e35');
+    }
+  } else if(mark==='stars') {
+    // Four-point highlights in relief, on the orbital opening and above it.
+    for(const [x,y,z,r] of [[eyeX,eyeY,.435,.145],[eyeX+.114,eyeY-.052,.41,.044],[-.23,2.36,0,.124],[-.015,2.40,0,.054]]){
+      b.ball([x,y,z],[r*.20,r*1.27,r*.16],'#fff0d0');
+      b.ball([x,y,z],[r*.73,r*.19,r*.15],'#fff0d0');
+    }
+  }
   // Subtle sculpted bone ridges run around sockets and into cheek arches.
   for(const side of [-1,1]) {
     const x=side*eyeX;
@@ -359,20 +430,22 @@ function skull(b,identitySeed,workId) {
     b.path([[side*.36,1.03,.30],[side*.40,.88,.29],[side*.32,.70,.35]],.014,edge);
   }
   // Two rows of independently rounded teeth follow the dental arch.
-  b.ball([0,.86,.505],[.32,.074,.035],shadow);
-  const toothCount=10;
+  const arch=jaw*.79;
+  b.ball([0,.86,.505],[arch+.02,.074,.035],shadow);
+  const toothCount=jaw>.43?12:jaw<.37?8:10;
   for(let i=0;i<toothCount;i++) {
-    const t=(i-(toothCount-1)/2)/((toothCount-1)/2), x=t*.31;
-    const z=.548-.055*t*t, tw=(1-.24*Math.abs(t))*.032;
+    const t=(i-(toothCount-1)/2)/((toothCount-1)/2), x=t*arch;
+    const z=.548-.055*t*t, tw=(1-.24*Math.abs(t))*arch/(toothCount-1);
     const toothTone=i%3===0?'#d5cbbb':'#c8beb0';
     b.ball([x,.895,z],[tw,.072,.038],toothTone,[0,0,-t*.08]);
     b.ball([x,.806,z-.002],[tw*.93,.047,.036],toothTone,[0,0,t*.06]);
     b.path([[x,.85,z+.034],[x,.84,z+.036]],.0045,shadow);
   }
   // Vary fissures and proportions deterministically between different works.
-  const side=rand()>.5?1:-1, x=side*(.10+rand()*.16), front=depth*.88;
-  b.path([[x,1.99,front*.82],[x+side*.065,1.88,front*.97],
-    [x+side*.018,1.78,front*1.03]],.007,edge);
+  const side=mark==='portrait'?1:rand()>.5?1:-1, x=side*(.10+rand()*.16);
+  const fissure=(u,v)=>[u,1.47+height*v,depth*Math.sqrt(Math.max(0,1-(u/width)**2-v*v))-.023];
+  b.path([fissure(x,.76),fissure(x+side*.065,.62),fissure(x+side*.018,.55),
+    fissure(x+side*.13,.38)],.008,edge);
   if(workId==='wix-upload-2025-024') {
     // The source skull wears a small ornamental crown above the brow.
     b.add(skullCrown,[0,2.13,-.02],[1,1,1],'#99918b');
