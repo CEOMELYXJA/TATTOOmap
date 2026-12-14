@@ -8,14 +8,14 @@ import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-2';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-4';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-96';
-import { animalRoamPose, animalMotionSeed } from './animal-behaviors.js?v=animals-10';
-import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-5';
-import { installCocotte, updateCocotte } from './cocotte-asset.js?v=5';
-import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=5';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-99';
+import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-11';
+import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=gait-1';
+import { installCocotte, updateCocotte } from './cocotte-asset.js?v=gait-1';
+import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=gait-1';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
 import { installHummingbird, updateHummingbird } from './hummingbird-asset.js?v=2';
-import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=4';
+import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=gait-1';
 import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?v=1';
 import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
 import { installAnimatedEagle, updateEagleAnimation } from './eagle-asset.js?v=3';
@@ -23,8 +23,8 @@ import { installAnimatedButterfly, updateButterflyAnimation } from './butterfly-
 import { installAnglerfish, updateAnglerfish } from './anglerfish-asset.js?v=2';
 import { installPhotoSeahorse, updatePhotoSeahorse } from './seahorse-photo.js?v=1';
 import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=7';
-import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=4';
-import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=4';
+import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=gait-1';
+import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=gait-1';
 import { installDetailedRose } from './rose-asset.js?v=3';
 import { installUniqueSkull } from './skull-assets.js?v=2';
 
@@ -47,6 +47,7 @@ const hemi = new THREE.HemisphereLight(0xc9e3d5, 0x303d36, 2.2);scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffddab, 2.45);sun.position.set(45,75,-60);scene.add(sun);
 const blue = new THREE.DirectionalLight(0x83b9a7, .75);blue.position.set(-60,24,70);scene.add(blue);
 const clock = new THREE.Clock();
+let simulationTime=0;
 const UP = new THREE.Vector3(0,1,0);
 const v3 = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
 const palette = { forest: '#638a68', garden: '#8b9b68', night: '#575a78' };
@@ -487,7 +488,7 @@ function refreshMotifs(preferredIndex = null) {
     let distance = Math.hypot(point.x - camX, point.z - camZ);
     const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
     for(let i=0;i<work.models.length;i++) {
-      const pose=animalRoamPose(work.models[i],point.x,point.z,i,seed,prefersReducedMotion.matches?0:clock.elapsedTime,work.id);
+      const pose=animalRoamPose(work.models[i],point.x,point.z,i,seed,prefersReducedMotion.matches?0:simulationTime,work.id);
       if(pose)distance=Math.min(distance,Math.hypot(pose.x-camX,pose.z-camZ));
     }
     const current = activeMotifs.get(point.index);
@@ -565,7 +566,7 @@ function artworkAt(ndc) {
 function getNearest() {
   const hit=artworkAt(aim.set(0,0));
   if(hit) return hit;
-  if(recentVisit && clock.elapsedTime<recentVisit.until && Math.hypot(camX-recentVisit.point.x,camZ-recentVisit.point.z)<14)
+  if(recentVisit && simulationTime<recentVisit.until && Math.hypot(camX-recentVisit.point.x,camZ-recentVisit.point.z)<14)
     return works[recentVisit.point.index];
   return null;
 }
@@ -580,19 +581,19 @@ function visitMotif(point) {
   const angle = Math.atan2(point.z - biome.z, point.x - biome.x);
   const approach = point.campfire ? 1 : -1;
   const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
-  const pose=animalRoamPose(work.models[0],point.x,point.z,0,seed,prefersReducedMotion.matches?0:clock.elapsedTime,work.id);
+  const pose=animalRoamPose(work.models[0],point.x,point.z,0,seed,prefersReducedMotion.matches?0:simulationTime,work.id);
   camX = (pose?.x ?? point.x) + Math.cos(angle) * 6.5 * approach;
   camZ = (pose?.z ?? point.z) + Math.sin(angle) * 6.5 * approach;
   refreshMotifs(point.index);
   const group = activeMotifs.get(point.index);
-  if(group) { animateMotif(group,prefersReducedMotion.matches?0:clock.elapsedTime,camera.position);group.userData.focusUntil=clock.elapsedTime+8; }
+  if(group) { animateMotif(group,prefersReducedMotion.matches?0:simulationTime,camera.position);group.userData.focusUntil=simulationTime+8; }
   const height = group?.userData.focusHeight || 1.15;
   // Aim at the current animated subject rather than its unmoving map anchor.
   const target = group?.children[0]?.getWorldPosition(new THREE.Vector3()) || new THREE.Vector3(point.x,point.y,point.z);
   // Keep a comfortable viewing distance even if the animal wandered before selection.
   camX=target.x+Math.cos(angle)*6.5*approach;
   camZ=target.z+Math.sin(angle)*6.5*approach;
-  recentVisit={point:{...point,x:target.x,z:target.z},until:clock.elapsedTime+8};
+  recentVisit={point:{...point,x:target.x,z:target.z},until:simulationTime+8};
   const distance = Math.max(.1,Math.hypot(camX-target.x,camZ-target.z));
   yaw = Math.atan2(camX - target.x, camZ - target.z);
   pitch = Math.atan2(target.y + height - terrain(camX,camZ) - 1.85, distance);
@@ -739,6 +740,7 @@ function setupTouch(){
 }
 function animateDecor(t){
   meadow.time.value=prefersReducedMotion.matches ? 0 : t;
+  gatherNeighbours(activeMotifs.values());
   for (const group of activeMotifs.values()) {
     const animationTime = prefersReducedMotion.matches ? 0 : t;
     animateMotif(group, animationTime, camera.position);
@@ -761,7 +763,11 @@ function animateDecor(t){
   const attr=fleckGeo.attributes.position;for(let i=0;i<flecks.length;i++)attr.setY(i,flecks[i].y+Math.sin(t*.85+flecks[i].offset)*.38);attr.needsUpdate=true;
 }
 let frameCounter=0,fpsLast=0,worldLast=0,miniLast=0,interactionLast=0;
-function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.065),t=clock.elapsedTime;
+function animate(){
+  requestAnimationFrame(animate);
+  const elapsed=clock.getDelta();
+  if(document.hidden)return;
+  const delta=Math.min(elapsed,.065),t=simulationTime+=Math.min(elapsed,.12);
   const modal=!$('#details').hidden||!$('#help').hidden;
   let f=0,r=0;if(active&&!modal&&document.activeElement!==$('#search')){f=(keys.KeyW||keys.KeyZ||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mobileF;r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.KeyQ||keys.ArrowLeft?1:0)+mobileR}
   const velocity=v3(r,0,-f);if(velocity.lengthSq()){velocity.normalize().applyAxisAngle(UP,yaw).multiplyScalar((keys.ShiftLeft||keys.ShiftRight?12.4:6.2)*delta);camX=THREE.MathUtils.clamp(camX+velocity.x,-90,90);camZ=THREE.MathUtils.clamp(camZ+velocity.z,-90,90);bob+=delta*11}else{bob+=delta*3}
@@ -773,7 +779,7 @@ function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.get
   forestShade.update(camera,activeMotifs,t);
   if(groveVisibility.update(camera))meadow.update(camera,groveVisibility.view);
   renderer.render(scene,camera);
-  frameCounter++;if(t-fpsLast>1){$('#fps').textContent=String(Math.round(frameCounter/(t-fpsLast)));frameCounter=0;fpsLast=t}
+  frameCounter++;if(clock.elapsedTime-fpsLast>1){$('#fps').textContent=String(Math.round(frameCounter/(clock.elapsedTime-fpsLast)));frameCounter=0;fpsLast=clock.elapsedTime}
   if(motifsPending){refreshMotifs()}
   else if(t-worldLast>.42){refreshMotifs();updateLocation();worldLast=t}
   if(t-miniLast>.26){drawMiniMap();miniLast=t}

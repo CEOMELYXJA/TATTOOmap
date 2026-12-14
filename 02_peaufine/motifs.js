@@ -8,7 +8,7 @@ import { buildInsectSculpture } from './insect-sculptures.js?v=12';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=3';
 import { buildSculpture } from './sculptures.js?v=organic-33';
 import { build2024 } from './motifs-2024.js?v=organic-25';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-10';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-11';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
@@ -873,18 +873,24 @@ export function createMotif(work){
 }
 
 export function animateMotif(group,time,visitorPosition){
+  animateAnimal(group,time,visitorPosition);
   // The visitor's approach adds a subtle reaction; idle motion stays active at a distance.
   const proximity=visitorPosition ? Math.max(0,1-group.position.distanceTo(visitorPosition)/6) : 0;
   for(const p of group.userData.animatedParts){
     const t=time+p.phase, obj=p.object;
+    if(obj.userData.locomotion){
+      if(p.motion==='breathe')obj.rotation.z=.008*Math.sin(t*1.85);
+      continue;
+    }
     switch(p.motion){
       case 'leg-front': case 'leg-back': {
         let pivot=obj;while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;
         const motion=pivot.userData.locomotion;
         const rest=motion?.rest ?? animalRest(p.code,time,p.restPhase);
-        obj.position.y=p.baseY-.29*rest;
         const run=motion?.run ?? animalRun(p.code,time,p.restPhase);
         const step=motion?.step ?? animalStep(time,p.restPhase,run);
+        const swing=p.side*Math.cos(step);
+        obj.position.y=p.baseY-.29*rest+Math.max(0,swing)*(.048+.073*run)*(1-rest);
         obj.rotation.z=(p.motion==='leg-back'?-.83:.77)*rest+p.side*Math.sin(step)*(.28+run*.17)*(1-rest);
         break;
       }
@@ -909,5 +915,4 @@ export function animateMotif(group,time,visitorPosition){
         break;
     }
   }
-  animateAnimal(group,time,visitorPosition);
 }

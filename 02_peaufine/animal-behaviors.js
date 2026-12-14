@@ -48,7 +48,17 @@ export function animalMotionSeed(id){
   let h=0;for(const ch of String(id||''))h=(Math.imul(h,31)+ch.charCodeAt(0))>>>0;
   return (h%997)*.016;
 }
-export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId){
+const hearth=new Set(['wix-upload-2026-035','wix-upload-2026-037','wix-upload-2026-068','wix-upload-2026-071']);
+function varied(seed,index,n){
+  const v=Math.sin(seed*12.9898+index*78.233+n*37.719)*43758.5453;
+  return v-Math.floor(v);
+}
+function position(out,x,z,vx,vz,rest){
+  out.x=x;out.z=z;out.vx=vx;out.vz=vz;out.rest=rest;
+  out.speed=Math.sqrt(vx*vx+vz*vz);
+  return out;
+}
+export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   // The framed plush and its rainbow form a single animated sculpture.
   // Search, streaming and animation must agree on the same location.
   if(workId==='wix-upload-2026-040')return null;
@@ -57,69 +67,130 @@ export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId){
   const isResting=resting.has(code), rest=isResting?animalRest(code,t,phase):0;
   const shifted=phase*1.3;
   const travel=isResting?t-(restIntegral(t+shifted)-restIntegral(shifted)):t;
+  // The cub follows its parent rather than disappearing to the other side
+  // of the forest. Delaying the same route also delays its rest naturally.
+  if(workId==='wix-upload-2025-036'&&code==='cub'&&index===1){
+    animalRoamPose('lion',homeX,homeZ,0,seed,Math.max(0,t-.48),workId,out);
+    out.x-=1.12;out.z+=.84;
+    if(t<.48){out.vx=out.vz=out.speed=0;}
+    return out;
+  }
+  if(index===0&&hearth.has(workId)){
+    // Four rest cycles bring the companions back around the fire. Their
+    // loops keep a clear central radius and leave the whole forest walkable.
+    const rate=2*Math.PI/(isResting?92:152);
+    const a=rate*travel,wave=.5-.5*Math.cos(a);
+    const reach=58+12*varied(seed,0,8);
+    const r=8+reach*wave*wave;
+    const dr=reach*wave*Math.sin(a);
+    const angle=Math.atan2(homeZ,homeX)+a+.43*Math.sin(a)+.12*(Math.sin(2*a+seed)-Math.sin(seed));
+    const da=1+.43*Math.cos(a)+.24*Math.cos(2*a+seed);
+    const c=Math.cos(angle),s=Math.sin(angle),k=rate*(1-rest);
+    return position(out,c*r,s*r,(dr*c-r*s*da)*k,(dr*s+r*c*da)*k,rest);
+  }
   const slow=code==='turtle'?.0045:code==='frog'?.016:code==='scorpion'?.009:code==='snake'?.013:
     winged.has(code)?.036:(swimming.has(code)||drifting.has(code))?.012:.040;
   const ax=Math.asin(Math.max(-.999,Math.min(.999,homeX/roamLimit)));
   const az=Math.asin(Math.max(-.999,Math.min(.999,homeZ/roamLimit)));
-  const varied=(n)=>{const v=Math.sin(seed*12.9898+index*78.233+n*37.719)*43758.5453;return v-Math.floor(v);};
-  const rateX=slow*(.75+.5*varied(1)),rateZ=slow*(.65+.5*varied(2));
+  const rateX=slow*(.75+.5*varied(seed,index,1)),rateZ=slow*(.65+.5*varied(seed,index,2));
   const tx=ax+travel*rateX,tz=az+travel*rateZ;
   const vx=roamLimit*Math.cos(tx)*rateX*(1-rest),vz=roamLimit*Math.cos(tz)*rateZ*(1-rest);
-  return {x:roamLimit*Math.sin(tx),z:roamLimit*Math.sin(tz),vx,vz,speed:Math.hypot(vx,vz),rest};
+  return position(out,roamLimit*Math.sin(tx),roamLimit*Math.sin(tz),vx,vz,rest);
 }
-export function animateAnimal(group,time,visitorPosition) {
+
+// Only compare ground animals. Read one snapshot for every participant, so
+// a different loading order cannot make two neighbours chase each other.
+const neighbours=[];
+export function gatherNeighbours(groups){
+  neighbours.length=0;
+  for(const group of groups)for(const pivot of group.children){
+    const {animalCode:code,locomotion:state}=pivot.userData;
+    if(!state||(!land.has(code)&&!crawling.has(code)))continue;
+    state.lastX=state.x;state.lastZ=state.z;
+    neighbours.push(state);
+  }
+}
+
+function social(state,pose,visitor,dt,seed,t){
+  if(!dt||pose.rest>=1)return;
+  let x=0,z=0,closest=36;
+  for(const other of neighbours){
+    if(other===state)continue;
+    const vx=other.lastX-pose.x,vz=other.lastZ-pose.z,d=vx*vx+vz*vz;
+    if(d>=closest||d<.0001)continue;
+    closest=d;
+    const distance=Math.sqrt(d);
+    // Approach gently from the side, separating at close range.
+    const reach=distance<2.5?-.50*(2.5-distance):.48*Math.sin(Math.PI*(distance-2.5)/3.5);
+    const drift=.23*Math.sin(t*.62+seed)*(1-distance/6);
+    x=(vx*reach-vz*drift)/distance;
+    z=(vz*reach+vx*drift)/distance;
+  }
+  if(visitor){
+    const dx=pose.x-visitor.x,dz=pose.z-visitor.z;
+    const d=Math.sqrt(dx*dx+dz*dz);
+    if(d>0&&d<3.5){
+      const giveWay=.52*ease(1-d/3.5)/Math.max(.44,d);
+      x+=dx*giveWay;z+=dz*giveWay;
+    }
+  }
+  const smooth=1-Math.exp(-dt*2.25*(1-pose.rest));
+  state.socialX+=(x-state.socialX)*smooth;
+  state.socialZ+=(z-state.socialZ)*smooth;
+}
+
+const sample={};
+export function animateAnimal(group,time,visitorPosition){
   const t=Number.isFinite(time)?time:0,seed=Number(group.userData.motionSeed)||0;
+  const angle=group.rotation.y,c=Math.cos(angle),s=Math.sin(angle);
   for(let i=0;i<group.children.length;i++){
     const pivot=group.children[i],code=pivot.userData.animalCode,base=pivot.userData.animalBase;
     if(!base)continue;
-    const pose=animalRoamPose(code,group.position.x,group.position.z,i,seed,t,group.userData.workId);
+    const pose=animalRoamPose(code,group.position.x,group.position.z,i,seed,t,group.userData.workId,sample);
     if(!pose)continue;
     let state=pivot.userData.locomotion;
-    if(!state)state=pivot.userData.locomotion={x:pose.x,z:pose.z,time:t,step:seed,socialX:0,socialZ:0};
-    const elapsed=Math.max(0,t-state.time),dt=Math.min(.1,elapsed);
-    // Nearby land animals gently circle one another instead of colliding.
-    let targetX=0,targetZ=0;
-    if(land.has(code)||crawling.has(code)){
-      let closest=36,friend=null;
-      for(const other of group.parent?.children || []){
-        if(other===group||other.userData.artIndex===undefined)continue;
-        for(const child of other.children){
-          const companion=child.userData.locomotion;
-          if(!companion||!(land.has(child.userData.animalCode)||crawling.has(child.userData.animalCode)))continue;
-          const d=(companion.x-pose.x)**2+(companion.z-pose.z)**2;
-          if(d<closest){closest=d;friend=companion;}
-        }
-      }
-      if(friend){const a=Math.atan2(friend.z-pose.z,friend.x-pose.x)+Math.sin(t*.7+seed)*.45;
-        const reach=.6*(1-Math.sqrt(closest)/6)*(1-pose.rest);targetX=Math.cos(a)*reach;targetZ=Math.sin(a)*reach;}
+    if(!state||t<state.time){
+      state=pivot.userData.locomotion={x:pose.x,z:pose.z,time:t,step:seed,travelled:0,socialX:0,socialZ:0};
     }
-    const socialBlend=1-Math.exp(-dt*2);
-    state.socialX+=(targetX-state.socialX)*socialBlend;state.socialZ+=(targetZ-state.socialZ)*socialBlend;
+    const elapsed=t-state.time,dt=Math.min(.15,elapsed);
+    if(land.has(code)||crawling.has(code))social(state,pose,visitorPosition,dt,seed,t);
     const worldX=pose.x+state.socialX,worldZ=pose.z+state.socialZ;
-    const dx=worldX-group.position.x,dz=worldZ-group.position.z,angle=group.rotation.y;
-    const localX=Math.cos(angle)*dx-Math.sin(angle)*dz,localZ=Math.sin(angle)*dx+Math.cos(angle)*dz;
-    const vx=worldX-state.x,vz=worldZ-state.z,distance=Math.hypot(vx,vz);
-    state.time=t;state.x=worldX;state.z=worldZ;state.speed=elapsed>0?distance/elapsed:pose.speed;
+    const dx=worldX-group.position.x,dz=worldZ-group.position.z;
+    const vx=elapsed?worldX-state.x:pose.vx,vz=elapsed?worldZ-state.z:pose.vz;
+    const distance=elapsed?Math.sqrt(vx*vx+vz*vz):0;
+    state.x=worldX;state.z=worldZ;state.time=t;
+    state.speed=elapsed?distance/elapsed:pose.speed;
     state.rest=pose.rest;state.run=Math.max(0,Math.min(1,(state.speed-1.8)/2));
-    state.step+=distance*(code==='turtle'?3.2:2.05);
-    pivot.position.x=localX;pivot.position.z=localZ;
+    state.travelled+=distance;
+    const legLength=(pivot.children[0]?.scale.x||1)*pivot.scale.x;
+    const stride=resting.has(code)?1.17/(Math.max(.45,legLength)*(.28+.17*state.run)):code==='turtle'?3.2:2.05;
+    state.step+=distance*stride;
+    pivot.position.x=c*dx-s*dz;pivot.position.z=s*dx+c*dz;
     const ground=group.userData.terrain?group.userData.terrain(worldX,worldZ)-group.position.y:0;
-    const hop=code==='frog'?.13:code==='turtle'?.008:(swimming.has(code)||drifting.has(code))?0:.025+state.run*.09;
-    pivot.position.y=base.y+ground+hop*(1-state.rest)*Math.pow(Math.max(0,Math.sin(state.step)),2)+(swimming.has(code)||drifting.has(code)?.04*Math.sin(t*1.13+seed):0);
-    if(state.speed>.05){
-      // The procedural animal usually faces +X or +Z, but some replacement
-      // GLBs were authored facing the opposite axis. Only apply an override
-      // after that specific asset has actually replaced its fallback model.
-      const isCocotte=group.userData.detailedCocotte?.pivot===pivot;
-      const isYorkshire=group.userData.yorkshireMotion?.pivot===pivot;
-      const isEagle=code==='raptor' && Boolean(group.userData.detailedEagle);
-      const isHummingbird=code==='bird' && Boolean(group.userData.hummingbirdClock);
-      const forwardZ=winged.has(code)||code==='frog'||code==='scorpion'||code==='lioness'||code==='bear'||drifting.has(code);
-      const offset=isCocotte||isYorkshire||isHummingbird?Math.PI:isEagle?-Math.PI/2:forwardZ?Math.PI/2:0;
-      // A lagging turn can point backwards even when the position moves
-      // forward. Align every moving frame with its actual displacement.
-      state.heading=Math.atan2(-vz,vx)-angle+offset;
-      pivot.rotation.y=state.heading;
+    const aquatic=swimming.has(code)||drifting.has(code);
+    const hop=code==='frog'?.21:code==='turtle'?.008:aquatic||winged.has(code)?0:.023+state.run*.058;
+    const proximity=visitorPosition?Math.max(0,1-Math.hypot(worldX-visitorPosition.x,worldZ-visitorPosition.z)/6):0;
+    const float=winged.has(code)?(.12+proximity*.16)*Math.sin((t+seed+i)*1.4):aquatic?.04*Math.sin(t*1.13+seed):0;
+    pivot.position.y=base.y+ground+float+hop*(1-state.rest)*Math.max(0,Math.sin(state.step))**2;
+    const isCocotte=group.userData.detailedCocotte?.pivot===pivot;
+    const isYorkshire=group.userData.yorkshireMotion?.pivot===pivot;
+    const isEagle=code==='raptor' && Boolean(group.userData.detailedEagle);
+    const isHummingbird=code==='bird' && Boolean(group.userData.hummingbirdClock);
+    const forwardZ=winged.has(code)||code==='frog'||code==='scorpion'||code==='lioness'||code==='bear'||drifting.has(code);
+    const offset=isCocotte||isYorkshire||isHummingbird?Math.PI:isEagle?-Math.PI/2:forwardZ?Math.PI/2:0;
+    // Store the travel angle separately from the asset's local forward axis.
+    // The first pose uses the tangent, and rest retains the last real heading.
+    if(state.speed>.035){
+      const desired=Math.atan2(-vz,vx);
+      if(state.direction===undefined||elapsed>.6)state.direction=desired;
+      else if(dt>0){
+        const diff=Math.atan2(Math.sin(desired-state.direction),Math.cos(desired-state.direction));
+        const damped=diff*(1-Math.exp(-dt*11));
+        state.direction+=Math.sign(diff)*Math.max(Math.abs(damped),Math.abs(diff)-1.27);
+      }
     }
+    if(state.direction===undefined)state.direction=angle+pivot.rotation.y-offset;
+    state.heading=state.direction-angle+offset;
+    pivot.rotation.y=state.heading+pose.rest*(.065+.10*proximity)*Math.sin(.75*t+seed);
   }
 }
