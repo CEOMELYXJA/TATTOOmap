@@ -58,12 +58,30 @@ function position(out,x,z,vx,vz,rest){
   out.speed=Math.sqrt(vx*vx+vz*vz);
   return out;
 }
+// Secondary flyers depart from the blossom, visit the wider forest and
+// glide home. The path and its first derivative meet at both ends.
+const floralFlights=new Set(['wix-upload-2024-015','wix-upload-2025-008','wix-upload-2025-028']);
+function blossomFlight(x,z,seed,time,index,out){
+  const period=96+18*varied(seed,index,3);
+  const flight=period-12,local=time%period-6;
+  if(local<=0||local>=flight)return position(out,x,z,0,0,1);
+  const f=local/flight,a=2*Math.PI*f,s=Math.sin(a*.5),weight=s**4;
+  const rate=2*Math.PI/flight,dw=2*s**3*Math.cos(a*.5)*rate;
+  const route=seed+.94*Math.floor(time/period),turn=a+route;
+  const u=-.93+.46*Math.sin(turn),v=.83*Math.cos(turn);
+  const du=.46*Math.cos(turn)*rate,dv=-.83*Math.sin(turn)*rate;
+  const ax=Math.asin(x/roamLimit)+u*weight,az=Math.asin(z/roamLimit)+v*weight;
+  return position(out,roamLimit*Math.sin(ax),roamLimit*Math.sin(az),
+    roamLimit*Math.cos(ax)*(du*weight+u*dw),roamLimit*Math.cos(az)*(dv*weight+v*dw),
+    1-ease(weight*26));
+}
 export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   // The framed plush and its rainbow form a single animated sculpture.
   // Search, streaming and animation must agree on the same location.
   if(workId==='wix-upload-2026-040')return null;
   if(!roaming.has(code))return null;
   const t=Number.isFinite(time)?Math.max(0,time):0, phase=index*1.7+(Number(seed)||0);
+  if(index>0&&winged.has(code)&&floralFlights.has(workId))return blossomFlight(homeX,homeZ,seed,t,index,out);
   const isResting=resting.has(code), rest=isResting?animalRest(code,t,phase):0;
   const shifted=phase*1.3;
   const travel=isResting?t-(restIntegral(t+shifted)-restIntegral(shifted)):t;
@@ -146,7 +164,10 @@ export function animateAnimal(group,time,visitorPosition){
   for(let i=0;i<group.children.length;i++){
     const pivot=group.children[i],code=pivot.userData.animalCode,base=pivot.userData.animalBase;
     if(!base)continue;
-    const pose=animalRoamPose(code,group.position.x,group.position.z,i,seed,t,group.userData.workId,sample);
+    const pollinator=i>0&&winged.has(code)&&floralFlights.has(group.userData.workId);
+    const homeX=group.position.x+(pollinator?c*base.x+s*base.z:0);
+    const homeZ=group.position.z+(pollinator?c*base.z-s*base.x:0);
+    const pose=animalRoamPose(code,homeX,homeZ,i,seed,t,group.userData.workId,sample);
     if(!pose)continue;
     let state=pivot.userData.locomotion;
     if(!state||t<state.time){
@@ -190,6 +211,10 @@ export function animateAnimal(group,time,visitorPosition){
       }
     }
     if(state.direction===undefined)state.direction=angle+pivot.rotation.y-offset;
+    if(pollinator&&state.speed<=.035){
+      const faceFlower=angle-offset-state.direction;
+      state.direction+=Math.atan2(Math.sin(faceFlower),Math.cos(faceFlower))*(1-Math.exp(-dt*1.5));
+    }
     state.heading=state.direction-angle+offset;
     pivot.rotation.y=state.heading+pose.rest*(.065+.10*proximity)*Math.sin(.75*t+seed);
   }

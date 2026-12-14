@@ -5,15 +5,15 @@ import { eagleCrest, birdFace } from './avian-relief.js?v=1';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { makeHourglass } from './hourglass.js?v=1';
 import { mapPetals, petalFinish } from './petal-light.js?v=2';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-11';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-12';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { buildInsectSculpture } from './insect-sculptures.js?v=13';
 import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=2';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=4';
-import { buildSculpture } from './sculptures.js?v=organic-34';
+import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-25';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-11';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-12';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
@@ -547,17 +547,17 @@ function bloom(b,x,y,z,scale,code,tint,shape={}) {
 // Arrangements below follow the visible number and type of flowers in the
 // linked tattoo photos. Remaining floral works get their own stable silhouette.
 const floralPhotoDesigns={
-  'wix-upload-2024-005':{rose:{count:2,blackwork:true}},
+  'wix-upload-2024-005':{rose:{arrangement:'double',blackwork:true}},
   'wix-upload-2024-007':{flower:{count:4,branch:true,small:true,hue:'#c45b70',tip:'#e39aab'}},
-  'wix-upload-2024-008':{rose:{count:1,hue:'#74353f',tip:'#a2555c'}},
+  'wix-upload-2024-008':{rose:{arrangement:'hearts'}},
   'wix-upload-2024-009':{flower:{count:1,petals:12,blackwork:true}},
-  'wix-upload-2024-015':{rose:{count:1,blackwork:true}},
+  'wix-upload-2024-015':{rose:{arrangement:'twig',blackwork:true}},
   'wix-upload-2024-017':{flower:{count:2,petals:5,hue:'#c68f83',tip:'#e3b6a2'}},
-  'wix-upload-2024-019':{rose:{count:1,blackwork:true}},
+  'wix-upload-2024-019':{rose:{arrangement:'locket',blackwork:true}},
   'wix-upload-2024-022':{flower:{count:3,petals:6,hue:'#cd5e87',tip:'#e590ae'}},
   'wix-upload-2024-023':{flower:{count:3,petals:7,hue:'#b77d8b',tip:'#d8a7b0'}},
   'wix-upload-2024-024':{flower:{count:4,branch:true,small:true,blackwork:true}},
-  'wix-upload-2024-025':{rose:{count:3,blackwork:true}},
+  'wix-upload-2024-025':{rose:{arrangement:'fan',blackwork:true}},
   'wix-upload-2024-031':{flower:{count:2,branch:true,petals:5,blackwork:true}},
   'wix-upload-2024-032':{flower:{count:2,petals:13,layers:3,width:.13,hue:'#829a9e',tip:'#b8c5c4'}},
   'wix-upload-2024-033':{flower:{count:3,petals:7,blackwork:true}},
@@ -566,7 +566,8 @@ const floralPhotoDesigns={
   'wix-upload-2025-002':{sunflower:{count:1},flower:{count:2,petals:7}},
   'wix-upload-2025-026':{rose:{count:1,blackwork:true}},
   'wix-upload-2025-027':{flower:{count:2,blackwork:true}},
-  'wix-upload-2025-028':{rose:{count:2,hue:'#b15365',tip:'#d88998'}},
+  'wix-upload-2025-008':{rose:{arrangement:'hands',blackwork:true}},
+  'wix-upload-2025-028':{rose:{arrangement:'family'}},
   'wix-upload-2025-032':{blossom:{count:5,branch:true}},
   'wix-upload-2025-034':{flower:{count:1,petals:9,hue:'#ca9b8b',tip:'#ecd2bf'}},
   'wix-upload-2025-037':{rose:{count:1,blackwork:true}},
@@ -684,8 +685,9 @@ function makeTemplate(code,variant,identitySeed,workId) {
       if (!build2024(code,body,workId) && !buildSculpture(code,body,identitySeed,workId)) throw new Error('Motif sans représentation : '+code);
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
-  if (code!=='heart' || variant!=='rainbow') addSculpturalDetails(body,code,variant,identitySeed);
-  if(!['face','betta','snake','bird','raptor','owl'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
+  if (!posedHands&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
+  if(!['face','betta','snake','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   if (variant === 'blackwork' || floralDesign.blackwork) {
@@ -751,6 +753,7 @@ function variantFor(code,work,seed){
 }
 
 const photoVariants = {
+  'wix-upload-2024-015': {butterfly:'blackwork'},
   'wix-upload-2024-013': {bird:'raven'},
   'wix-upload-2024-014': {bird:'hummingbird'},
   'wix-upload-2024-020': {raptor:'heraldic'},
@@ -785,9 +788,12 @@ const photoVariants = {
 
 // [x, ground offset, z, scale] arranges companion motifs around the subject.
 const compositions = {
+  'wix-upload-2024-008': {heart:[-.17,.19,.094,.58]},
+  'wix-upload-2024-015': {rose:[.15,0,0,.91],butterfly:[-.637,2.453,.36,.343]},
+  'wix-upload-2025-028': {bird:[.693,2.31,.11,.35]},
   'wix-upload-2025-001': {rose:[-.96,0,.32,.54],blossom:[.87,0,-.26,.43]},
   'wix-upload-2025-002': {flower:[-.85,0,.31,.64]},
-  'wix-upload-2025-008': {hand:[-.72,.18,.25,.53],insect:[.78,1.55,-.12,.35]},
+  'wix-upload-2025-008': {rose:[-.157,0,0,.626],hand:[.093,1.477,.113,.616],insect:[.669,2.566,.136,.31]},
   'wix-upload-2025-011': {plane:[.95,1.72,-.27,.36],flower:[-.88,0,.38,.48]},
   'wix-upload-2025-012': {sailboat:[-.92,0,.45,.52]},
   'wix-upload-2025-014': {rose:[-.97,0,.40,.59],compass:[.90,.65,-.12,.48]},
@@ -871,7 +877,8 @@ export function createMotif(work){
   const models=work.models;
   group.userData.workId=work.id;
   const portrait=portraitFrames[work.id];
-  const framed=!!portrait||work.id==='wix-upload-2026-040';
+  const framed=!!portrait||work.id==='wix-upload-2026-040'||work.id==='wix-upload-2024-008';
+  const bouquet=['wix-upload-2025-008','wix-upload-2024-015','wix-upload-2025-028'].includes(work.id);
   if(!Array.isArray(models)||!models.length) throw new Error('Cette œuvre demande au moins un motif.');
   const recipes=planFor(work);
   group.userData.recipeKeys=recipes.map(recipe=>recipe.key);
@@ -891,10 +898,10 @@ export function createMotif(work){
     const hover=pivot.position.y;
     pivot.userData.animalCode=code;
     pivot.userData.animalBase={x:pivot.position.x,y:pivot.position.y,z:pivot.position.z};
-    const yaw=framed?0:.2*(i%2?-1:1);
+    const yaw=framed||bouquet?0:.2*(i%2?-1:1);
     pivot.rotation.y=yaw;
-    const motion=framed?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
-    animated.push({object:pivot,motion,baseY:hover,baseYaw:yaw,phase:(seed%997)*.016+(framed?0:i)});
+    const motion=(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
+    animated.push({object:pivot,motion,baseY:hover,baseYaw:yaw,phase:(seed%997)*.016+(framed||bouquet?0:i)});
     for(const mesh of piece.children){
       if(mesh.userData.motion) animated.push({object:mesh,motion:mesh.userData.motion,side:mesh.userData.side,phase:(seed%997)*.016+i,restPhase:(seed%997)*.016+i*1.7,code,baseY:mesh.position.y});
     }
@@ -909,7 +916,7 @@ export function createMotif(work){
     frame.position.copy(piece.position);frame.rotation.copy(piece.rotation);frame.scale.copy(piece.scale);
     frame.add(water);anchor.add(frame);group.add(anchor);
   }
-  const primaryBounds=new THREE.Box3().setFromObject(portrait?group:group.children[0]);
+  const primaryBounds=new THREE.Box3().setFromObject(portrait||bouquet?group:group.children[0]);
   group.userData.motionSeed=(seed%997)*.016;
   // The animated pivot already includes any flight height. Keep the aim
   // point relative to that pivot so a hovering bird is not counted twice.
