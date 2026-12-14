@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { frameArtwork, linkedWork, rememberWork, updateArtworkView } from './artwork-view.js?v=1';
 import { GroveVisibility, growTree, varyStands } from './groves.js?v=2';
 import { Meadow } from './meadow.js?v=1';
 import { ForestShade } from './forest-shade.js?v=1';
@@ -8,9 +9,9 @@ import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-2';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-4';
-import { animateMotif } from './motifs.js?v=organic-detail-103';
+import { animateMotif } from './motifs.js?v=organic-detail-104';
 import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-11';
-import { createArtworkStream } from './artwork-stream.js?v=4';
+import { createArtworkStream } from './artwork-stream.js?v=5';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
@@ -43,7 +44,7 @@ const biomes = [
 // The year comes from the Wix upload record, not the date the tattoo was made.
 // The complete catalogue remains available for future additions.
 const works = worldWorks;
-let positions=[], forestExclusions=[];
+let positions=[], forestExclusions=[],viewTrees=[];
 let yaw=0, pitch=0, locked=false, active=false;
 let keys={};
 let camX=0,camZ=8, bob=0, mobileF=0,mobileR=0;
@@ -325,6 +326,7 @@ function trees(){
   };
   plantBatches(stands,limbs,leafClusters,wood,leaves);
   horizonForest(wood,leaves);
+  viewTrees=stands;
   forestShade.bake(stands);
   meadow=new Meadow(scene,isTouch,terrain,rng);
   forestShade.bind(meadow.primary.mesh.material);
@@ -422,8 +424,49 @@ function landmarks(){
   const lamp=new THREE.PointLight(0x9887bd,70,55);lamp.position.set(-45,15,8);scene.add(lamp);
   const lamp2=new THREE.PointLight(0xd9af84,50,45);lamp2.position.set(45,9,8);scene.add(lamp2);
 }
-const flecks=[];let fleckGeo;
-function makeFireflies(){const particles=260;const p=new Float32Array(particles*3);for(let i=0;i<particles;i++){const b=biomes[i%3],a=rand()*6.283,r=8+rand()*48;const x=b.x+Math.cos(a)*r,z=b.z+Math.sin(a)*r,y=terrain(x,z)+2+rand()*7;flecks.push({x,y,z,offset:rand()*6.28});p[i*3]=x;p[i*3+1]=y;p[i*3+2]=z}fleckGeo=new THREE.BufferGeometry();fleckGeo.setAttribute('position',new THREE.BufferAttribute(p,3));scene.add(new THREE.Points(fleckGeo,new THREE.PointsMaterial({color:0xefdc9a,size:.26,transparent:true,opacity:.8,depthWrite:false})))}
+
+function makeFireflies(){
+  const count=260,positions=new Float32Array(count*3),phase=new Float32Array(count);
+  for(let i=0;i<count;i++){
+    const b=biomes[i%3],a=rand()*Math.PI*2,r=8+rand()*48;
+    const x=b.x+Math.cos(a)*r,z=b.z+Math.sin(a)*r;
+    positions[i*3]=x;positions[i*3+1]=terrain(x,z)+2+rand()*7;positions[i*3+2]=z;
+    phase[i]=rand()*Math.PI*2;
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geometry.setAttribute('flashPhase',new THREE.BufferAttribute(phase,1));
+  geometry.computeBoundingSphere();geometry.boundingSphere.radius+=1.2;
+  const material=new THREE.PointsMaterial({color:0xffdf7a,size:.75,transparent:true,
+    blending:THREE.AdditiveBlending,depthWrite:false});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.flashTime=meadow.time;
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>',`#include <common>
+        uniform float flashTime;
+        attribute float flashPhase;
+        varying float vPulse;`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        float ph=flashPhase;
+        float drift=flashTime*(.55+.13*sin(ph*5.))+ph;
+        transformed+=vec3(.58*cos(.63*drift+ph),.38*sin(drift),.47*sin(.78*drift-ph));`)
+      .replace('#include <project_vertex>',`#include <project_vertex>
+        float blink=.5+.5*cos(flashTime*(2.12+.55*sin(ph*4.))+ph);
+        vPulse=(.17+.83*blink*blink*blink)*smoothstep(.85,3.1,-mvPosition.z)
+          *(1.-smoothstep(35.,68.,-mvPosition.z));`);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nvarying float vPulse;')
+      .replace('#include <opaque_fragment>',`
+        vec2 spot=gl_PointCoord*2.-1.;
+        float r2=dot(spot,spot);
+        float core=exp(-35.*r2);
+        float glow=.31*exp(-5.8*r2);
+        diffuseColor.a*=vPulse*(core+glow)*(1.-smoothstep(.68,1.,r2));
+        outgoingLight=mix(vec3(1.,.61,.07),vec3(1.,.95,.62),core);
+        #include <opaque_fragment>`);
+  };
+  scene.add(new THREE.Points(geometry,material));
+}
 const botanical = new Set(['rose', 'flower', 'flowers', 'blossom', 'blossomBranch', 'floweringBranch', 'lotus', 'sunflower', 'palm', 'branch', 'redRose']);
 const aquatic = new Set(['fish', 'betta', 'anglerfish', 'seahorse', 'swordfish']);
 const wild = new Set(['tiger', 'lion', 'gorilla', 'cat', 'dog', 'pug', 'bear', 'cub', 'teddy', 'bird', 'raptor', 'eagle', 'owl', 'butterfly', 'moth', 'snake', 'turtle']);
@@ -522,32 +565,29 @@ function getNearest() {
   return null;
 }
 
-function inspect(art){ if(!art)return;document.exitPointerLock?.();$('#detailTitle').textContent=art.title;$('#detailYear').textContent=art.year||'—';$('#detailDescription').textContent=art.description||'Une œuvre de Melisa Fortin.';$('#detailCategory').textContent=art.category||'Tatouage';$('#detailPhoto').src=art.image;$('#detailPhoto').alt=art.title;const link=$('#detailSource');if(art.source?.startsWith('https://')){link.hidden=false;link.href=art.source}else{link.hidden=true;link.removeAttribute('href')}$('#details').hidden=false;}
+function inspect(art){ if(!art)return;rememberWork(art);document.exitPointerLock?.();$('#detailTitle').textContent=art.title;$('#detailYear').textContent=art.year||'—';$('#detailDescription').textContent=art.description||'Une œuvre de Melisa Fortin.';$('#detailCategory').textContent=art.category||'Tatouage';$('#detailPhoto').src=art.image;$('#detailPhoto').alt=art.title;const link=$('#detailSource');if(art.source?.startsWith('https://')){link.hidden=false;link.href=art.source}else{link.hidden=true;link.removeAttribute('href')}$('#details').hidden=false;}
 function hideDetails(){$('#details').hidden=true}
 function hideHelp(){$('#help').hidden=true}
 function showToast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3800)}
-function visitMotif(point) {
+function visitMotif(point,share=true) {
   if (!point) return;
   const biome = biomes.find(b => b.id === point.biome);
   const angle = Math.atan2(point.z - biome.z, point.x - biome.x);
   const approach = point.campfire ? 1 : -1;
   const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
+  if(share)rememberWork(work);
   const pose=animalRoamPose(work.models[0],point.x,point.z,0,seed,prefersReducedMotion.matches?0:simulationTime,work.id);
   camX = (pose?.x ?? point.x) + Math.cos(angle) * 6.5 * approach;
   camZ = (pose?.z ?? point.z) + Math.sin(angle) * 6.5 * approach;
   refreshMotifs(point.index);
   const group = activeMotifs.get(point.index);
-  if(group) { animateMotif(group,prefersReducedMotion.matches?0:simulationTime,camera.position);group.userData.focusUntil=simulationTime+8; }
-  const height = group?.userData.focusHeight || 1.15;
-  // Aim at the current animated subject rather than its unmoving map anchor.
-  const target = group?.children[0]?.getWorldPosition(new THREE.Vector3()) || new THREE.Vector3(point.x,point.y,point.z);
-  // Keep a comfortable viewing distance even if the animal wandered before selection.
-  camX=target.x+Math.cos(angle)*6.5*approach;
-  camZ=target.z+Math.sin(angle)*6.5*approach;
+  if(group)animateMotif(group,prefersReducedMotion.matches?0:simulationTime,camera.position);
+  const {target,x,z}=frameArtwork(camera,group,point,work,viewTrees,positions);
+  camX=x;camZ=z;
   recentVisit={point:{...point,x:target.x,z:target.z},until:simulationTime+8};
   const distance = Math.max(.1,Math.hypot(camX-target.x,camZ-target.z));
   yaw = Math.atan2(camX - target.x, camZ - target.z);
-  pitch = Math.atan2(target.y + height - terrain(camX,camZ) - 1.85, distance);
+  pitch = Math.atan2(target.y - terrain(camX,camZ) - 1.85, distance);
   camera.position.set(camX, terrain(camX,camZ) + 1.85, camZ);
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld();
@@ -584,7 +624,7 @@ function searchResults() {
   $('#searchCount').textContent = '';
   if (out.hidden) return;
   const matches = works.map((work,i) => ({work,i})).filter(({work}) =>
-    [work.title, work.category, work.description, work.year].some(value => folded(value).includes(term)));
+    [work.title, work.category, work.description, work.year, work.id].some(value => folded(value).includes(term)));
   $('#searchCount').textContent = matches.length;
   for (const {work,i} of matches) {
     const button = document.createElement('button');
@@ -594,6 +634,7 @@ function searchResults() {
     button.append(small);
     button.onclick = () => {
       visitMotif(positions[i]);
+      if(isTouch)explorePanel.open=false;
       input.value = '';
       input.blur();
       menuOpen = false;
@@ -619,6 +660,7 @@ function setupMap() {
     }
     if (target) {
       visitMotif(target);
+      if(isTouch)explorePanel.open=false;
       showToast(works[target.index].title);
     }
   };
@@ -640,6 +682,8 @@ function setupEvents(){
   $('#enter').onclick = () => {
     $('#intro').hidden = true;
     active = true;
+    // Reacquire an animal that wandered during the welcome screen.
+    visitMotif(startPoint,false);
     if (!isTouch) lockPointer();
   };
   canvas.addEventListener('click', event => {
@@ -681,6 +725,12 @@ let touchWasDrag = false;
 function setupTouch(){
   $('#mobileControls').hidden=false;
   $('#interaction strong').textContent='EXAMINER';
+  interaction.setAttribute('role','button');
+  interaction.tabIndex=0;
+  interaction.onclick=()=>inspect(interactionArt);
+  interaction.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(interactionArt);}
+  };
   const joy=$('#joystick'),knob=$('#knob');let joyId=null,lookId=null,lastX=0,lastY=0,startX=0,startY=0;
   joy.addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;joy.setPointerCapture(e.pointerId);joystickMove(e)});
   joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joystickMove(e)});
@@ -708,32 +758,37 @@ function animateDecor(t){
   for (const group of activeMotifs.values()) {
     const animationTime=meadow.time.value;
     animateMotif(group, animationTime, camera.position);
-    for(const update of group.userData.updateAssets)update(group,animationTime);
+    updateArtworkView(group,groveVisibility.view,animationTime);
 
   }
-  const attr=fleckGeo.attributes.position;for(let i=0;i<flecks.length;i++)attr.setY(i,flecks[i].y+Math.sin(t*.85+flecks[i].offset)*.38);attr.needsUpdate=true;
 }
 let frameCounter=0,fpsLast=0,worldLast=0,miniLast=0,interactionLast=0;
 let lastYaw=0,lastPitch=0,lastScanYaw=0;
 const searchField=$('#search'),detailsPanel=$('#details'),helpPanel=$('#help');
 const interaction=$('#interaction'),nearTitle=$('#nearTitle'),explorePanel=$('#explorePanel');
-function animate(){
+const albumDialog=$('#albumDialog');
+let lastDraw=-Infinity;
+function animate(now=0){
   requestAnimationFrame(animate);
+  if(document.hidden){clock.getDelta();return;}
+  const modal=!detailsPanel.hidden||!helpPanel.hidden||albumDialog.open;
+  // The forest behind a photo or the introduction can update less often.
+  // Resume the full display cadence as soon as navigation is active.
+  if(now-lastDraw<(modal?92:active?0:48))return;
+  lastDraw=now;
   const elapsed=clock.getDelta();
-  if(document.hidden)return;
   const delta=Math.min(elapsed,.065);
   simulationTime+=Math.min(elapsed,.12);
   const t=simulationTime;
-  const modal=!detailsPanel.hidden||!helpPanel.hidden;
   let f=0,r=0;if(active&&!modal&&document.activeElement!==searchField){f=(keys.KeyW||keys.KeyZ||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mobileF;r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.KeyQ||keys.ArrowLeft?1:0)+mobileR}
   velocity.set(r,0,-f);if(velocity.lengthSq()){velocity.clampLength(0,1).applyAxisAngle(UP,yaw).multiplyScalar((keys.ShiftLeft||keys.ShiftRight?12.4:6.2)*delta);camX=THREE.MathUtils.clamp(camX+velocity.x,-90,90);camZ=THREE.MathUtils.clamp(camZ+velocity.z,-90,90);bob+=Math.hypot(velocity.x,velocity.z)*1.77}else{bob+=delta*3}
   camera.position.set(camX,terrain(camX,camZ)+1.85+(velocity.lengthSq()?.034*Math.sin(bob):0),camZ);camera.rotation.set(pitch,yaw,0,'YXZ');
   skyGroup.position.copy(camera.position);updateAtmosphere(delta);
   updateSkyEffects(prefersReducedMotion.matches ? 0 : t);
   updateCampfire(prefersReducedMotion.matches ? 0 : t);
+  if(groveVisibility.update(camera))meadow.update(camera,groveVisibility.view);
   animateDecor(t);
   forestShade.update(camera,activeMotifs,t);
-  if(groveVisibility.update(camera))meadow.update(camera,groveVisibility.view);
   renderer.render(scene,camera);
   frameCounter++;if(clock.elapsedTime-fpsLast>1){$('#fps').textContent=String(Math.round(frameCounter/(clock.elapsedTime-fpsLast)));frameCounter=0;fpsLast=clock.elapsedTime}
   const turning=Math.abs(yaw-lastYaw)+Math.abs(pitch-lastPitch)>.055;
@@ -764,5 +819,11 @@ const updateCampfire=createCampfire(scene,terrain,applyTexture);
 makeFireflies();
 setupEvents();
 $('#totalCount').textContent = works.length;
-visitMotif(positions.find(p => works[p.index].models[0] === 'tiger') || positions[0]);
+const linkedIndex=linkedWork(works,location.search);
+const startPoint=positions[linkedIndex] || positions.find(p=>works[p.index].models[0]==='tiger') || positions[0];
+if(linkedIndex>=0){
+  const work=works[linkedIndex];
+  $('#introCopy').textContent=work.title+' · '+work.year+' — Entrez dans la forêt pour découvrir cette œuvre et sa photo originale.';
+}
+visitMotif(startPoint,false);
 animate();

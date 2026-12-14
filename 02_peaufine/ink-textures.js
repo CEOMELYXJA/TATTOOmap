@@ -89,8 +89,21 @@ function finish(base,name,projection,geometry) {
         diffuseColor.rgb*=1.0+${base.name==='Fur'?'.13':/^Eye_/.test(base.name)?'.02':'.39'}*inkDetail;`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor-.25*inkDetail,.04,1.0);`);
+    // A broad warm bounce keeps forms legible under the cool tree canopy.
+    // It fades outside close viewing and preserves dark tattoo pigments.
+    if(base.isMeshStandardMaterial){
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <opaque_fragment>',`
+          float nearArt=1.0-smoothstep(4.0,11.5,length(vViewPosition));
+          float softKey=clamp(dot(normal,vec3(-.487,.57,.66))*.73+.27,0.,1.);
+          float rimArt=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+          vec3 keyArt=vec3(.42,.295,.218)*softKey*softKey;
+          vec3 fillArt=vec3(.08,.125,.16)*rimArt*rimArt;
+          outgoingLight+=nearArt*diffuseColor.rgb*(keyArt+fillArt);
+          #include <opaque_fragment>`);
+    }
   };
-  mat.customProgramCacheKey=()=>previousKey+'-ink-v1-'+projection;
+  mat.customProgramCacheKey=()=>previousKey+'-ink-v2-'+projection;
   animalFinish(mat,geometry);
   keratinFinish(mat,name,projection);
   variants.set(key,mat);return mat;
