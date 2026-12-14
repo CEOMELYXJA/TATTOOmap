@@ -55,7 +55,7 @@ export class GroveVisibility {
     this.matrix=new THREE.Matrix4();
     this.lastView=new THREE.Matrix4();
   }
-  register(mesh,size=15) {
+  register(mesh,size=15,reach=Infinity) {
     const {geometry,instanceMatrix,instanceColor}=mesh;
     if(!mesh.count)return;
     const bins=new Map(), matrix=new THREE.Matrix4(),box=new THREE.Box3();
@@ -90,7 +90,7 @@ export class GroveVisibility {
     instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if(instanceColor)instanceColor.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled=false;
-    this.groups.push({mesh,cells,transforms,colors});
+    this.groups.push({mesh,cells,transforms,colors,reach});
   }
   update(camera) {
     camera.updateMatrixWorld();
@@ -98,10 +98,15 @@ export class GroveVisibility {
     if(this.matrix.equals(this.lastView))return false;
     this.lastView.copy(this.matrix);
     this.view.setFromProjectionMatrix(this.matrix);
-    for(const {mesh,cells,transforms,colors} of this.groups){
+    for(const {mesh,cells,transforms,colors,reach} of this.groups){
       let changed=false;
       for(const cell of cells){
-        const visible=this.view.intersectsBox(cell.bounds);
+        let visible=this.view.intersectsBox(cell.bounds);
+        if(visible&&reach!==Infinity){
+          const {x,z}=camera.position,{min,max}=cell.bounds;
+          const dx=Math.max(0,min.x-x,x-max.x),dz=Math.max(0,min.z-z,z-max.z);
+          visible=dx*dx+dz*dz<reach*reach;
+        }
         if(cell.visible!==visible){changed=true;cell.visible=visible;}
       }
       if(!changed)continue;

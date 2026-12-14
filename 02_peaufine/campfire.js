@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stoneMaterial } from './forest-floor.js?v=1';
 import { fireMaterial, setFireTime } from './firelight.js?v=1';
 
 // The entire hearth shares a small number of instanced meshes. The same
@@ -29,7 +30,7 @@ export function createCampfire(scene, terrain, applyTexture) {
     pos.setXYZ(i,x*radius,y*radius,z*radius);
   }
   stone.computeVertexNormals();
-  scatter(stone,new THREE.MeshStandardMaterial({roughness:.96}),16,i=>{
+  scatter(stone,stoneMaterial(0xffffff,'fire'),16,i=>{
     const a=i*Math.PI/8;
     dummy.position.set(Math.cos(a)*1.36,.16,Math.sin(a)*1.36);
     dummy.rotation.set(.21*Math.sin(i),-a,.17*Math.cos(2*i));
@@ -71,13 +72,30 @@ export function createCampfire(scene, terrain, applyTexture) {
   glow.position.set(0,1.25,0);fire.add(glow);
 
   const emberCount=54, geometry=new THREE.BufferGeometry();
-  const attr=new THREE.BufferAttribute(new Float32Array(emberCount*3),3);
-  const shades=new THREE.BufferAttribute(new Float32Array(emberCount*3),3);
-  geometry.setAttribute('position',attr);geometry.setAttribute('color',shades);
+  const sparkTime={value:0};
+  geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(emberCount*3),3));
   geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,2,0),3);
-  const embers=new THREE.Points(geometry,new THREE.PointsMaterial({
-    vertexColors:true,size:.059,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false
-  }));
+  const sparks=new THREE.PointsMaterial({size:.091,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+  sparks.onBeforeCompile=shader=>{
+    shader.uniforms.sparkTime=sparkTime;
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nuniform float sparkTime;\nvarying float vEmber;')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        float i=float(gl_VertexID);
+        float phase=fract(sparkTime*(.23+.021*mod(i,9.))+i*.618);
+        float a=i*2.399963+sparkTime*.36;
+        float r=.17+phase*(.5+.23*sin(i));
+        transformed=vec3(cos(a)*r+.30*phase,.45+phase*(2.3+.28*mod(i,6.)),sin(a)*r);
+        vEmber=pow(max(0.,sin(phase*3.14159)),1.5)*(.75+.23*cos(i+sparkTime*7.));`);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nvarying float vEmber;')
+      .replace('#include <opaque_fragment>',`
+        vec2 spark=(gl_PointCoord-.5)*vec2(2.6,1.84);
+        diffuseColor.a*=1.-smoothstep(.08,1.,dot(spark,spark));
+        outgoingLight=vec3(2.1,.66,.083)*vEmber;
+        #include <opaque_fragment>`);
+  };
+  const embers=new THREE.Points(geometry,sparks);
   embers.renderOrder=2;fire.add(embers);
   return function updateCampfire(time) {
     const t=Number.isFinite(time)?time:0;
@@ -85,13 +103,6 @@ export function createCampfire(scene, terrain, applyTexture) {
     const flicker=Math.sin(t*5.3)+.6*Math.sin(t*8.1)+.35*Math.cos(t*11.7);
     glow.intensity=39+4.4*flicker;
     coal.emissiveIntensity=.92+.22*flicker;
-    for(let i=0;i<emberCount;i++){
-      const phase=(t*(.23+.021*(i%9))+i*.618)%1,angle=i*2.399963+t*.36;
-      const radius=.17+phase*(.5+.23*Math.sin(i));
-      const brightness=Math.sin(phase*Math.PI)**1.5*(.75+.23*Math.cos(i+t*7));
-      attr.setXYZ(i,Math.cos(angle)*radius+.3*phase,.45+phase*(2.3+.28*(i%6)),Math.sin(angle)*radius);
-      shades.setXYZ(i,brightness*2.1,brightness*.66,brightness*.083);
-    }
-    attr.needsUpdate=true;shades.needsUpdate=true;
+    sparkTime.value=t;
   };
 }
