@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
@@ -160,20 +161,22 @@ function foliageGeometry(u0,v0,u1,v1) {
 // One shared geometry can then be instanced across the whole forest.
 function leafClusterGeometry(preferredCount) {
   const random = rng(8675309);
-  const source = foliageGeometry(.01,.50,.16,1).toNonIndexed();
-  const positions=[], normals=[], uvs=[];
+  const source = foliageGeometry(.01,.50,.16,1);
+  const positions=[], normals=[], uvs=[], indices=[];
   const transform=new THREE.Object3D();
-  const leafCount=preferredCount ?? (isTouch?10:14);
+  const leafCount=preferredCount ?? (isTouch?16:22);
   for(let i=0;i<leafCount;i++) {
     const angle=i*2.399963;
     const radius=.18+random()*.7;
     transform.position.set(Math.cos(angle)*radius,(random()-.5)*1.2,Math.sin(angle)*radius);
     transform.rotation.set((random()-.5)*1.3,angle,(random()-.5)*1.5);
-    const scale=.55+random()*.42;
+    const scale=.59+random()*.45;
     transform.scale.set(scale,scale,scale);
     transform.updateMatrix();
     const leaf=source.clone();
     leaf.applyMatrix4(transform.matrix);
+    const offset=positions.length/3;
+    for(const index of source.index.array) indices.push(offset+index);
     positions.push(...leaf.attributes.position.array);
     normals.push(...leaf.attributes.normal.array);
     uvs.push(...leaf.attributes.uv.array);
@@ -184,6 +187,7 @@ function leafClusterGeometry(preferredCount) {
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -423,14 +427,14 @@ function horizonForest(trunkMaterial,leafMaterial){
   placeInstanced(trunks,trunkMaterial,distantTrunks.length,i=>distantTrunks[i]);
   placeInstanced(new THREE.CylinderGeometry(.04,.15,1,5),trunkMaterial,distantBranches.length,i=>distantBranches[i]);
   // A lighter shared leaf cluster offsets the much denser, farther backdrop.
-  placeInstanced(leafClusterGeometry(8),leafMaterial,distantLeaves.length,i=>distantLeaves[i]);
+  placeInstanced(leafClusterGeometry(11),leafMaterial,distantLeaves.length,i=>distantLeaves[i]);
 }
 // Quiet paths and clustered understory give the landscapes depth without individual draw calls.
 function landscapeDetails(){
   const rockGeo=new THREE.DodecahedronGeometry(1,0);
-  const shrubGeo=new THREE.IcosahedronGeometry(1,1);
+  const shrubMaterial=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.88});
   const rockColors=[0x6a7161,0x99917c,0x686578];
-  const shrubColors=[0x345e45,0x82936a,0x544e72];
+  const shrubColors=[0x50815a,0x8ea75e,0x69678a];
   for(let k=0;k<3;k++){
     const b=biomes[k],rocks=[],shrubs=[];
     for(let i=0;i<145;i++){
@@ -449,7 +453,9 @@ function landscapeDetails(){
       shrubs.push({x,y:terrain(x,z)+q*.55,z,sx:q*1.35,sy:q*.7,sz:q,rot:rand()*6.28});
     }
     placeInstanced(rockGeo,new THREE.MeshStandardMaterial({color:rockColors[k],roughness:1,flatShading:true}),rocks.length,i=>rocks[i]);
-    placeInstanced(shrubGeo,new THREE.MeshStandardMaterial({color:shrubColors[k],roughness:1,flatShading:true}),shrubs.length,i=>shrubs[i]);
+    const foliage=shrubMaterial.clone();
+    foliage.color.setHex(shrubColors[k]);
+    placeInstanced(shrubGeometry(rng(534+k),isTouch),foliage,shrubs.length,i=>shrubs[i]);
   }
 }
 const atmosphere={
