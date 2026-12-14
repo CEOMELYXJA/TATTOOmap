@@ -194,7 +194,81 @@ function mothPortrait(wing) {
   wing.ball([x,y-.055,z+.084],[.045,.028,.016],dark);
   wing.path([[x-.035,y-.12,z+.075],[x,y-.13,z+.08],[x+.035,y-.12,z+.075]],.007,dark);
 }
+const tau=2*Math.PI;
+// Pierced settings and graduated bead chains are attached to the moving
+// wings. This keeps the jewellery in the same plane during every flutter.
+function pendant(b,x,y,z,size){
+  const outline=[[0,size],[.46*size,0],[0,-size],[-.46*size,0]];
+  b.poly(outline,.018,[x,y,z],ink);
+  b.poly(outline.map(([x,y])=>[x*.64,y*.67]),.012,[x,y,z+.018],'#696471');
+  b.path([[x,y+.6*size,z+.031],[x-.25*size,y,z+.032],[x,y-.53*size,z+.031]],.003,'#c7c0b9');
+}
+
+function lace(wing,side){
+  const p=(x,y,z=.16)=>[side*x,y,z];
+  const paint='#575260';
+  for(let i=0;i<2;i++){
+    const upper=i===0,n=upper?17:14;
+    for(let j=0;j<=n;j++){
+      const t=j/n,r=.011+.012*(.5+.5*Math.cos(4*Math.PI*t));
+      const x=.17+t*1.22,y=upper?.88-.30*t-.26*Math.sin(t*Math.PI):-.36+.22*t-.257*Math.sin(t*Math.PI);
+      wing.ball(p(x,y),[r,r,r],ink);
+      if(j%4===0)wing.ball(p(x-.004,y+.006,.16+r*.78),[r*.30,r*.34,r*.21],ivory);
+      if(!upper&&[3,8,12].includes(j)){
+        wing.rod(p(x,y),p(x,y-.088),.005,.003,paint);
+        pendant(wing,side*x,y-.154,.15,.069);
+      }
+    }
+  }
+  // Double teardrops and a hammered scroll run along the raised wing cells.
+  for(let k=0;k<2;k++){
+    const loop=[];
+    for(let i=0;i<=20;i++){
+      const a=tau*i/20,t=.5-.5*Math.cos(a);
+      loop.push(p(.14+.49*t,.075+.33*t+.14*Math.sin(a)*(.64+.36*t)-.44*k,.189-.021*k));
+    }
+    wing.path(loop,.013,ink);
+    const curl=[];
+    for(let j=0;j<=18;j++){
+      const a=1.53*Math.PI*2*j/18,r=.114*(1-.90*j/18);
+      curl.push(p(.74+r*Math.cos(a),.37-.48*k+r*Math.sin(a),.166));
+    }
+    wing.path(curl,.011,paint);
+  }
+  for(let j=0;j<7;j++){
+    const t=j/6,loop=[];
+    for(let i=0;i<=8;i++){
+      const a=Math.PI*i/8;
+      loop.push(p(.17+.12*j+.063*(1-Math.cos(a)),.21+.30*t+.10*Math.sin(a),.145));
+    }
+    wing.path(loop,.008,ink);
+  }
+  wing.path([p(.83,.23),p(1.10,.32),p(1.35,.26),p(1.47,.36),p(1.54,.32)],.014,paint);
+  pendant(wing,side*1.33,.115,.14,.076);
+}
+
+function botanicalPendant(b){
+  const edge='#524348';
+  for(let layer=0;layer<2;layer++)for(let j=-2;j<=2;j++){
+    const a=j*(layer?.48:.52)+.12*layer;
+    const length=(layer?.47:.72)-.073*Math.abs(j),points=[];
+    for(let k=0;k<=24;k++){
+      const t=k/24,u=tau*t;
+      const x=.112*Math.sin(u)*(.8-.2*Math.cos(u)),y=.5*length*(1-Math.cos(u));
+      points.push([Math.cos(a)*x+Math.sin(a)*y,1.06-Math.cos(a)*y+Math.sin(a)*x,.10+.025*layer+.04*Math.sin(u)**2]);
+    }
+    b.path(points,.006,edge);
+    for(let k=1;k<=7;k++){
+      const d=k*length/8,r=.006+.005*Math.sin(k*.4);
+      b.ball([Math.sin(a)*d,1.06-Math.cos(a)*d,.111+.026*layer],[r,r,r],ink);
+    }
+  }
+}
+
 function ornament(b) {
+  for(let i=0;i<9;i++)b.ball([0,1.88+i*.056,.12],[.014,.014,.014],ink);
+  pendant(b,0,2.25,.12,.16);
+  pendant(b,0,.72,.14,.14);
   const gem=new THREE.OctahedronGeometry(.20,1);
   b.add(gem,[0,1.38,.14],[.65,1.6,.5],'#89848a');gem.dispose();
   for(const side of [-1,1]) {
@@ -215,6 +289,7 @@ export function buildInsectSculpture(b,part,code,variant) {
   if(code==='insect') beeBody(b);
   else { addOrganicBody(code,variant,b); butterflyAnatomy(b,code); }
   if(variant==='ornamental')ornament(b);
+  if(variant==='mothdog')botanicalPendant(b);
   for(const side of [-1,1]) {
     if(code!=='insect') {
       b.path([[side*.045,1.79,.07],[side*.11,1.94,.08],[side*.19,2.02,.055]],.007,ink);
@@ -240,6 +315,7 @@ export function buildInsectSculpture(b,part,code,variant) {
         }
       }
     }
+    if(variant==='ornamental')lace(wing,side);
     if(variant==='mothdog' && side===1) mothPortrait(wing);
   }
 }
