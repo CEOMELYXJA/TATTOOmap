@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import { mossySoil, stoneGeometry, stoneMaterial, plantFerns } from './forest-floor.js?v=1';
+import { basin, gardenPond } from './water-garden.js?v=1';
 import { frameArtwork, linkedWork, rememberWork, updateArtworkView } from './artwork-view.js?v=1';
-import { GroveVisibility, growTree, varyStands } from './groves.js?v=2';
-import { Meadow } from './meadow.js?v=1';
+import { GroveVisibility, growTree, varyStands } from './groves.js?v=3';
+import { Meadow } from './meadow.js?v=2';
 import { ForestShade } from './forest-shade.js?v=1';
 import { plantWildflowers } from './wildflowers.js?v=1';
 import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=2';
 import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
-import { createCampfire } from './campfire.js?v=campfire-2';
+import { createCampfire } from './campfire.js?v=campfire-3';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-4';
 import { animateMotif } from './motifs.js?v=organic-detail-104';
 import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-11';
@@ -106,7 +108,7 @@ function makeGround(){
   // Grass-coloured soil underneath the blades avoids beige gaps at a distance.
   const biomeColors=['#659B43','#84B85C','#659B43'].map(color=>new THREE.Color(color));
   for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,terrain(x,z));
+    const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,basin(x,z,terrain(x,z)));
     // Blend the three soils instead of drawing hard biome borders.
     c.setRGB(0,0,0);let total=0;
     biomes.forEach((b,j)=>{const weight=1/Math.pow(600+(x-b.x)**2+(z-b.z)**2,2);c.r+=biomeColors[j].r*weight;c.g+=biomeColors[j].g*weight;c.b+=biomeColors[j].b*weight;total+=weight});
@@ -147,6 +149,7 @@ function makeGround(){
   const skirtMaterial=groundMaterial.clone();skirtMaterial.side=THREE.DoubleSide;
   // Keep the same texture callbacks as the foreground material.
   applyTexture(skirtMaterial,'normalMap','ground-normal.jpg',[48,48]);
+  mossySoil(groundMaterial);
   forestShade.bind(groundMaterial);
   forestShade.bind(skirtMaterial);
   scene.add(new THREE.Mesh(skirt,skirtMaterial));
@@ -376,7 +379,6 @@ function horizonForest(wood,leaves){
 }
 // Quiet paths and clustered understory give the landscapes depth without individual draw calls.
 function landscapeDetails(){
-  const rockGeo=new THREE.DodecahedronGeometry(1,0);
   const shrubMaterial=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.88});
   const rockColors=[0x6a7161,0x99917c,0x686578];
   const shrubColors=[0x50815a,0x8ea75e,0x69678a];
@@ -397,7 +399,11 @@ function landscapeDetails(){
       if (positions.some(p => Math.hypot(x-p.x,z-p.z) < 5 || Math.hypot(x-p.entryX,z-p.entryZ) < 4)) continue;
       shrubs.push({x,y:terrain(x,z)+q*.55,z,sx:q*1.35,sy:q*.7,sz:q,rot:rand()*6.28});
     }
-    placeInstanced(rockGeo,new THREE.MeshStandardMaterial({color:rockColors[k],roughness:1,flatShading:true}),rocks.length,i=>rocks[i]);
+    if(rocks.length){
+      const rock=stoneMaterial(rockColors[k]);
+      forestShade.bind(rock,true);
+      groveVisibility.register(placeInstanced(stoneGeometry(k),rock,rocks.length,i=>rocks[i]),12);
+    }
     const foliage=shrubMaterial.clone();
     foliage.color.setHex(shrubColors[k]);
     if(shrubs.length)groveVisibility.register(placeInstanced(shrubGeometry(rng(534+k),isTouch),foliage,shrubs.length,i=>shrubs[i]),10);
@@ -418,8 +424,9 @@ function updateAtmosphere(delta){
   renderer.toneMappingExposure=THREE.MathUtils.lerp(renderer.toneMappingExposure,a.exposure,blend);
 }
 function landmarks(){
-  // Water garden pond, with offset glints.
-  const pool=new THREE.Mesh(new THREE.CircleGeometry(8,48),new THREE.MeshStandardMaterial({color:0x447b82,metalness:.65,roughness:.23,transparent:true,opacity:.85,side:THREE.DoubleSide}));pool.rotation.x=-Math.PI/2;pool.scale.y=.55;pool.position.set(56,terrain(56,30)+.13,30);scene.add(pool);
+  const shore=gardenPond({scene,terrain,placeInstanced,shade:forestShade,wind:meadow.time,random:rng(4621)});
+  plantFerns({trees:viewTrees,shore,works:positions,wind:meadow.time,terrain,placeInstanced,
+    visibility:groveVisibility,shade:forestShade,touch:isTouch,random:rng(8521)});
   // Moonglow under darker sector.
   const lamp=new THREE.PointLight(0x9887bd,70,55);lamp.position.set(-45,15,8);scene.add(lamp);
   const lamp2=new THREE.PointLight(0xd9af84,50,45);lamp2.position.set(45,9,8);scene.add(lamp2);

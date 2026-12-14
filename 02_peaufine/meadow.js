@@ -43,6 +43,7 @@ function windMaterial(time){
     shader.uniforms.greens={value:palette};
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>',`#include <common>
+        varying float vBlade;
         uniform float grassTime;
         uniform vec3 greens[5];
         attribute float bladeIndex;
@@ -63,6 +64,7 @@ function windMaterial(time){
       float seed = fract(sin(dot(root, vec2(12.9898, 78.233)) + bladeIndex * 37.719) * 43758.5453);
       float other = fract(seed * 47.163 + bladeIndex * 0.317);
       float tip = min(position.y, 1.0);
+      vBlade=tip;
       tip *= tip;
       transformed.x += (seed - 0.5) * 8.0;
       transformed.z += (other - 0.5) * 8.0;
@@ -77,6 +79,15 @@ function windMaterial(time){
       transformed=rotateBlade(transformed*shape);
       transformed.y=mix(-.24,transformed.y,fade);
       transformed+=tuft.xyz;`);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nvarying float vBlade;')
+      .replace('#include <opaque_fragment>',`
+        // Light passes through the fine tips and fades between the roots.
+        // Keep the existing palette and all ten individual blades nearby.
+        float through=clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.);
+        outgoingLight*=.80+.14*vBlade;
+        outgoingLight+=diffuseColor.rgb*(.069+.20*vBlade*through)*vec3(.96,1.,.71);
+        #include <opaque_fragment>`);
   };
   return material;
 }
