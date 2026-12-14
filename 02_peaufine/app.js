@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mossySoil, stoneGeometry, stoneMaterial, plantFerns } from './forest-floor.js?v=1';
 import { basin, gardenPond } from './water-garden.js?v=1';
-import { frameArtwork, linkedWork, rememberWork, updateArtworkView } from './artwork-view.js?v=1';
+import { frameArtwork, linkedWork, linkedSubject, rememberWork, updateArtworkView,
+  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=2';
 import { GroveVisibility, growTree, varyStands } from './groves.js?v=3';
 import { Meadow } from './meadow.js?v=2';
 import { ForestShade } from './forest-shade.js?v=1';
@@ -46,12 +47,20 @@ const biomes = [
 // The year comes from the Wix upload record, not the date the tattoo was made.
 // The complete catalogue remains available for future additions.
 const works = worldWorks;
+const matchWorks=indexWorks(works);
 let positions=[], forestExclusions=[],viewTrees=[];
 let yaw=0, pitch=0, locked=false, active=false;
 let keys={};
 let camX=0,camZ=8, bob=0, mobileF=0,mobileR=0;
 let interactionArt=null;
-let recentVisit=null;
+let recentVisit=null,pointedArt=null,pointedPart=0;
+function pick(pivot){
+  const group=pivot.parent,art=works[group.userData.artIndex];
+  const i=group.children.indexOf(pivot);
+  pointedPart=i>0&&i<art.models.length&&selectable(art,i)?i:0;
+  pointedArt=art;
+  return art;
+}
 let toastTimer=0;
 const activeMotifs = new Map();
 const ray = new THREE.Raycaster();
@@ -545,8 +554,8 @@ function artworkAt(ndc) {
   const hit=ray.intersectObjects(hitCandidates,true,hits)[0];
   if (hit) {
     let node = hit.object;
-    while (node && node.userData.artIndex === undefined) node = node.parent;
-    if (node) return works[node.userData.artIndex];
+    while(node?.parent&&node.parent.userData.artIndex===undefined)node=node.parent;
+    if(node?.parent)return pick(node);
   }
   let bestDistance = ray.far;
   let found = null;
@@ -558,40 +567,82 @@ function artworkAt(ndc) {
     if (distance < bestDistance && toFocus.copy(focus).sub(camera.position).dot(ray.ray.direction) > 0 &&
         ray.ray.distanceSqToPoint(focus) < 0.42 ** 2) {
       bestDistance = distance;
-      found = works[group.userData.artIndex];
+      found = pivot;
     }
   }
-  return found;
+  return found?pick(found):null;
 }
 
 function getNearest() {
   const hit=artworkAt(aim.set(0,0));
   if(hit) return hit;
   if(recentVisit && simulationTime<recentVisit.until && Math.hypot(camX-recentVisit.point.x,camZ-recentVisit.point.z)<14)
-    return works[recentVisit.point.index];
+  {
+    pointedPart=recentVisit.part;
+    pointedArt=works[recentVisit.point.index];
+    return pointedArt;
+  }
   return null;
 }
 
-function inspect(art){ if(!art)return;rememberWork(art);document.exitPointerLock?.();$('#detailTitle').textContent=art.title;$('#detailYear').textContent=art.year||'—';$('#detailDescription').textContent=art.description||'Une œuvre de Melisa Fortin.';$('#detailCategory').textContent=art.category||'Tatouage';$('#detailPhoto').src=art.image;$('#detailPhoto').alt=art.title;const link=$('#detailSource');if(art.source?.startsWith('https://')){link.hidden=false;link.href=art.source}else{link.hidden=true;link.removeAttribute('href')}$('#details').hidden=false;}
+function inspect(art){
+  if(!art)return;
+  const part=pointedArt===art?pointedPart:0;
+  rememberWork(art,part);
+  document.exitPointerLock?.();
+  $('#detailTitle').textContent=art.title;
+  $('#detailYear').textContent=art.year||'—';
+  $('#detailDescription').textContent=art.description||'Une œuvre de Melisa Fortin.';
+  $('#detailCategory').textContent=art.category||'Tatouage';
+  $('#detailPhoto').src=art.image;$('#detailPhoto').alt=art.title;
+  const link=$('#detailSource');
+  if(art.source?.startsWith('https://')){link.hidden=false;link.href=art.source;}
+  else{link.hidden=true;link.removeAttribute('href');}
+  const nav=$('#detailSubjects'),choices=subjectChoices(art);
+  nav.replaceChildren();
+  nav.hidden=!choices.length;
+  if(choices.length){
+    const label=document.createElement('span');
+    label.textContent='VOIR EN 3D';
+    nav.append(label);
+    const point=positions[works.indexOf(art)];
+    for(const i of choices){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=subjectName(art,i);
+      button.setAttribute('aria-current',String(i===part));
+      button.onclick=()=>{
+        hideDetails();
+        if(isTouch)explorePanel.open=false;
+        visitMotif(point,true,i);
+        showToast(button.textContent+' · '+art.year);
+      };
+      nav.append(button);
+    }
+  }
+  $('#details').hidden=false;
+  $('#details .detail-sheet').scrollTop=0;
+}
+
 function hideDetails(){$('#details').hidden=true}
 function hideHelp(){$('#help').hidden=true}
 function showToast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3800)}
-function visitMotif(point,share=true) {
+function visitMotif(point,share=true,part=0) {
   if (!point) return;
   const biome = biomes.find(b => b.id === point.biome);
   const angle = Math.atan2(point.z - biome.z, point.x - biome.x);
   const approach = point.campfire ? 1 : -1;
   const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
-  if(share)rememberWork(work);
-  const pose=animalRoamPose(work.models[0],point.x,point.z,0,seed,prefersReducedMotion.matches?0:simulationTime,work.id);
+  if(share)rememberWork(work,part);
+  const pose=animalRoamPose(work.models[part],point.x,point.z,part,seed,prefersReducedMotion.matches?0:simulationTime,work.id);
   camX = (pose?.x ?? point.x) + Math.cos(angle) * 6.5 * approach;
   camZ = (pose?.z ?? point.z) + Math.sin(angle) * 6.5 * approach;
   refreshMotifs(point.index);
   const group = activeMotifs.get(point.index);
   if(group)animateMotif(group,prefersReducedMotion.matches?0:simulationTime,camera.position);
-  const {target,x,z}=frameArtwork(camera,group,point,work,viewTrees,positions);
+  const {target,x,z}=frameArtwork(camera,group,point,work,viewTrees,positions,part);
   camX=x;camZ=z;
-  recentVisit={point:{...point,x:target.x,z:target.z},until:simulationTime+8};
+  recentVisit={part,point:{...point,x:target.x,z:target.z},until:simulationTime+8};
   const distance = Math.max(.1,Math.hypot(camX-target.x,camZ-target.z));
   yaw = Math.atan2(camX - target.x, camZ - target.z);
   pitch = Math.atan2(target.y - terrain(camX,camZ) - 1.85, distance);
@@ -609,6 +660,8 @@ function visitMotif(point,share=true) {
 function updateLocation(){
   $('#coords').textContent=`X ${Math.round(camX)} · Z ${Math.round(camZ)}`;
 }
+const companionMarker=new THREE.Vector3();
+let mapVisit=null;
 function drawMiniMap(){
   const can=$('#minimap'),ctx=can.getContext('2d'),w=can.width,h=can.height;
   ctx.clearRect(0,0,w,h);ctx.fillStyle='rgba(7,26,24,.65)';ctx.fillRect(0,0,w,h);
@@ -616,37 +669,43 @@ function drawMiniMap(){
   for(let y=0;y<=h;y+=22){ctx.strokeStyle='rgba(183,200,176,.09)';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
   const tx=x=>w/2+x*mapScaleX,ty=z=>h/2+z*mapScaleZ;
   for(let i=0;i<positions.length;i++){const p=positions[i],x=tx(p.mapX),y=ty(p.mapZ);if(x<0||x>w||y<0||y>h)continue;ctx.fillStyle='rgba(233,215,164,.82)';ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill()}
+  mapVisit=null;
+  if(recentVisit?.part){
+    const pivot=activeMotifs.get(recentVisit.point.index)?.children[recentVisit.part];
+    if(pivot){
+      pivot.getWorldPosition(companionMarker);
+      const x=tx(companionMarker.x),y=ty(companionMarker.z);
+      ctx.strokeStyle='#fff1cf';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(x,y,4.6,0,Math.PI*2);ctx.stroke();
+      ctx.lineWidth=1;mapVisit=recentVisit;
+    }
+  }
   ctx.save();ctx.translate(tx(camX),ty(camZ));ctx.rotate(-yaw);ctx.fillStyle='#d0efae';ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(-5,5);ctx.lineTo(5,5);ctx.closePath();ctx.fill();ctx.restore();
 }
-function folded(text) {
-  return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
-}
-
 function searchResults() {
   const input = $('#search');
-  const term = folded(input.value.trim());
+  const term = input.value.trim();
   const out = $('#results');
   out.replaceChildren();
   out.hidden = !term && !menuOpen;
   $('#searchCount').textContent = '';
   if (out.hidden) return;
-  const matches = works.map((work,i) => ({work,i})).filter(({work}) =>
-    [work.title, work.category, work.description, work.year, work.id].some(value => folded(value).includes(term)));
+  const matches=matchWorks(term);
   $('#searchCount').textContent = matches.length;
-  for (const {work,i} of matches) {
+  for (const {work,i,part} of matches) {
     const button = document.createElement('button');
     button.textContent = work.title;
     const small = document.createElement('small');
-    small.textContent = work.category;
+    small.textContent = part?subjectName(work,part)+' · '+work.year:work.category;
     button.append(small);
     button.onclick = () => {
-      visitMotif(positions[i]);
+      visitMotif(positions[i],true,part);
       if(isTouch)explorePanel.open=false;
       input.value = '';
       input.blur();
       menuOpen = false;
       searchResults();
-      showToast(work.title);
+      showToast(part?subjectName(work,part)+' · '+work.title:work.title);
     };
     out.append(button);
   }
@@ -659,6 +718,11 @@ function setupMap() {
     const bounds = map.getBoundingClientRect();
     const x = ((event.clientX - bounds.left) / bounds.width - 0.5) * map.width / mapScaleX;
     const z = ((event.clientY - bounds.top) / bounds.height - 0.5) * map.height / mapScaleZ;
+    if(mapVisit&&Math.hypot((companionMarker.x-x)*mapScaleX,(companionMarker.z-z)*mapScaleZ)<6){
+      visitMotif(positions[mapVisit.point.index],true,mapVisit.part);
+      if(isTouch)explorePanel.open=false;
+      return;
+    }
     let target;
     let threshold = 9;
     for (const point of positions) {
@@ -690,7 +754,7 @@ function setupEvents(){
     $('#intro').hidden = true;
     active = true;
     // Reacquire an animal that wandered during the welcome screen.
-    visitMotif(startPoint,false);
+    visitMotif(startPoint,false,startPart);
     if (!isTouch) lockPointer();
   };
   canvas.addEventListener('click', event => {
@@ -805,7 +869,7 @@ function animate(now=0){
   }
   stream.schedule(turning);
   if(explorePanel.open&&t-miniLast>.26){drawMiniMap();miniLast=t;}
-  if(t-interactionLast>.13){
+  if(t-interactionLast>(turning?.24:.13)){
     const target=active&&!modal?getNearest():null;
     if(target!==interactionArt||interaction.hidden===Boolean(target)){
       interactionArt=target;
@@ -827,10 +891,11 @@ makeFireflies();
 setupEvents();
 $('#totalCount').textContent = works.length;
 const linkedIndex=linkedWork(works,location.search);
+const startPart=linkedSubject(works[linkedIndex],location.search);
 const startPoint=positions[linkedIndex] || positions.find(p=>works[p.index].models[0]==='tiger') || positions[0];
 if(linkedIndex>=0){
   const work=works[linkedIndex];
-  $('#introCopy').textContent=work.title+' · '+work.year+' — Entrez dans la forêt pour découvrir cette œuvre et sa photo originale.';
+  $('#introCopy').textContent=(startPart?subjectName(work,startPart)+' · ':'')+work.title+' · '+work.year+' — Entrez dans la forêt pour découvrir cette œuvre et sa photo originale.';
 }
-visitMotif(startPoint,false);
+visitMotif(startPoint,false,startPart);
 animate();
