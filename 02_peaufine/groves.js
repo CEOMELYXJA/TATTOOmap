@@ -1,0 +1,128 @@
+import * as THREE from 'three';
+
+// Use the existing tree locations as the heart of each stand. Broad waves
+// control local density, and individual seeds vary age within the same grove.
+function stand(x,z) {
+  const waves=.23*Math.sin(.12*x+.069*z)+.21*Math.cos(.19*z-.042*x)
+    +.14*Math.sin(.23*x-.17*z+Math.cos(z*.08));
+  return THREE.MathUtils.clamp(.5+waves,0,1);
+}
+function sample(x,z,k) {
+  const h=Math.sin(12.9898*x+78.233*z+37.719*k)*43758.5453;
+  return h-Math.floor(h);
+}
+export function growTree(p,kind,far=false) {
+  const density=stand(p.x,p.z), age=sample(p.x,p.z,1);
+  const vigour=.54*age+.23*density+.23*sample(p.x,p.z,2);
+  const multiplier=[1.05,.91,1.17,.85][kind];
+  const height=(far?23+31*vigour:10+40*vigour)*multiplier;
+  const width=.57+.72*vigour;
+  p.sy=THREE.MathUtils.clamp(height,far?23:11,far?58:54);
+  p.sx*=width;p.sz*=width;
+  p.fullness=.83+.32*density+.12*sample(p.x,p.z,3);
+  p.kind=kind;
+  return p;
+}
+
+// Some stands have a single old trunk. Dense pockets add young neighbours.
+// The skyline belt remains continuous, including behind the thinner stands.
+export function varyStands(trees,primaryCount,canPlant,terrain) {
+  const result=trees.filter((p,i)=>i<primaryCount || stand(p.x,p.z)>.31 || sample(p.x,p.z,4)>.77);
+  const original=result.length;
+  for(let i=0;i<original;i++){
+    const p=result[i], density=stand(p.x,p.z);
+    if(density<.58 || sample(p.x,p.z,5)>Math.min(.90,(density-.53)*2))continue;
+    for(let j=0;j<6;j++){
+      const angle=sample(p.x,p.z,j+6)*Math.PI*2;
+      const distance=2.7+3.7*sample(p.x,p.z,j+12);
+      const x=p.x+distance*Math.cos(angle), z=p.z+distance*Math.sin(angle);
+      if(!canPlant(x,z,p.biome))continue;
+      if(result.some(q=>(x-q.x)**2+(z-q.z)**2<5.76))continue;
+      result.push({x,z,y:terrain(x,z),biome:p.biome,sx:.97,sz:1.02,rot:angle+1.3});
+      break;
+    }
+  }
+  return result;
+}
+
+// Bucket static instances once. Each species keeps one draw per material.
+// Compact the visible buckets only when the camera crosses a visibility edge.
+// Bounds include the actual transformed geometry, including leaning branches.
+export class GroveVisibility {
+  constructor() {
+    this.groups=[];
+    this.view=new THREE.Frustum();
+    this.matrix=new THREE.Matrix4();
+    this.lastView=new THREE.Matrix4();
+  }
+  register(mesh,size=15) {
+    const {geometry,instanceMatrix,instanceColor}=mesh;
+    if(!mesh.count)return;
+    const bins=new Map(), matrix=new THREE.Matrix4(),box=new THREE.Box3();
+    if(!geometry.boundingBox)geometry.computeBoundingBox();
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix);
+      const e=matrix.elements;
+      const key=Math.floor(e[12]/size)+','+Math.floor(e[13]/size)+','+Math.floor(e[14]/size);
+      let cell=bins.get(key);
+      if(!cell){
+        cell={bounds:new THREE.Box3(),items:[],visible:null};
+        bins.set(key,cell);
+      }
+      cell.bounds.union(box.copy(geometry.boundingBox).applyMatrix4(matrix));
+      cell.items.push(i);
+    }
+    const transforms=new Float32Array(mesh.count*16);
+    const colors=instanceColor?new Float32Array(mesh.count*3):null;
+    let cursor=0;
+    const cells=[...bins.values()];
+    for(const cell of cells){
+      cell.offset=cursor;
+      for(const i of cell.items){
+        for(let j=0;j<16;j++)transforms[cursor*16+j]=instanceMatrix.array[i*16+j];
+        if(colors)for(let j=0;j<3;j++)colors[cursor*3+j]=instanceColor.array[i*3+j];
+        cursor++;
+      }
+      cell.count=cell.items.length;
+      cell.items=null;
+      cell.bounds.expandByScalar(.4);
+    }
+    instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if(instanceColor)instanceColor.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled=false;
+    this.groups.push({mesh,cells,transforms,colors});
+  }
+  update(camera) {
+    camera.updateMatrixWorld();
+    this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    if(this.matrix.equals(this.lastView))return;
+    this.lastView.copy(this.matrix);
+    this.view.setFromProjectionMatrix(this.matrix);
+    for(const {mesh,cells,transforms,colors} of this.groups){
+      let changed=false;
+      for(const cell of cells){
+        const visible=this.view.intersectsBox(cell.bounds);
+        if(cell.visible!==visible){changed=true;cell.visible=visible;}
+      }
+      if(!changed)continue;
+      let cursor=0;
+      for(const cell of cells){
+        if(!cell.visible)continue;
+        const end=cell.offset+cell.count;
+        mesh.instanceMatrix.array.set(transforms.subarray(cell.offset*16,end*16),cursor*16);
+        if(colors)mesh.instanceColor.array.set(colors.subarray(cell.offset*3,end*3),cursor*3);
+        cursor+=cell.count;
+      }
+      mesh.count=cursor;
+      mesh.visible=cursor>0;
+      if(!cursor)continue;
+      upload(mesh.instanceMatrix,cursor*16);
+      if(colors)upload(mesh.instanceColor,cursor*3);
+    }
+  }
+}
+function upload(attribute,length) {
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,length);
+  attribute.needsUpdate=true;
+}

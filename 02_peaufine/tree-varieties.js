@@ -14,9 +14,11 @@ export function treeKind(x,z) {
   return t<.33?0:t<.56?1:t<.84?2:3;
 }
 export function treeBranch(p,i,kind) {
-  const species=treeKinds[kind], level=(i%6)/5;
+  const species=treeKinds[kind];
+  const jitter=Math.sin(p.x*17.17+p.z*1.19+i*8.32);
+  const level=THREE.MathUtils.clamp(((i%6)+.42*jitter)/5,0,1);
   const angle=p.rot+i*2.399963+.17*Math.sin(i*7+p.x);
-  const height=p.sy*(species.base+(.89-species.base)*level);
+  const height=Math.max(3.85,p.sy*(species.base+(.89-species.base)*level));
   const span=5.3*p.sx*species.reach*(1-species.taper*level)*(.94+.1*Math.sin(i*3+p.z));
   const lift=span*(species.lift+.10*Math.sin(i*4.35)+.10*level);
   const direction=new THREE.Vector3(Math.cos(angle)*span,lift,Math.sin(angle)*span);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=1';
+import { GroveVisibility, growTree, varyStands } from './groves.js?v=1';
+import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=2';
 import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-2';
@@ -148,7 +149,8 @@ function makeGround(){
   applyTexture(skirtMaterial,'normalMap','ground-normal.jpg',[48,48]);
   scene.add(new THREE.Mesh(skirt,skirtMaterial));
 }
-function placeInstanced(geometry,material,count,positionFn){const m=new THREE.InstancedMesh(geometry,material,count);const dummy=new THREE.Object3D();for(let i=0;i<count;i++){const p=positionFn(i);dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.sx||1,p.sy||1,p.sz||1);dummy.rotation.set(p.rx||0,p.rot||0,p.rz||0);if(p.quaternion)dummy.quaternion.copy(p.quaternion);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)}m.instanceMatrix.needsUpdate=true;m.frustumCulled=false;scene.add(m);return m}
+const groveVisibility=new GroveVisibility();
+function placeInstanced(geometry,material,count,positionFn){const m=new THREE.InstancedMesh(geometry,material,count);const dummy=new THREE.Object3D();for(let i=0;i<count;i++){const p=positionFn(i);dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.sx||1,p.sy||1,p.sz||1);dummy.rotation.set(p.rx||0,p.rot||0,p.rz||0);if(p.quaternion)dummy.quaternion.copy(p.quaternion);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)}m.instanceMatrix.needsUpdate=true;scene.add(m);return m}
 
 // Select one isolated leaf or pine sprig from each photographic texture atlas.
 function foliageGeometry(u0,v0,u1,v1) {
@@ -212,8 +214,8 @@ function plantBatches(trunks,limbs,clusters,wood,leaves,far=false){
   for(let kind=0;kind<treeKinds.length;kind++){
     const bySpecies=p=>p.kind===kind;
     const stems=trunks.filter(bySpecies),arms=limbs.filter(bySpecies),tufts=clusters.filter(bySpecies);
-    if(stems.length)placeInstanced(treeTrunk(kind,far),wood[kind],stems.length,i=>stems[i]);
-    if(arms.length)placeInstanced(branch,wood[kind],arms.length,i=>arms[i]);
+    if(stems.length)groveVisibility.register(placeInstanced(treeTrunk(kind,far),wood[kind],stems.length,i=>stems[i]),far?28:16);
+    if(arms.length)groveVisibility.register(placeInstanced(branch,wood[kind],arms.length,i=>arms[i]),far?28:16);
     if(!tufts.length)continue;
     const material=kind===2?leaves.needles:leaves.broad;
     const canopy=placeInstanced(leafClusterGeometry(kind,far?11:undefined),material,tufts.length,i=>tufts[i]);
@@ -224,6 +226,7 @@ function plantBatches(trunks,limbs,clusters,wood,leaves,far=false){
       canopy.setColorAt(i,variation.copy(tint).multiplyScalar(1.02+.14*Math.sin(p.x*1.7+p.z*.9+p.y)));
     }
     canopy.instanceColor.needsUpdate=true;
+    groveVisibility.register(canopy,far?24:13);
   }
 }
 function trees(){
@@ -257,6 +260,14 @@ function trees(){
       added=true;
     }
   }
+  const stands=varyStands(treePositions,originalTrees.length,(x,z,k)=>{
+    const b=biomes[k];
+    return Math.abs(x)<=90 && Math.abs(z)<=85 && biomeAt(x,z)===b &&
+      !biomes.some(c=>Math.hypot(x-c.x,z-c.z)<14) &&
+      !(Math.abs(x)<7 && z<40 && z>-70) &&
+      !(Math.abs(x-b.x-20)<5 && Math.abs(z-b.z-20)<5) &&
+      !forestExclusions.some(p=>Math.hypot(x-p.x,z-p.z)<10 || Math.hypot(x-p.entryX,z-p.entryZ)<8);
+  },terrain);
   const tmat=new THREE.MeshStandardMaterial({color:0xd8cbb7,roughness:1});
   applyTexture(tmat, 'map', 'bark.jpg', [1,2], true);
   applyTexture(tmat, 'normalMap', 'bark-normal.jpg', [1,2]);
@@ -265,18 +276,23 @@ function trees(){
   // Each branch supports multiple clusters of distinct leaves, with no solid crown.
   const limbs=[],leafClusters=[], understoryRandom=rng(440591);
   const branchesPerTree=isTouch?12:17;
-  for (const p of treePositions) {
+  // Keep the later meadow, rock and shrub placement stream unchanged.
+  // The original canopy used 3 tufts of 4 random values per branch.
+  for(let i=0;i<treePositions.length*branchesPerTree*12;i++)rand();
+  const foliageRandom=rng(214763);
+  for (const p of stands) {
     const kind=treeKind(p.x,p.z);
-    p.kind=kind;
+    growTree(p,kind);
     const [wide,high,deep]=treeKinds[kind].leaf;
-    for(let i=0;i<branchesPerTree;i++) {
+    const branches=Math.round(branchesPerTree*p.fullness);
+    for(let i=0;i<branches;i++) {
       const {angle,height,direction}=treeBranch(p,i,kind);
       const center=new THREE.Vector3(p.x,p.y+height,p.z).addScaledVector(direction,.5);
       limbs.push({kind,x:center.x,y:center.y,z:center.z,sx:1,sy:direction.length(),sz:1,quaternion:new THREE.Quaternion().setFromUnitVectors(UP,direction.clone().normalize())});
       for(const fraction of [.55,.82,1.04]) {
-        const size=1.35+rand()*.45;
+        const size=(1.35+foliageRandom()*.45)*Math.sqrt(p.fullness);
         leafClusters.push({kind,x:p.x+direction.x*fraction,y:p.y+height+direction.y*fraction,z:p.z+direction.z*fraction,
-          sx:size*p.sx*wide,sy:size*high,sz:size*p.sz*deep,rot:angle+rand()*1.2,rx:(rand()-.5)*.4,rz:(rand()-.5)*.4});
+          sx:size*p.sx*wide,sy:size*high,sz:size*p.sz*deep,rot:angle+foliageRandom()*1.2,rx:(foliageRandom()-.5)*.4,rz:(foliageRandom()-.5)*.4});
       }
       if(kind===3){
         // Hang narrow leaves in curtains under the arched outer branches.
@@ -305,7 +321,7 @@ function trees(){
     broad:foliageMaterial('leaves.jpg','leaves-alpha.png',0xc6d9b8),
     needles:foliageMaterial('needles.jpg','needles-alpha.png',0xc3e1cd)
   };
-  plantBatches(treePositions,limbs,leafClusters,wood,leaves);
+  plantBatches(stands,limbs,leafClusters,wood,leaves);
   horizonForest(wood,leaves);
   // Flower meadow: one draw call per palette, not thousands of individual meshes.
   const flowerGeo=new THREE.IcosahedronGeometry(.12,0);
@@ -430,9 +446,10 @@ function horizonForest(wood,leaves){
       const edge=half+(random()-.5)*8;
       const x=side===0?edge:side===1?-edge:p;
       const z=side===2?edge:side===3?-edge:p;
-      const y=terrain(x,z), height=28+random()*15, width=.8+random()*.55;
-      const kind=treeKind(x,z);
-      distantTrunks.push({kind,x,y,z,sx:width,sy:height,sz:width,rot:random()*Math.PI*2});
+      const y=terrain(x,z), kind=treeKind(x,z), width=.8+random()*.55;
+      const trunk=growTree({x,y,z,sx:width,sz:width,rot:random()*Math.PI*2},kind,true);
+      const height=trunk.sy;
+      distantTrunks.push(trunk);
       for(let crown=0;crown<4;crown++){
         const angle=crown*2.399963+random()*.5;
         const spread=crown===3?0:(2.0+random())*(kind===2?1-crown*.26:1);
@@ -485,7 +502,7 @@ function landscapeDetails(){
     placeInstanced(rockGeo,new THREE.MeshStandardMaterial({color:rockColors[k],roughness:1,flatShading:true}),rocks.length,i=>rocks[i]);
     const foliage=shrubMaterial.clone();
     foliage.color.setHex(shrubColors[k]);
-    placeInstanced(shrubGeometry(rng(534+k),isTouch),foliage,shrubs.length,i=>shrubs[i]);
+    if(shrubs.length)groveVisibility.register(placeInstanced(shrubGeometry(rng(534+k),isTouch),foliage,shrubs.length,i=>shrubs[i]),10);
   }
 }
 const atmosphere={
@@ -852,7 +869,9 @@ function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.get
   skyGroup.position.copy(camera.position);updateAtmosphere(delta);
   updateSkyEffects(prefersReducedMotion.matches ? 0 : t);
   updateCampfire(prefersReducedMotion.matches ? 0 : t);
-  animateDecor(t);renderer.render(scene,camera);
+  animateDecor(t);
+  groveVisibility.update(camera);
+  renderer.render(scene,camera);
   frameCounter++;if(t-fpsLast>1){$('#fps').textContent=String(Math.round(frameCounter/(t-fpsLast)));frameCounter=0;fpsLast=t}
   if(motifsPending){refreshMotifs()}
   else if(t-worldLast>.42){refreshMotifs();updateLocation();worldLast=t}
