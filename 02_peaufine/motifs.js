@@ -4,7 +4,8 @@ import { makeHourglass } from './hourglass.js?v=1';
 import { mapPetals, petalFinish } from './petal-light.js?v=2';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-11';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
-import { buildInsectSculpture } from './insect-sculptures.js?v=12';
+import { buildInsectSculpture } from './insect-sculptures.js?v=13';
+import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=1';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=3';
 import { buildSculpture } from './sculptures.js?v=organic-33';
 import { build2024 } from './motifs-2024.js?v=organic-25';
@@ -461,6 +462,10 @@ function pond(b) {
 
 function fish(ground,part,code,variant){
   pond(ground);
+  if(code==='betta'){
+    buildVeilBetta(part('veil-betta',1,[0,0,0]));
+    return;
+  }
   const b=part('fish-body',1,[0,0,0]);
   const deep=code==='anglerfish', betta=code==='betta', sword=code==='swordfish';
   const body=deep?'#545868':betta?'#60899b':sword?'#60818d':'#629c97';
@@ -717,7 +722,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
   if (code!=='heart' || variant!=='rainbow') addSculpturalDetails(body,code,variant,identitySeed);
-  if(code!=='face') enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  if(code!=='face'&&code!=='betta') enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   if (variant === 'blackwork' || floralDesign.blackwork) {
@@ -734,6 +739,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   root.add(core);
   for(const {batch,motion,side,pos} of parts){
     const mesh=batch.mesh();
+    if(motion==='veil-betta')mesh.material=swimMaterial(mesh.material);
     mesh.position.set(...pos); mesh.userData={motion,side}; root.add(mesh);
   }
   const box=new THREE.Box3().setFromObject(root), size=box.getSize(new THREE.Vector3());
@@ -953,6 +959,7 @@ export function animateMotif(group,time,visitorPosition){
         break;
       }
       case 'animal-body': { let pivot=obj;while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;obj.position.y=-.29*(pivot.userData.locomotion?.rest ?? animalRest(p.code,time,p.restPhase));break; }
+      case 'veil-betta': swimVeil(time);obj.position.y=.065*Math.sin(t*1.34);break;
       case 'falling-sand': obj.material.uniforms.time.value=time; break;
       case 'fish-body': obj.position.x=.12*Math.sin(t*1.1); obj.position.y=.07*Math.sin(t*1.5); break;
       case 'wing': obj.rotation.z=p.side*Math.sin(t*2.65)*.32; break;
