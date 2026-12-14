@@ -1,5 +1,68 @@
 import * as THREE from 'three';
 
+// Subject names are also the only accepted secondary targets for direct
+// visits. Every result still belongs to one existing artwork and photograph.
+const subjects={
+  tiger:'Tigre',lion:'Lion',cub:'Lionceau',lioness:'Lionne',pug:'Carlin|Pug',
+  dog:'Chien',cat:'Chat',gorilla:'Gorille',elk:'Cerf|Wapiti',bear:'Ours|Ourson',
+  turtle:'Tortue',snake:'Serpent',frog:'Grenouille',scorpion:'Scorpion',
+  bird:'Oiseau|Oiseaux',owl:'Hibou|Chouette',raptor:'Rapace|Aigle',dragon:'Dragon',
+  butterfly:'Papillon',moth:'Papillon de nuit|Phalène',insect:'Abeille|Insecte',
+  seahorse:'Hippocampe',fish:'Poisson',anglerfish:'Poisson abyssal|Baudroie',
+  betta:'Betta|Poisson combattant',swordfish:'Espadon',octopus:'Poulpe|Pieuvre',
+  jellyfish:'Méduse',rose:'Rose',flower:'Fleur',forest:'Forêt',sunflower:'Tournesol',
+  skull:'Crâne',palm:'Palmier',heart:'Cœur|Coeur'
+};
+const companions=new Set(['cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);
+const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Corbeau|Oiseau',
+  'wix-upload-2024-020':'Aigle|Rapace'};
+const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').trim();
+function names(work,i){
+  const value=(i===0&&aliases[work.id])||subjects[work.models[i]];
+  return value?value.split('|'):[];
+}
+export function selectable(work,i){
+  return i===0||companions.has(work.models[i]);
+}
+export function subjectName(work,i){
+  return names(work,i)[0]||'Œuvre';
+}
+export function subjectChoices(work){
+  const items=work.models.map((_,i)=>i).filter(i=>selectable(work,i));
+  return items.length>1?items:[];
+}
+export function indexWorks(works){
+  const entries=works.map((work,i)=>{
+    const terms=work.models.map((_,j)=>names(work,j).map(fold));
+    const fields=[work.title,work.category,work.description,work.year,work.id].map(fold);
+    return {work,i,terms,fields};
+  });
+  return query=>{
+    const term=fold(query),hits=[];
+    const words=term.split(/\s+/).filter(Boolean);
+    for(const {work,i,terms,fields} of entries){
+      let index=-1;
+      if(term.length>1)index=terms.findIndex(ns=>ns.some(s=>s===term||s+'s'===term));
+      if(index<0&&term.length>=3)index=terms.findIndex(ns=>ns.some(s=>s.startsWith(term)));
+      if(index<0&&!fields.some(value=>value.includes(term))){
+        if(!words.length||!words.every(word=>fields.some(v=>v.includes(word))||
+            terms.some(ns=>ns.some(n=>n.startsWith(word)||n+'s'===word))))continue;
+      }
+      if(index<0&&words.length>1)index=terms.findIndex(ns=>ns.some(s=>words.includes(s)||words.includes(s+'s')));
+      const part=index>0&&selectable(work,index)?index:0;
+      hits.push({work,i,part});
+    }
+    return hits;
+  };
+}
+export function linkedSubject(work,search){
+  const value=fold(new URLSearchParams(search).get('motif'));
+  if(!value||!work)return 0;
+  const part=work.models.findIndex((code,i)=>i>0&&selectable(work,i)&&
+    (code===value||names(work,i).some(n=>fold(n)===value)));
+  return Math.max(0,part);
+}
+
 // Do not redirect or fetch a value supplied in a URL. A visit is only an
 // exact lookup in the existing catalogue. The shorter year-number also works.
 export function linkedWork(works,search){
@@ -7,11 +70,13 @@ export function linkedWork(works,search){
   if(!value)return -1;
   return works.findIndex(w=>w.id===value||w.id==='wix-upload-'+value);
 }
-export function rememberWork(work){
+export function rememberWork(work,part=0){
   try{
     const link=new URL(location.href);
     if(!/^https?:$/.test(link.protocol))return;
     link.searchParams.set('oeuvre',work.id.replace(/^wix-upload-/,''));
+    if(part>0&&selectable(work,part))link.searchParams.set('motif',fold(subjectName(work,part)));
+    else link.searchParams.delete('motif');
     history.replaceState(history.state,'',link);
   }catch{
     // A restrictive embedded browser may disallow rewriting its address.
@@ -43,18 +108,27 @@ function obstacle(dx,dz,s,c,distance,radius){
 
 // This runs on an explicit visit only. Walking and looking around always
 // belong to the visitor. Never change the camera's field of view.
-export function frameArtwork(camera,group,point,work,trees,positions){
-  const pivot=group?.children[0];
+export function frameArtwork(camera,group,point,work,trees,positions,part=0){
+  const pivot=group?.children[part]||group?.children[0];
   const target=pivot?.getWorldPosition(new THREE.Vector3())||new THREE.Vector3(point.x,point.y,point.z);
-  target.y+=group?.userData.focusHeight??1.15;
-  const code=work.models[0],size=group?.userData.viewExtent;
+  const code=work.models[part]||work.models[0];
+  let size=group?.userData.viewExtent;
+  if(part>0&&pivot){
+    // A small companion has its own scale, flight height and trajectory.
+    // Compute bounds on the explicit visit only, never in the render loop.
+    const bounds=new THREE.Box3().setFromObject(pivot);
+    if(!bounds.isEmpty()){
+      bounds.getCenter(target);
+      size=bounds.getSize(new THREE.Vector3());
+    }
+  }else target.y+=group?.userData.focusHeight??1.15;
   const front=pivot?viewingAngle(group,pivot,code):Math.atan2(point.entryX-point.x,point.entryZ-point.z);
   const tan=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
-  const width=sideways.has(code)?3.05:Math.max(1.3,size?.x??3.25);
+  const width=sideways.has(code)&&!part?3.05:Math.max(1.3,size?.x??3.25);
   const height=Math.max(1.05,size?.y??3.25),depth=Math.min(3.25,size?.z??1.4);
   const moving=pivot?.userData.locomotion;
   const radius=Math.max(width/(2*tan*camera.aspect*.76),height/(2*tan*.69));
-  const distance=THREE.MathUtils.clamp(radius+.29*depth+(moving ? .38 : 0),moving?3.86:3.09,7.75);
+  const distance=THREE.MathUtils.clamp(radius+.29*depth+(moving ? .38 : 0),part?2.34:moving?3.86:3.09,7.75);
 
   const nearby=trees.filter(t=>Math.abs(t.x-target.x)<10&&Math.abs(t.z-target.z)<10);
   const others=positions.filter(p=>p!==point&&Math.abs(p.mapX-target.x)<10&&Math.abs(p.mapZ-target.z)<10);

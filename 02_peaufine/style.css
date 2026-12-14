@@ -123,3 +123,23 @@ dialog#albumDialog #albumList a:hover{background:#3a3939}
   .interaction #nearTitle{white-space:normal;line-height:1.15}
   .interaction span:first-child{margin-right:4px}
 }
+
+#detailSubjects:not([hidden]){
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+  margin:12px 0 20px;max-width:100%;
+}
+#detailSubjects span{
+  flex-basis:100%;font:600 10px/1.6 Arial,sans-serif;
+  letter-spacing:.16em;color:#bcafa0;
+}
+#detailSubjects button{
+  min-height:37px;padding:6px 12px;border-radius:20px;cursor:pointer;
+  font:500 13px/1.25 Arial,sans-serif;color:#f4efe7;background:#222224;
+  border:1px solid #ffffff35;
+}
+#detailSubjects button[aria-current="true"]{color:#ecd3ab;border-color:#bc956d}
+#detailSubjects button:hover,#detailSubjects button:focus-visible{
+  color:#151413;background:#eddbbd;outline:2px solid #e5cda1;outline-offset:2px;
+}
+@media(pointer:coarse){#detailSubjects button{min-height:44px}}
+@media(min-width:901px){.detail-text{overflow-y:auto;min-height:0;max-height:90dvh}}
