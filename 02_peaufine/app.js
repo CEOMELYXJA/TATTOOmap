@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GroveVisibility, growTree, varyStands } from './groves.js?v=1';
+import { GroveVisibility, growTree, varyStands } from './groves.js?v=2';
+import { Meadow } from './meadow.js?v=1';
 import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=2';
 import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
@@ -332,110 +333,9 @@ function trees(){
       floral.push({x,y:terrain(x,z)+.20+rand()*.24,z,sx:.8+rand(),sy:1+rand(),sz:1})}
     placeInstanced(flowerGeo,new THREE.MeshStandardMaterial({color:paletteFlowers[colorIndex],emissive:paletteFlowers[colorIndex],emissiveIntensity:.18}),floral.length,i=>floral[i]);
   }
-  makeShortGrass();
+  meadow=new Meadow(scene,isTouch,terrain,rng);
 }
-
-// Individual tapered, three-dimensional blades share instanced geometry.
-// Wind bends only their tips; the roots stay fixed in the grass-coloured soil.
-const grassWind={value:0};
-const grassAreas=[];
-let grassLodAt=-Infinity;
-function makeShortGrass(){
-  const vertices=[], colors=[], bladeIndices=[], faces=[];
-  // Close to the visitor each instance has ten individual blades; five of
-  // those continue into the distance for a gentler GPU load.
-  // The vertex shader adds a different stable offset and bend for every blade.
-  const starts=[[-5.0,-3.8],[4.8,-3.5],[0,5.0],[-4.7,4.3],[4.9,4.7],
-    [-1.2,-5.6],[-5.4,.3],[5.5,.6],[-2.5,2.6],[2.6,-1.8]];
-  function bladeGeometry(){
-    const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-    geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-    geometry.setAttribute('bladeIndex',new THREE.Float32BufferAttribute(bladeIndices,1));
-    geometry.setIndex(faces);geometry.computeVertexNormals();return geometry;
-  }
-  let geo;
-  for(let blade=0;blade<starts.length;blade++){
-    const [ox,oz]=starts[blade], first=vertices.length/3;
-    const variation=[.88,1.04,.96,1.08,.92,1.02,.86,.99,1.07,.93][blade];
-    for(const [height,radius] of [[0,.50],[.56,.28]]){
-      for(let k=0;k<3;k++){
-        const angle=k*Math.PI*2/3;
-        vertices.push(ox+Math.cos(angle)*radius, height*variation,
-          oz+Math.sin(angle)*radius*.22+height*height*1.25);
-        const shade=height===0?.60:.83;
-        colors.push(shade,shade,shade);bladeIndices.push(blade);
-      }
-    }
-    vertices.push(ox,variation,oz+2.35);colors.push(1,1,1);bladeIndices.push(blade);
-    for(let k=0;k<3;k++){
-      const n=(k+1)%3;
-      faces.push(first+k,first+n,first+3+k,first+n,first+3+n,first+3+k);
-      faces.push(first+3+k,first+3+n,first+6);
-    }
-    if(blade===4) geo=bladeGeometry();
-  }
-  const denseGeo=bladeGeometry();
-  const material=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1});
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.grassTime=grassWind;
-    shader.vertexShader=shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float grassTime;\nattribute float bladeIndex;');
-    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-        vec2 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
-        float seed = fract(sin(dot(root, vec2(12.9898, 78.233)) + bladeIndex * 37.719) * 43758.5453);
-        float other = fract(seed * 47.163 + bladeIndex * 0.317);
-        float tip = min(position.y, 1.0);
-        tip *= tip;
-        transformed.x += (seed - 0.5) * 8.0;
-        transformed.z += (other - 0.5) * 8.0;
-        transformed.y *= 0.86 + seed * 0.28;
-        float breeze = sin(grassTime * 0.75 + root.x * 0.10 + root.y * 0.08) * 1.15;
-        breeze += sin(grassTime * 1.12 + root.x * 0.19 - root.y * 0.12 + seed * 3.0) * 0.35;
-        transformed.x += (breeze + (seed - 0.5) * 2.0) * tip;
-        transformed.z += breeze * 0.42 * tip;
-      #endif`);
-  };
-  const greens=['#41682E','#659B43','#84B85C','#A5CC77','#C2D996'].map(c=>new THREE.Color(c));
-  const detail=rng(778201), dummy=new THREE.Object3D();
-  const divisions=8, span=182/divisions, perArea=isTouch?5000:10000;
-  // Independent random positions avoid visible rows or repeated grids.
-  // Separate bounds per area allow the renderer to skip grass behind the view.
-  for(let row=0;row<divisions;row++) for(let col=0;col<divisions;col++){
-    const centerX=-91+(col+.5)*span, centerZ=-91+(row+.5)*span;
-    const mesh=new THREE.InstancedMesh(geo,material,perArea);
-    mesh.position.set(centerX,0,centerZ);
-    for(let i=0;i<perArea;i++){
-      let gx,gz;
-      do {
-        gx=centerX+(detail()-.5)*span;gz=centerZ+(detail()-.5)*span;
-      } while (gx*gx+gz*gz < 2.7**2 || ((gx-56)/8.3)**2+((gz-30)/4.7)**2 < 1);
-      const height=.22+detail()*.24, width=.026+detail()*.030;
-      dummy.position.set(gx-centerX,terrain(gx,gz)-.025,gz-centerZ);
-      dummy.rotation.set((detail()-.5)*.18,detail()*Math.PI*2,(detail()-.5)*.22);
-      dummy.scale.set(width,height,width);
-      dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
-      mesh.setColorAt(i,greens[Math.floor(detail()*greens.length)]);
-    }
-    mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;
-    mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,0),span*.75+4);
-    grassAreas.push({mesh,centerX,centerZ,half:span/2,max:perArea,geo,denseGeo});
-    scene.add(mesh);
-  }
-}
-function updateGrassLOD(time){
-  if(time-grassLodAt<.7) return;
-  grassLodAt=time;
-  for(const area of grassAreas){
-    const dx=Math.max(0,Math.abs(camX-area.centerX)-area.half);
-    const dz=Math.max(0,Math.abs(camZ-area.centerZ)-area.half);
-    const distance=Math.hypot(dx,dz);
-    // Full density near the visitor; lower far detail limits GPU work.
-    const density=distance<15?1:distance<25?.65:distance<55?.16:.055;
-    area.mesh.geometry=distance<(isTouch?15:25)?area.denseGeo:area.geo;
-    area.mesh.count=Math.floor(area.max*density);
-  }
-}
+let meadow;
 // A deep belt of full-height trees continues beyond the walkable map. Low and
 // middle foliage matters here: tall bare trunks alone leave a visible empty horizon.
 function horizonForest(wood,leaves){
@@ -838,8 +738,7 @@ function setupTouch(){
   $('#mobileLook').onclick=()=>showToast('Glisse sur le paysage pour tourner la caméra.');
 }
 function animateDecor(t){
-  grassWind.value=prefersReducedMotion.matches ? 0 : t;
-  updateGrassLOD(t);
+  meadow.time.value=prefersReducedMotion.matches ? 0 : t;
   for (const group of activeMotifs.values()) {
     const animationTime = prefersReducedMotion.matches ? 0 : t;
     animateMotif(group, animationTime, camera.position);
@@ -871,7 +770,7 @@ function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.get
   updateSkyEffects(prefersReducedMotion.matches ? 0 : t);
   updateCampfire(prefersReducedMotion.matches ? 0 : t);
   animateDecor(t);
-  groveVisibility.update(camera);
+  if(groveVisibility.update(camera))meadow.update(camera,groveVisibility.view);
   renderer.render(scene,camera);
   frameCounter++;if(t-fpsLast>1){$('#fps').textContent=String(Math.round(frameCounter/(t-fpsLast)));frameCounter=0;fpsLast=t}
   if(motifsPending){refreshMotifs()}

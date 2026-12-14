@@ -1,0 +1,219 @@
+import * as THREE from 'three';
+
+// Each tuft keeps its ten original tapered blades up close. Two independent
+// sets of five let the lighter half persist beyond the inner wind ripples.
+function blades(firstBlade){
+  const vertices=[],colors=[],bladeIndices=[],faces=[];
+  const starts=[[-5.0,-3.8],[4.8,-3.5],[0,5.0],[-4.7,4.3],[4.9,4.7],
+    [-1.2,-5.6],[-5.4,.3],[5.5,.6],[-2.5,2.6],[2.6,-1.8]];
+  for(let blade=firstBlade;blade<firstBlade+5;blade++){
+    const [ox,oz]=starts[blade], first=vertices.length/3;
+    const variation=[.88,1.04,.96,1.08,.92,1.02,.86,.99,1.07,.93][blade];
+    for(const [height,radius] of [[0,.50],[.56,.28]]){
+      for(let k=0;k<3;k++){
+        const angle=k*Math.PI*2/3;
+        vertices.push(ox+Math.cos(angle)*radius, height*variation,
+          oz+Math.sin(angle)*radius*.22+height*height*1.25);
+        const shade=height===0?.60:.83;
+        colors.push(shade,shade,shade);bladeIndices.push(blade);
+      }
+    }
+    vertices.push(ox,variation,oz+2.35);colors.push(1,1,1);bladeIndices.push(blade);
+    for(let k=0;k<3;k++){
+      const n=(k+1)%3;
+      faces.push(first+k,first+n,first+3+k,first+n,first+3+n,first+3+k);
+      faces.push(first+3+k,first+3+n,first+6);
+    }
+  }
+  const g=new THREE.InstancedBufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.setAttribute('bladeIndex',new THREE.Float32BufferAttribute(bladeIndices,1));
+  g.setIndex(faces);
+  g.computeVertexNormals();
+  g.instanceCount=0;
+  return g;
+}
+
+const palette=['#41682E','#659B43','#84B85C','#A5CC77','#C2D996'].map(c=>new THREE.Color(c));
+function windMaterial(time){
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.grassTime=time;
+    shader.uniforms.greens={value:palette};
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>',`#include <common>
+        uniform float grassTime;
+        uniform vec3 greens[5];
+        attribute float bladeIndex;
+        attribute vec4 tuft;
+        attribute vec4 rotationQ;
+        attribute vec2 sizeAndTint;
+        vec3 rotateBlade(vec3 p){
+          return p+2.0*cross(rotationQ.xyz,cross(rotationQ.xyz,p)+rotationQ.w*p);
+        }`)
+      .replace('#include <color_vertex>',`#include <color_vertex>
+        vColor.rgb*=greens[int(floor(sizeAndTint.x))];`)
+      .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+        float width=fract(sizeAndTint.x);
+        vec3 shape=vec3(width,sizeAndTint.y,width);
+        objectNormal=rotateBlade(objectNormal/shape);`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+      vec2 root=tuft.xz;
+      float seed = fract(sin(dot(root, vec2(12.9898, 78.233)) + bladeIndex * 37.719) * 43758.5453);
+      float other = fract(seed * 47.163 + bladeIndex * 0.317);
+      float tip = min(position.y, 1.0);
+      tip *= tip;
+      transformed.x += (seed - 0.5) * 8.0;
+      transformed.z += (other - 0.5) * 8.0;
+      transformed.y *= 0.86 + seed * 0.28;
+      float breeze = sin(grassTime * 0.75 + root.x * 0.10 + root.y * 0.08) * 1.15;
+      breeze += sin(grassTime * 1.12 + root.x * 0.19 - root.y * 0.12 + seed * 3.0) * 0.35;
+      transformed.x += (breeze + (seed - 0.5) * 2.0) * tip;
+      transformed.z += breeze * 0.42 * tip;
+      // Fade blade height continuously over the last five metres. The
+      // CPU can drop an entire prefix tail only after all its tips are buried.
+      float fade=1.0-smoothstep(tuft.w-5.0,tuft.w,distance(cameraPosition.xz,root));
+      transformed=rotateBlade(transformed*shape);
+      transformed.y=mix(-.24,transformed.y,fade);
+      transformed+=tuft.xyz;`);
+  };
+  return material;
+}
+
+// Ten floats instead of a matrix and RGB per tuft. The integral part of
+// sizeAndTint.x indexes the palette and its fraction is the original width.
+const stride=10,subdivisions=6,span=182/8,side=span/subdivisions;
+const cellCount=subdivisions*subdivisions;
+function seedCells(touch,terrain,rng){
+  const cells=[],random=rng(778201),perTile=touch?5000:10000;
+  const tile=new Float32Array(perTile*stride);
+  const ids=new Uint8Array(perTile),counts=new Uint16Array(cellCount);
+  const q=new THREE.Quaternion(),rotation=new THREE.Euler();
+  for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+    const ox=-91+col*span,oz=-91+row*span;
+    counts.fill(0);
+    // Preserve the seed stream, pond and fire clearings of the original map.
+    for(let i=0;i<perTile;i++){
+      let x,z;
+      do{
+        x=ox+random()*span;z=oz+random()*span;
+      }while(x*x+z*z<2.7**2||((x-56)/8.3)**2+((z-30)/4.7)**2<1);
+      const id=Math.floor((x-ox)/side)+subdivisions*Math.floor((z-oz)/side);
+      ids[i]=id;counts[id]++;
+      const height=.22+random()*.24,width=.026+random()*.030;
+      q.setFromEuler(rotation.set((random()-.5)*.18,random()*Math.PI*2,(random()-.5)*.22));
+      const j=i*stride;
+      tile[j]=x;tile[j+1]=terrain(x,z)-.025;tile[j+2]=z;
+      tile[j+3]=i/perTile;
+      q.toArray(tile,j+4);
+      tile[j+8]=Math.floor(random()*palette.length)+width;tile[j+9]=height;
+    }
+    const base=cells.length;
+    for(let k=0;k<cellCount;k++){
+      const x=ox+(k%subdivisions)*side,z=oz+Math.floor(k/subdivisions)*side;
+      const bounds=new THREE.Box3(new THREE.Vector3(x,Infinity,z),new THREE.Vector3(x+side,-Infinity,z+side));
+      cells.push({x:x+side*.5,z:z+side*.5,bounds,records:new Float32Array(counts[k]*stride),count:0,
+        visible:false,primary:0,extra:0});
+    }
+    for(let i=0;i<perTile;i++){
+      const cell=cells[base+ids[i]],dst=cell.count++*stride,y=tile[i*stride+1];
+      for(let j=0;j<stride;j++)cell.records[dst+j]=tile[i*stride+j];
+      cell.bounds.min.y=Math.min(cell.bounds.min.y,y);
+      cell.bounds.max.y=Math.max(cell.bounds.max.y,y);
+    }
+    // Include the full offset, lean and wind excursion for every blade.
+    for(let i=base;i<cells.length;i++)cells[i].bounds.expandByScalar(1.15);
+  }
+  return cells;
+}
+
+// Rank is uniform and stable within each 22.75 m tile. Keep 65% of primary
+// tufts at 25 m, 16% at 36 m and a soft tail all the way to the forest belt.
+function reach(rank,extra,touch){
+  if(extra)return 20+(1-rank)*(touch?4:12);
+  if(rank>.65)return 20+(1-rank)*(5/.35);
+  if(rank>.16)return 25+(.65-rank)*(11/.49);
+  if(rank>.055)return 36+(.16-rank)*(31/.105);
+  return 67+(.055-rank)*(89/.055);
+}
+
+class GrassLayer{
+  constructor(scene,material,extra,touch){
+    this.extra=extra;this.touch=touch;
+    this.key=extra?'extra':'primary';
+    this.mesh=new THREE.Mesh(blades(extra?5:0),material);
+    this.mesh.frustumCulled=false;
+    this.mesh.visible=false;
+    this.allocate((touch?1:2)*(extra?16000:32000));
+    scene.add(this.mesh);
+  }
+  allocate(capacity){
+    const g=this.mesh.geometry;
+    if(this.data){
+      g.dispose();
+    }
+    const data=new THREE.InstancedInterleavedBuffer(new Float32Array(capacity*stride),stride);
+    data.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('tuft',new THREE.InterleavedBufferAttribute(data,4,0));
+    g.setAttribute('rotationQ',new THREE.InterleavedBufferAttribute(data,4,4));
+    g.setAttribute('sizeAndTint',new THREE.InterleavedBufferAttribute(data,2,8));
+    this.data=data;
+  }
+  update(cells){
+    let total=0,changed=false;
+    for(const cell of cells){
+      let lo=0,hi=cell.visible?cell.count:0;
+      if(this.extra&&cell.distance>(this.touch?24:32))hi=0;
+      while(lo<hi){
+        const mid=(lo+hi)>>1;
+        if(reach(cell.records[mid*stride+3],this.extra,this.touch)>cell.distance)lo=mid+1;
+        else hi=mid;
+      }
+      if(cell[this.key]!==lo){cell[this.key]=lo;changed=true;}
+      total+=lo;
+    }
+    if(!changed)return;
+    this.mesh.visible=total>0;
+    this.mesh.geometry.instanceCount=total;
+    if(!total)return;
+    if(total>this.data.count)this.allocate(Math.ceil(total*1.3));
+    const target=this.data.array;
+    let cursor=0;
+    for(const cell of cells){
+      const end=cell[this.key]*stride;
+      if(!end)continue;
+      const src=cell.records;
+      for(let j=0;j<end;j+=stride){
+        for(let k=0;k<stride;k++)target[cursor+k]=src[j+k];
+        target[cursor+3]=reach(src[j+3],this.extra,this.touch);
+        cursor+=stride;
+      }
+    }
+    this.data.clearUpdateRanges();
+    this.data.addUpdateRange(0,cursor);
+    this.data.needsUpdate=true;
+  }
+}
+
+export class Meadow{
+  constructor(scene,touch,terrain,rng){
+    this.time={value:0};
+    const material=windMaterial(this.time);
+    this.cells=seedCells(touch,terrain,rng);
+    this.primary=new GrassLayer(scene,material,false,touch);
+    this.extra=new GrassLayer(scene,material,true,touch);
+  }
+  update(camera,frustum){
+    const {x,z}=camera.position;
+    for(const cell of this.cells){
+      cell.visible=frustum.intersectsBox(cell.bounds);
+      if(!cell.visible)continue;
+      const dx=Math.max(0,Math.abs(x-cell.x)-side*.5);
+      const dz=Math.max(0,Math.abs(z-cell.z)-side*.5);
+      cell.distance=Math.floor(Math.sqrt(dx*dx+dz*dz));
+    }
+    this.primary.update(this.cells);
+    this.extra.update(this.cells);
+  }
+}
