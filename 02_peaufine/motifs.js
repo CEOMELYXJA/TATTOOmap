@@ -7,7 +7,8 @@ import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from '.
 import { buildInsectSculpture } from './insect-sculptures.js?v=13';
 import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=1';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=3';
-import { buildSculpture } from './sculptures.js?v=organic-33';
+import { buildSculpture } from './sculptures.js?v=organic-34';
+import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-25';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-11';
 import {
@@ -46,7 +47,7 @@ class Batch {
     const matrix = new THREE.Matrix4().compose(vector(pos), q, vector(scale));
     const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
     const p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(color);
-    const attr=geo.attributes,faces=attr.petal?geo.index:null;
+    const attr=geo.attributes,faces=(attr.petal||geo.userData.constantTint)?geo.index:null;
     const ix=faces?null:geo.index;
     const count = ix ? ix.count : attr.position.count;
     this.spans.push({start:this.positions.length/3,length:count,index:ix,faces,vertices:attr.position.count});
@@ -742,6 +743,16 @@ function makeTemplate(code,variant,identitySeed,workId) {
     if(motion==='veil-betta')mesh.material=swimMaterial(mesh.material);
     mesh.position.set(...pos); mesh.userData={motion,side}; root.add(mesh);
   }
+  // These portraits span two material batches in the same modelling space.
+  // Normalizing their bounds independently would split the face from its frame.
+  const frame=portraitFrames[workId];
+  if(frame){
+    const scale=3.25/frame.height;
+    root.rotation.set(0,frame.yaw,frame.roll);
+    root.scale.setScalar(scale);
+    root.position.set(0,-frame.base*scale,0);
+    return root;
+  }
   const box=new THREE.Box3().setFromObject(root), size=box.getSize(new THREE.Vector3());
   const centre=box.getCenter(new THREE.Vector3());
   const scale=3.25/Math.max(size.x,size.y,size.z,.1);
@@ -891,7 +902,8 @@ export function createMotif(work){
   const seed=hash(String(work.id || work.title));
   const models=work.models;
   group.userData.workId=work.id;
-  const framed=work.id==='wix-upload-2026-040';
+  const portrait=portraitFrames[work.id];
+  const framed=!!portrait||work.id==='wix-upload-2026-040';
   if(!Array.isArray(models)||!models.length) throw new Error('Cette œuvre demande au moins un motif.');
   const recipes=planFor(work);
   group.userData.recipeKeys=recipes.map(recipe=>recipe.key);
@@ -899,7 +911,7 @@ export function createMotif(work){
     const piece=templateFor(recipes[i]).clone(),pivot=new THREE.Group();
     pivot.add(piece); group.add(pivot);
     textureMotif(code,pivot,piece);
-    if(i>0){
+    if(i>0&&!portrait){
       const angle=(i-1)*2.40+.47;
       pivot.position.set(Math.cos(angle)*1.62,0,Math.sin(angle)*1.0+.45);
       pivot.scale.setScalar(i===1?.53:.39);
@@ -929,7 +941,7 @@ export function createMotif(work){
     frame.position.copy(piece.position);frame.rotation.copy(piece.rotation);frame.scale.copy(piece.scale);
     frame.add(water);anchor.add(frame);group.add(anchor);
   }
-  const primaryBounds=new THREE.Box3().setFromObject(group.children[0]);
+  const primaryBounds=new THREE.Box3().setFromObject(portrait?group:group.children[0]);
   group.userData.motionSeed=(seed%997)*.016;
   group.userData.focusHeight=primaryBounds.getCenter(new THREE.Vector3()).y-(framed?group.children[0].position.y:0);
   group.userData.animatedParts=animated;
