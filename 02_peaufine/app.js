@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=1';
 import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-2';
@@ -159,19 +160,22 @@ function foliageGeometry(u0,v0,u1,v1) {
 
 // A cluster is built out of separate textured leaves facing different directions.
 // One shared geometry can then be instanced across the whole forest.
-function leafClusterGeometry(preferredCount) {
+function leafClusterGeometry(kind,preferredCount) {
   const random = rng(8675309);
-  const source = foliageGeometry(.01,.50,.16,1);
+  const sources=[0,1].map(i=>foliageGeometry(...leafWindow(kind,i)));
   const positions=[], normals=[], uvs=[], indices=[];
   const transform=new THREE.Object3D();
   const leafCount=preferredCount ?? (isTouch?16:22);
   for(let i=0;i<leafCount;i++) {
+    const source=sources[i%2];
     const angle=i*2.399963;
     const radius=.18+random()*.7;
     transform.position.set(Math.cos(angle)*radius,(random()-.5)*1.2,Math.sin(angle)*radius);
     transform.rotation.set((random()-.5)*1.3,angle,(random()-.5)*1.5);
     const scale=.59+random()*.45;
-    transform.scale.set(scale,scale,scale);
+    if(kind===2) transform.rotation.x+=.98;
+    if(kind===3) transform.rotation.z=Math.PI+transform.rotation.z*.38;
+    transform.scale.set(...leafShape(kind,scale,angle));
     transform.updateMatrix();
     const leaf=source.clone();
     leaf.applyMatrix4(transform.matrix);
@@ -182,7 +186,7 @@ function leafClusterGeometry(preferredCount) {
     uvs.push(...leaf.attributes.uv.array);
     leaf.dispose();
   }
-  source.dispose();
+  for(const source of sources)source.dispose();
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
@@ -202,8 +206,27 @@ function foliageMaterial(colorFile, alphaFile, color) {
   loader.load(new URL(alphaFile,root).href, texture => { material.alphaMap=texture; done(); });
   return material;
 }
+// Partition by species instead of making a separate draw call for each tree.
+function plantBatches(trunks,limbs,clusters,wood,leaves,far=false){
+  const branch=new THREE.CylinderGeometry(.045,far?.15:.20,1,far?5:7);
+  for(let kind=0;kind<treeKinds.length;kind++){
+    const bySpecies=p=>p.kind===kind;
+    const stems=trunks.filter(bySpecies),arms=limbs.filter(bySpecies),tufts=clusters.filter(bySpecies);
+    if(stems.length)placeInstanced(treeTrunk(kind,far),wood[kind],stems.length,i=>stems[i]);
+    if(arms.length)placeInstanced(branch,wood[kind],arms.length,i=>arms[i]);
+    if(!tufts.length)continue;
+    const material=kind===2?leaves.needles:leaves.broad;
+    const canopy=placeInstanced(leafClusterGeometry(kind,far?11:undefined),material,tufts.length,i=>tufts[i]);
+    const tint=new THREE.Color(treeKinds[kind].tone);
+    const variation=new THREE.Color();
+    for(let i=0;i<tufts.length;i++){
+      const p=tufts[i];
+      canopy.setColorAt(i,variation.copy(tint).multiplyScalar(1.02+.14*Math.sin(p.x*1.7+p.z*.9+p.y)));
+    }
+    canopy.instanceColor.needsUpdate=true;
+  }
+}
 function trees(){
-  const trunks=new THREE.CylinderGeometry(.32,.66,1,10);trunks.translate(0,.5,0);
   const treePositions=[];for(let k=0;k<3;k++){const b=biomes[k];const n=k===0?320:260;for(let i=0;i<n;i++){
     const a=rand()*6.283, r=13+Math.sqrt(rand())*54;
     const x=b.x+Math.cos(a)*r,z=b.z+Math.sin(a)*r;
@@ -238,23 +261,30 @@ function trees(){
   applyTexture(tmat, 'map', 'bark.jpg', [1,2], true);
   applyTexture(tmat, 'normalMap', 'bark-normal.jpg', [1,2]);
   tmat.normalScale.set(.55,.55);
-  placeInstanced(trunks,tmat,treePositions.length,i=>({...treePositions[i],sx:treePositions[i].sx,sy:treePositions[i].sy,sz:treePositions[i].sz}));
+  const wood=trunkMaterials(tmat);
   // Each branch supports multiple clusters of distinct leaves, with no solid crown.
   const limbs=[],leafClusters=[], understoryRandom=rng(440591);
   const branchesPerTree=isTouch?12:17;
   for (const p of treePositions) {
+    const kind=treeKind(p.x,p.z);
+    p.kind=kind;
+    const [wide,high,deep]=treeKinds[kind].leaf;
     for(let i=0;i<branchesPerTree;i++) {
-      const angle=p.rot+i*2.399963;
-      const level=(i%6)/5;
-      const height=p.sy*(.20+level*.70);
-      const length=(5.3-level*1.8)*p.sx;
-      const direction=new THREE.Vector3(Math.cos(angle)*length,length*(.25+level*.15),Math.sin(angle)*length);
+      const {angle,height,direction}=treeBranch(p,i,kind);
       const center=new THREE.Vector3(p.x,p.y+height,p.z).addScaledVector(direction,.5);
-      limbs.push({x:center.x,y:center.y,z:center.z,sx:1,sy:direction.length(),sz:1,quaternion:new THREE.Quaternion().setFromUnitVectors(UP,direction.clone().normalize())});
+      limbs.push({kind,x:center.x,y:center.y,z:center.z,sx:1,sy:direction.length(),sz:1,quaternion:new THREE.Quaternion().setFromUnitVectors(UP,direction.clone().normalize())});
       for(const fraction of [.55,.82,1.04]) {
         const size=1.35+rand()*.45;
-        leafClusters.push({x:p.x+direction.x*fraction,y:p.y+height+direction.y*fraction,z:p.z+direction.z*fraction,
-          sx:size*p.sx,sy:size,sz:size*p.sz,rot:angle+rand()*1.2,rx:(rand()-.5)*.4,rz:(rand()-.5)*.4});
+        leafClusters.push({kind,x:p.x+direction.x*fraction,y:p.y+height+direction.y*fraction,z:p.z+direction.z*fraction,
+          sx:size*p.sx*wide,sy:size*high,sz:size*p.sz*deep,rot:angle+rand()*1.2,rx:(rand()-.5)*.4,rz:(rand()-.5)*.4});
+      }
+      if(kind===3){
+        // Hang narrow leaves in curtains under the arched outer branches.
+        leafClusters.push({kind,x:p.x+direction.x,y:p.y+height+direction.y-1.66,z:p.z+direction.z,
+          sx:1.18,sy:2.6,sz:1.18,rot:angle});
+      }else if(kind===2 && i%2===0){
+        leafClusters.push({kind,x:p.x+direction.x*.26,y:p.y+height,z:p.z+direction.z*.26,
+          sx:1.55,sy:1.35,sz:1.55,rot:angle});
       }
     }
     // Low foliage grows around trunks, but stays outside every artwork and entrance.
@@ -265,15 +295,18 @@ function trees(){
       if (forestExclusions.some(work => Math.hypot(x-work.x,z-work.z)<7.5 || Math.hypot(x-work.entryX,z-work.entryZ)<6)) continue;
       if (Math.abs(x)<7 && z<40 && z>-70) continue;
       const size=1.8+understoryRandom()*.8;
-      leafClusters.push({x,y:terrain(x,z)+1.7+i*.95,z,sx:size,sy:size*.9,sz:size,rot:angle});
+      leafClusters.push({kind,x,y:terrain(x,z)+1.7+i*.95,z,sx:size,sy:size*.9,sz:size,rot:angle});
     }
     // A leafy apex closes the canopy without replacing it with an opaque mass.
-    leafClusters.push({x:p.x,y:p.y+p.sy*.97,z:p.z,sx:1.8*p.sx,sy:1.5,sz:1.8*p.sz,rot:p.rot});
+    const top=kind===2?1.14:1.8;
+    leafClusters.push({kind,x:p.x,y:p.y+p.sy*.97,z:p.z,sx:top*p.sx,sy:kind===2?2.25:1.5,sz:top*p.sz,rot:p.rot});
   }
-  placeInstanced(new THREE.CylinderGeometry(.045,.20,1,7),tmat,limbs.length,i=>limbs[i]);
-  const leaves=foliageMaterial('leaves.jpg','leaves-alpha.png',0xb8cda5);
-  placeInstanced(leafClusterGeometry(),leaves,leafClusters.length,i=>leafClusters[i]);
-  horizonForest(tmat,leaves);
+  const leaves={
+    broad:foliageMaterial('leaves.jpg','leaves-alpha.png',0xc6d9b8),
+    needles:foliageMaterial('needles.jpg','needles-alpha.png',0xc3e1cd)
+  };
+  plantBatches(treePositions,limbs,leafClusters,wood,leaves);
+  horizonForest(wood,leaves);
   // Flower meadow: one draw call per palette, not thousands of individual meshes.
   const flowerGeo=new THREE.IcosahedronGeometry(.12,0);
   const paletteFlowers=[0xe2c48d,0xe7d9ca,0x9fb2c6,0xe3aba3];
@@ -388,7 +421,7 @@ function updateGrassLOD(time){
 }
 // A deep belt of full-height trees continues beyond the walkable map. Low and
 // middle foliage matters here: tall bare trunks alone leave a visible empty horizon.
-function horizonForest(trunkMaterial,leafMaterial){
+function horizonForest(wood,leaves){
   const random=rng(880167), distantTrunks=[], distantLeaves=[], distantBranches=[];
   for(let row=0;row<4;row++){
     const half=105+row*19, count=54+row*8;
@@ -398,12 +431,13 @@ function horizonForest(trunkMaterial,leafMaterial){
       const x=side===0?edge:side===1?-edge:p;
       const z=side===2?edge:side===3?-edge:p;
       const y=terrain(x,z), height=28+random()*15, width=.8+random()*.55;
-      distantTrunks.push({x,y,z,sx:width,sy:height,sz:width,rot:random()*Math.PI*2});
+      const kind=treeKind(x,z);
+      distantTrunks.push({kind,x,y,z,sx:width,sy:height,sz:width,rot:random()*Math.PI*2});
       for(let crown=0;crown<4;crown++){
         const angle=crown*2.399963+random()*.5;
-        const spread=crown===3?0:2.0+random();
-        const size=3.1+random()*1.2;
-        distantLeaves.push({x:x+Math.cos(angle)*spread,y:y+height*(.70+crown*.085),z:z+Math.sin(angle)*spread,
+        const spread=crown===3?0:(2.0+random())*(kind===2?1-crown*.26:1);
+        const size=(3.1+random()*1.2)*(kind===2?1-crown*.15:1);
+        distantLeaves.push({kind,x:x+Math.cos(angle)*spread,y:y+height*(.70+crown*.085),z:z+Math.sin(angle)*spread,
           sx:size*width,sy:size*.85,sz:size*width,rot:angle});
       }
       // Stagger clusters from eye level to the crown. Their overlapping leaf
@@ -412,22 +446,18 @@ function horizonForest(trunkMaterial,leafMaterial){
         const angle=layer*2.399963+random()*.7;
         const spread=1.4+random()*2.4, size=3.8+random()*1.8;
         const level=2.2+layer*3.0+random()*1.0;
-        distantLeaves.push({x:x+Math.cos(angle)*spread,y:y+level,z:z+Math.sin(angle)*spread,
+        distantLeaves.push({kind,x:x+Math.cos(angle)*spread,y:y+level,z:z+Math.sin(angle)*spread,
           sx:size*width,sy:size*.82,sz:size*width,rot:angle});
         if(layer%2===1){
           const direction=new THREE.Vector3(Math.cos(angle)*(spread+1),1.4,Math.sin(angle)*(spread+1));
           const center=new THREE.Vector3(x,y+level-1,z).addScaledVector(direction,.5);
-          distantBranches.push({x:center.x,y:center.y,z:center.z,sx:1,sy:direction.length(),sz:1,
+          distantBranches.push({kind,x:center.x,y:center.y,z:center.z,sx:1,sy:direction.length(),sz:1,
             quaternion:new THREE.Quaternion().setFromUnitVectors(UP,direction.normalize())});
         }
       }
     }
   }
-  const trunks=new THREE.CylinderGeometry(.32,.62,1,6);trunks.translate(0,.5,0);
-  placeInstanced(trunks,trunkMaterial,distantTrunks.length,i=>distantTrunks[i]);
-  placeInstanced(new THREE.CylinderGeometry(.04,.15,1,5),trunkMaterial,distantBranches.length,i=>distantBranches[i]);
-  // A lighter shared leaf cluster offsets the much denser, farther backdrop.
-  placeInstanced(leafClusterGeometry(11),leafMaterial,distantLeaves.length,i=>distantLeaves[i]);
+  plantBatches(distantTrunks,distantBranches,distantLeaves,wood,leaves,true);
 }
 // Quiet paths and clustered understory give the landscapes depth without individual draw calls.
 function landscapeDetails(){
