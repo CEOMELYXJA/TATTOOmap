@@ -8,25 +8,9 @@ import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-2';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-4';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-99';
+import { animateMotif } from './motifs.js?v=organic-detail-100';
 import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-11';
-import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=gait-1';
-import { installCocotte, updateCocotte } from './cocotte-asset.js?v=gait-1';
-import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=gait-1';
-import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
-import { installHummingbird, updateHummingbird } from './hummingbird-asset.js?v=2';
-import { installAnimatedPug, updatePugAnimation } from './pug-asset.js?v=gait-1';
-import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?v=1';
-import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
-import { installAnimatedEagle, updateEagleAnimation } from './eagle-asset.js?v=3';
-import { installAnimatedButterfly, updateButterflyAnimation } from './butterfly-asset.js?v=1';
-import { installAnglerfish, updateAnglerfish } from './anglerfish-asset.js?v=2';
-import { installPhotoSeahorse, updatePhotoSeahorse } from './seahorse-photo.js?v=1';
-import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=7';
-import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=gait-1';
-import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=gait-1';
-import { installDetailedRose } from './rose-asset.js?v=3';
-import { installUniqueSkull } from './skull-assets.js?v=2';
+import { createArtworkStream } from './artwork-stream.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
@@ -49,7 +33,7 @@ const blue = new THREE.DirectionalLight(0x83b9a7, .75);blue.position.set(-60,24,
 const clock = new THREE.Clock();
 let simulationTime=0;
 const UP = new THREE.Vector3(0,1,0);
-const v3 = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
+const velocity=new THREE.Vector3();
 const palette = { forest: '#638a68', garden: '#8b9b68', night: '#575a78' };
 const biomes = [
   {id:'forest',name:'FORÊT DES ENCRES',x:0,z:0,color:'#6a9d7d'},
@@ -83,16 +67,26 @@ function biomeAt(x,z){let best=biomes[0],d=Infinity;for(const b of biomes){const
 
 // Load local, repeatable CC0 textures after the world appears. If an image is
 // unavailable, the existing material colours remain visible and usable.
-function applyTexture(material, slot, file, repeat, isColor = false) {
-  const url = new URL(`../assets/textures/${file}`, import.meta.url).href;
-  new THREE.TextureLoader().load(url, texture => {
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(...repeat);
-    texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    if (isColor) texture.colorSpace = THREE.SRGBColorSpace;
-    material[slot] = texture;
-    material.needsUpdate = true;
-  }, undefined, () => {});
+const landscapeLoader=new THREE.TextureLoader(),landscapeMaps=new Map();
+function applyTexture(material,slot,file,repeat,isColor=false){
+  const key=file+'|'+repeat.join(',')+'|'+isColor;
+  let pending=landscapeMaps.get(key);
+  if(!pending){
+    const url=new URL(`../assets/textures/${file}`,import.meta.url).href;
+    pending=landscapeLoader.loadAsync(url).then(texture=>{
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+      texture.repeat.set(...repeat);
+      texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      if(isColor)texture.colorSpace=THREE.SRGBColorSpace;
+      return texture;
+    }).catch(()=>{landscapeMaps.delete(key);return null;});
+    landscapeMaps.set(key,pending);
+  }
+  pending.then(texture=>{
+    if(!texture)return;
+    material[slot]=texture;
+    material.needsUpdate=true;
+  });
 }
 let skyGroup, updateSkyEffects;
 function addSky(){
@@ -479,70 +473,26 @@ function createPositions() {
   });
 }
 
-// Build nearby artworks progressively so the first frame and movement do not
-// wait for dozens of detailed sculptures to be generated at once.
-let motifsPending = false;
-function refreshMotifs(preferredIndex = null) {
-  const renderDistance = isTouch ? 42 : 55, candidates = [];
-  for (const point of positions) {
-    let distance = Math.hypot(point.x - camX, point.z - camZ);
-    const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
-    for(let i=0;i<work.models.length;i++) {
-      const pose=animalRoamPose(work.models[i],point.x,point.z,i,seed,prefersReducedMotion.matches?0:simulationTime,work.id);
-      if(pose)distance=Math.min(distance,Math.hypot(pose.x-camX,pose.z-camZ));
-    }
-    const current = activeMotifs.get(point.index);
-    if (current && distance > renderDistance + 8) {
-      scene.remove(current);
-      activeMotifs.delete(point.index);
-    } else if (!current && distance < renderDistance) {
-      candidates.push({ point, distance });
-    }
-  }
-  // A search or minimap selection must be ready immediately for camera aim.
-  candidates.sort((a,b) => (a.point.index === preferredIndex ? -1 : b.point.index === preferredIndex ? 1 : a.distance - b.distance));
-  motifsPending = candidates.length > 1;
-  if (candidates.length) {
-      const point = candidates[0].point;
-      const group = createMotif(works[point.index]);
-      group.userData.artIndex = point.index;
-      installPhotographicSkull(group, works[point.index]);
-      installAnimatedCat(group, works[point.index]);
-      installCocotte(group, works[point.index]);
-      installSleepyCat(group, works[point.index]);
-      installAnimatedCrow(group, works[point.index]);
-      installHummingbird(group, works[point.index]);
-      installAnimatedPug(group, works[point.index]);
-      installYorkshire(group, works[point.index]);
-      installAnimatedDragon(group, works[point.index]);
-      installAnimatedOwl(group, works[point.index]);
-      installAnimatedEagle(group, works[point.index]);
-      installAnimatedButterfly(group, works[point.index]);
-      installAnglerfish(group, works[point.index]);
-      installPhotoSeahorse(group, works[point.index]);
-      installAnimatedTiger(group, works[point.index]);
-      installWhiteTiger(group, works[point.index]);
-      installDetailedRose(group, works[point.index]);
-      installUniqueSkull(group, works[point.index]);
-      group.userData.campfireCompanion = Boolean(point.campfire);
-      group.userData.terrain = terrain;
-      group.position.set(point.x, point.y, point.z);
-      // Turn each principal motif toward the center of its clearing.
-      const primary = works[point.index].models[0];
-      group.rotation.y = facesPositiveX.has(primary) ? Math.PI - point.angle : -Math.PI / 2 - point.angle;
-      scene.add(group);
-      group.updateMatrixWorld(true);
-      activeMotifs.set(point.index, group);
-  }
-  $('#visibleCount').textContent = activeMotifs.size;
+let stream;
+function refreshMotifs(preferredIndex=null){
+  stream.scan(camX,camZ,yaw,prefersReducedMotion.matches?0:simulationTime,preferredIndex);
 }
 
+const hitCandidates=[],hits=[],toFocus=new THREE.Vector3();
 // Read the visible mesh first, with a small target around openwork and thin stems.
 function artworkAt(ndc) {
   ray.setFromCamera(ndc, camera);
   ray.far = 13;
-  const groups = [...activeMotifs.values()];
-  const hit = ray.intersectObjects(groups, true)[0];
+  hitCandidates.length=hits.length=0;
+  // A broad phase per pivot also works when an animal has left its home
+  // clearing. Only nearby, intersected bounds need a skinned triangle test.
+  for(const group of activeMotifs.values())for(const pivot of group.children){
+    focus.setFromMatrixPosition(pivot.matrixWorld);
+    const radius=4.1*Math.max(1,pivot.scale.x);
+    if(focus.distanceToSquared(camera.position)<(ray.far+radius)**2&&ray.ray.distanceSqToPoint(focus)<radius*radius)
+      hitCandidates.push(pivot);
+  }
+  const hit=ray.intersectObjects(hitCandidates,true,hits)[0];
   if (hit) {
     let node = hit.object;
     while (node && node.userData.artIndex === undefined) node = node.parent;
@@ -550,11 +500,12 @@ function artworkAt(ndc) {
   }
   let bestDistance = ray.far;
   let found = null;
-  for (const group of groups) {
-    group.children[0].getWorldPosition(focus);
-    focus.y += group.userData.focusHeight || 1.15;
+  for (const pivot of hitCandidates) {
+    const group=pivot.parent;
+    focus.setFromMatrixPosition(pivot.matrixWorld);
+    focus.y+=pivot===group.children[0]?(group.userData.focusHeight||1.15):1.15*pivot.scale.x;
     const distance = camera.position.distanceTo(focus);
-    if (distance < bestDistance && focus.clone().sub(camera.position).dot(ray.ray.direction) > 0 &&
+    if (distance < bestDistance && toFocus.copy(focus).sub(camera.position).dot(ray.ray.direction) > 0 &&
         ray.ray.distanceSqToPoint(focus) < 0.42 ** 2) {
       bestDistance = distance;
       found = works[group.userData.artIndex];
@@ -600,7 +551,10 @@ function visitMotif(point) {
   camera.position.set(camX, terrain(camX,camZ) + 1.85, camZ);
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld();
-  interactionArt = getNearest();
+  group?.updateMatrixWorld(true);
+  interactionArt=active?getNearest():null;
+  interaction.hidden=!interactionArt;
+  if(interactionArt)nearTitle.textContent=interactionArt.title;
   updateLocation();
   drawMiniMap();
 }
@@ -614,7 +568,7 @@ function drawMiniMap(){
   for(let x=0;x<=w;x+=23){ctx.strokeStyle='rgba(183,200,176,.09)';ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
   for(let y=0;y<=h;y+=22){ctx.strokeStyle='rgba(183,200,176,.09)';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
   const tx=x=>w/2+x*mapScaleX,ty=z=>h/2+z*mapScaleZ;
-  for(let i=0;i<positions.length;i++){const p=positions[i],x=tx(p.x),y=ty(p.z);if(x<0||x>w||y<0||y>h)continue;ctx.fillStyle='rgba(233,215,164,.82)';ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill()}
+  for(let i=0;i<positions.length;i++){const p=positions[i],x=tx(p.mapX),y=ty(p.mapZ);if(x<0||x>w||y<0||y>h)continue;ctx.fillStyle='rgba(233,215,164,.82)';ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill()}
   ctx.save();ctx.translate(tx(camX),ty(camZ));ctx.rotate(-yaw);ctx.fillStyle='#d0efae';ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(-5,5);ctx.lineTo(5,5);ctx.closePath();ctx.fill();ctx.restore();
 }
 function folded(text) {
@@ -660,7 +614,7 @@ function setupMap() {
     let target;
     let threshold = 9;
     for (const point of positions) {
-      const distance = Math.hypot((point.x - x) * mapScaleX, (point.z - z) * mapScaleZ);
+      const distance = Math.hypot((point.mapX - x) * mapScaleX, (point.mapZ - z) * mapScaleZ);
       if (distance < threshold) { target = point; threshold = distance; }
     }
     if (target) {
@@ -728,49 +682,51 @@ function setupTouch(){
   $('#mobileControls').hidden=false;
   $('#interaction strong').textContent='EXAMINER';
   const joy=$('#joystick'),knob=$('#knob');let joyId=null,lookId=null,lastX=0,lastY=0,startX=0,startY=0;
-  joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(e.pointerId);joystickMove(e)});
+  joy.addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;joy.setPointerCapture(e.pointerId);joystickMove(e)});
   joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joystickMove(e)});
   const release=e=>{if(e.pointerId!==joyId)return;joyId=null;mobileR=mobileF=0;knob.style.transform='translate(0,0)'};
-  joy.addEventListener('pointerup',release);joy.addEventListener('pointercancel',release);
-  function joystickMove(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.max(1,Math.hypot(dx,dy)),scale=Math.min(len,39)/len;mobileR=dx*scale/39;mobileF=-dy*scale/39;knob.style.transform=`translate(${dx*scale}px,${dy*scale}px)`}
-  canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;lookId=e.pointerId;touchWasDrag=false;startX=lastX=e.clientX;startY=lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+  joy.addEventListener('pointerup',release);joy.addEventListener('pointercancel',release);joy.addEventListener('lostpointercapture',release);
+  function joystickMove(e){
+    const box=joy.getBoundingClientRect();
+    const dx=e.clientX-box.left-box.width/2,dy=e.clientY-box.top-box.height/2;
+    const len=Math.max(1,Math.hypot(dx,dy)),travel=Math.min(len,39);
+    const speed=Math.max(0,(travel-3)/36);
+    mobileR=dx/len*speed;mobileF=-dy/len*speed;
+    knob.style.transform=`translate(${dx/len*travel}px,${dy/len*travel}px)`;
+  }
+  canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||lookId!==null)return;lookId=e.pointerId;touchWasDrag=false;startX=lastX=e.clientX;startY=lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
   canvas.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||!active)return;if(Math.hypot(e.clientX-startX,e.clientY-startY)>8)touchWasDrag=true;yaw-=(e.clientX-lastX)*.006;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-lastY)*.006,-1.35,1.35);lastX=e.clientX;lastY=e.clientY});
-  canvas.addEventListener('pointerup',e=>{if(e.pointerId===lookId)lookId=null});
+  const endLook=e=>{if(e.pointerId===lookId)lookId=null;};
+  canvas.addEventListener('pointerup',endLook);
+  canvas.addEventListener('pointercancel',endLook);
+  canvas.addEventListener('lostpointercapture',endLook);
   $('#mobileLook').onclick=()=>showToast('Glisse sur le paysage pour tourner la caméra.');
 }
 function animateDecor(t){
   meadow.time.value=prefersReducedMotion.matches ? 0 : t;
   gatherNeighbours(activeMotifs.values());
   for (const group of activeMotifs.values()) {
-    const animationTime = prefersReducedMotion.matches ? 0 : t;
+    const animationTime=meadow.time.value;
     animateMotif(group, animationTime, camera.position);
-    updateDetailedAnimations(group, animationTime);
-    updateCocotte(group, animationTime);
-    updateSleepyCat(group, animationTime);
-    updateCrowAnimation(group, animationTime);
-    updateHummingbird(group, animationTime);
-    updatePugAnimation(group, animationTime);
-    updateDragonAnimation(group, animationTime);
-    updateOwlAnimation(group, animationTime);
-    updateEagleAnimation(group, animationTime);
-    updateButterflyAnimation(group, animationTime);
-    updateAnglerfish(group, animationTime);
-    updatePhotoSeahorse(group, animationTime);
-    updateYorkshire(group, animationTime);
-    updateTigerAnimation(group, animationTime);
-    updateWhiteTiger(group, animationTime);
+    for(const update of group.userData.updateAssets)update(group,animationTime);
+
   }
   const attr=fleckGeo.attributes.position;for(let i=0;i<flecks.length;i++)attr.setY(i,flecks[i].y+Math.sin(t*.85+flecks[i].offset)*.38);attr.needsUpdate=true;
 }
 let frameCounter=0,fpsLast=0,worldLast=0,miniLast=0,interactionLast=0;
+let lastYaw=0,lastPitch=0,lastScanYaw=0;
+const searchField=$('#search'),detailsPanel=$('#details'),helpPanel=$('#help');
+const interaction=$('#interaction'),nearTitle=$('#nearTitle'),explorePanel=$('#explorePanel');
 function animate(){
   requestAnimationFrame(animate);
   const elapsed=clock.getDelta();
   if(document.hidden)return;
-  const delta=Math.min(elapsed,.065),t=simulationTime+=Math.min(elapsed,.12);
-  const modal=!$('#details').hidden||!$('#help').hidden;
-  let f=0,r=0;if(active&&!modal&&document.activeElement!==$('#search')){f=(keys.KeyW||keys.KeyZ||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mobileF;r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.KeyQ||keys.ArrowLeft?1:0)+mobileR}
-  const velocity=v3(r,0,-f);if(velocity.lengthSq()){velocity.normalize().applyAxisAngle(UP,yaw).multiplyScalar((keys.ShiftLeft||keys.ShiftRight?12.4:6.2)*delta);camX=THREE.MathUtils.clamp(camX+velocity.x,-90,90);camZ=THREE.MathUtils.clamp(camZ+velocity.z,-90,90);bob+=delta*11}else{bob+=delta*3}
+  const delta=Math.min(elapsed,.065);
+  simulationTime+=Math.min(elapsed,.12);
+  const t=simulationTime;
+  const modal=!detailsPanel.hidden||!helpPanel.hidden;
+  let f=0,r=0;if(active&&!modal&&document.activeElement!==searchField){f=(keys.KeyW||keys.KeyZ||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mobileF;r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.KeyQ||keys.ArrowLeft?1:0)+mobileR}
+  velocity.set(r,0,-f);if(velocity.lengthSq()){velocity.clampLength(0,1).applyAxisAngle(UP,yaw).multiplyScalar((keys.ShiftLeft||keys.ShiftRight?12.4:6.2)*delta);camX=THREE.MathUtils.clamp(camX+velocity.x,-90,90);camZ=THREE.MathUtils.clamp(camZ+velocity.z,-90,90);bob+=Math.hypot(velocity.x,velocity.z)*1.77}else{bob+=delta*3}
   camera.position.set(camX,terrain(camX,camZ)+1.85+(velocity.lengthSq()?.034*Math.sin(bob):0),camZ);camera.rotation.set(pitch,yaw,0,'YXZ');
   skyGroup.position.copy(camera.position);updateAtmosphere(delta);
   updateSkyEffects(prefersReducedMotion.matches ? 0 : t);
@@ -780,12 +736,25 @@ function animate(){
   if(groveVisibility.update(camera))meadow.update(camera,groveVisibility.view);
   renderer.render(scene,camera);
   frameCounter++;if(clock.elapsedTime-fpsLast>1){$('#fps').textContent=String(Math.round(frameCounter/(clock.elapsedTime-fpsLast)));frameCounter=0;fpsLast=clock.elapsedTime}
-  if(motifsPending){refreshMotifs()}
-  else if(t-worldLast>.42){refreshMotifs();updateLocation();worldLast=t}
-  if(t-miniLast>.26){drawMiniMap();miniLast=t}
-  if(t-interactionLast>.13){interactionArt=active&&!modal?getNearest():null;$('#interaction').hidden=!interactionArt;if(interactionArt)$('#nearTitle').textContent=interactionArt.title;interactionLast=t}
+  const turning=Math.abs(yaw-lastYaw)+Math.abs(pitch-lastPitch)>.055;
+  lastYaw=yaw;lastPitch=pitch;
+  if(t-worldLast>.36||(t-worldLast>.14&&Math.abs(yaw-lastScanYaw)>.7)){
+    refreshMotifs();updateLocation();worldLast=t;lastScanYaw=yaw;
+  }
+  stream.schedule(turning);
+  if(explorePanel.open&&t-miniLast>.26){drawMiniMap();miniLast=t;}
+  if(t-interactionLast>.13){
+    const target=active&&!modal?getNearest():null;
+    if(target!==interactionArt||interaction.hidden===Boolean(target)){
+      interactionArt=target;
+      interaction.hidden=!target;
+      if(target)nearTitle.textContent=target.title;
+    }
+    interactionLast=t;
+  }
 }
 createPositions();
+stream=createArtworkStream({scene,active:activeMotifs,works,positions,terrain,touch:isTouch,facesPositiveX,counter:$('#visibleCount')});
 addSky();
 makeGround();
 trees();

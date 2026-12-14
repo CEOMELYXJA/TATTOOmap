@@ -146,12 +146,12 @@ function randomFor(seed){let state=(seed||1)>>>0;return()=>{state=(Math.imul(sta
 function shadedPetal(b,geometry,origin,size,rotation,base,tip,shift) {
   const first=b.colors.length, a=new THREE.Color(base),c=new THREE.Color(tip),shade=new THREE.Color();
   b.add(geometry,origin,size,base,rotation);
-  const uv=geometry.attributes.petal,ix=geometry.index;
+  const uv=geometry.attributes.petal;
   const span=b.spans[b.spans.length-1];
   span.petal=uv;
   span.turn=rotation[2]/(2*Math.PI);
-  for(let i=0;i<ix.count;i++) {
-    const n=ix.getX(i),t=uv.getY(n),u=uv.getX(n)*2-1;
+  for(let i=0;i<uv.count;i++) {
+    const t=uv.getY(i),u=uv.getX(i)*2-1;
     const vein=Math.exp(-u*u*26)*Math.sin(Math.PI*t)*.062;
     const edge=.13*t**6+.076*u**4*t;
     const blend=THREE.MathUtils.clamp(.035+t*.36+shift+.029*Math.sin(u*12+t*7)+vein+edge,0,.84);

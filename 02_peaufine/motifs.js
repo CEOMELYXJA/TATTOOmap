@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { makeHourglass } from './hourglass.js?v=1';
-import { mapPetals, petalFinish } from './petal-light.js?v=1';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-10';
+import { mapPetals, petalFinish } from './petal-light.js?v=2';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-11';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { buildInsectSculpture } from './insect-sculptures.js?v=12';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=3';
@@ -18,7 +18,7 @@ import { materialFor } from './art-surfaces.js?v=1';
 import { textureMotif } from './ink-textures.js?v=6';
 import { fireMaterial } from './firelight.js?v=1';
 const tattooFire=fireMaterial(true);
-import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=1';
+import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=2';
 
 // Each stationary body or animated limb stays in one draw.
 const unitBox = softBox();
@@ -45,9 +45,10 @@ class Batch {
     const matrix = new THREE.Matrix4().compose(vector(pos), q, vector(scale));
     const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
     const p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(color);
-    const attr = geo.attributes, ix = geo.index;
+    const attr=geo.attributes,faces=attr.petal?geo.index:null;
+    const ix=faces?null:geo.index;
     const count = ix ? ix.count : attr.position.count;
-    this.spans.push({start:this.positions.length/3,length:count,index:ix,vertices:attr.position.count});
+    this.spans.push({start:this.positions.length/3,length:count,index:ix,faces,vertices:attr.position.count});
     for (let i = 0; i < count; i++) {
       const j = ix ? ix.getX(i) : i;
       p.fromBufferAttribute(attr.position,j).applyMatrix4(matrix);
@@ -661,7 +662,8 @@ function plant(b,code,variant,identitySeed,design={}){
 
 }
 
-const templates = new Map();
+const templates=new Map();
+let templateBytes=0;
 export const supportedModels = Object.freeze((
   'tiger flower symbols gorilla dragon bird turtle face bear heart rose web snake butterfly skull flame blossom lips dog paw pug betta arrows lotus moon geometry tribal lion cub lettering cat sunflower helmet eye raptor cassette insect palm anglerfish sailboat seahorse fish cross owl music greenfigure swordfish moth scales compass hand plane rope forest mechanism jellyfish octopus frog vehicle wings scorpion reaper lioness elk anubis windmill hourglass'
 ).split(' '));
@@ -816,14 +818,11 @@ const compositions = {
   'wix-upload-2026-078': {flower:[-.70,.25,.25,.63]}
 };
 
-export function createMotif(work){
-  const group=new THREE.Group(), animated=[];
-  const seed=hash(String(work.id || work.title));
-  const models=work.models;
-  group.userData.workId=work.id;
-  const framed=work.id==='wix-upload-2026-040';
-  if(!Array.isArray(models)||!models.length) throw new Error('Cette œuvre demande au moins un motif.');
-  models.forEach((code,i)=>{
+const plans=new WeakMap();
+function planFor(work){
+  if(plans.has(work))return plans.get(work);
+  const seed=hash(String(work.id||work.title));
+  const recipes=work.models.map((code,i)=>{
     const variant=variantFor(code,work,seed);
     // Retain work-specific sculptures where the builder uses the artwork's
     // identity; otherwise reuse geometry for smoother navigation.
@@ -831,8 +830,67 @@ export function createMotif(work){
     const identity=String(work.id || work.title)+':'+code+':'+i;
     const identitySeed=individual?hash(identity):0;
     const key=code+':'+variant+(individual?':'+identity:'');
-    if(!templates.has(key)) templates.set(key,makeTemplate(code,variant,identitySeed,work.id));
-    const piece=templates.get(key).clone(), pivot=new THREE.Group();
+    return {code,variant,identitySeed,key,id:work.id};
+  });
+  plans.set(work,recipes);
+  return recipes;
+}
+function templateFor(recipe){
+  const {key,code,variant,identitySeed,id}=recipe;
+  if(templates.has(key))return templates.get(key).root;
+  const root=makeTemplate(code,variant,identitySeed,id);
+  let bytes=0;
+  root.traverse(node=>{
+    const g=node.geometry;
+    if(!g)return;
+    for(const a of Object.values(g.attributes))bytes+=a.array.byteLength;
+    bytes+=g.index?.array.byteLength||0;
+  });
+  templateBytes+=bytes;
+  templates.set(key,{root,bytes});
+  return root;
+}
+
+// Evict only unique, packed geometry whose last active and parked clone is
+// gone. Materials, textures and imported rigs have separate shared owners.
+export function trimTemplates(active,parked,limit,pending){
+  if(templateBytes<=limit)return;
+  const keep=new Set();
+  if(pending)for(const recipe of planFor(pending))keep.add(recipe.key);
+  for(const pool of [active,parked])for(const group of pool.values()){
+    for(const key of group.userData.recipeKeys)keep.add(key);
+  }
+  for(const [key,{root,bytes}] of templates){
+    if(keep.has(key)||key.startsWith('hourglass:'))continue;
+    root.traverse(node=>node.geometry?.dispose());
+    templates.delete(key);
+    templateBytes-=bytes;
+    if(templateBytes<=limit)break;
+  }
+}
+
+// Prepare no more than one missing sculpture per turn. A direct visit can
+// always finish the same recipe synchronously for immediate inspection.
+export function prepareMotif(work){
+  for(const recipe of planFor(work)){
+    if(templates.has(recipe.key))continue;
+    templateFor(recipe);
+    return false;
+  }
+  return true;
+}
+
+export function createMotif(work){
+  const group=new THREE.Group(), animated=[];
+  const seed=hash(String(work.id || work.title));
+  const models=work.models;
+  group.userData.workId=work.id;
+  const framed=work.id==='wix-upload-2026-040';
+  if(!Array.isArray(models)||!models.length) throw new Error('Cette œuvre demande au moins un motif.');
+  const recipes=planFor(work);
+  group.userData.recipeKeys=recipes.map(recipe=>recipe.key);
+  models.forEach((code,i)=>{
+    const piece=templateFor(recipes[i]).clone(),pivot=new THREE.Group();
     pivot.add(piece); group.add(pivot);
     textureMotif(code,pivot,piece);
     if(i>0){
