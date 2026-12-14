@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { arrangeRoses } from './rose-ornaments.js?v=1';
 const touchDetail=typeof globalThis.matchMedia==='function' && globalThis.matchMedia('(pointer: coarse)').matches;
 
 // Keep one continuous shell per petal. Coordinates follow its fold from base to rim.
@@ -105,11 +106,12 @@ function makeRosePetal(variation) {
     const width=Math.pow(Math.sin(t*Math.PI*.5),.70);
     const curl=.68+.043*Math.sin(phase+u*2);
     const rim=Math.pow(Math.max(0,(t-curl)/(1-curl)),2);
-    const edge=Math.abs(u), flare=1+.12*rim;
-    const x=u*width*flare+.018*Math.sin(phase+t*4)*Math.sin(Math.PI*t);
-    const y=t-.14*edge*edge*Math.pow(t,3)+rim*(.018*Math.sin(phase+u*6)-.040*rim);
+    const edge=Math.abs(u), flare=1+.07*rim;
+    const sway=.064*Math.sin(phase+3.5*u)*rim+.17*t*t;
+    const x=u*width*flare+.018*Math.sin(phase+t*4)*Math.sin(Math.PI*t)+sway;
+    const y=t-.222*edge*edge*Math.pow(t,3)+rim*(.049*Math.sin(phase+u*5)-.050*rim);
     const lip=.036*edge**4*width*(.6+.4*Math.sin(phase+t*6));
-    const twist=.048*u*width*Math.sin(phase+t*2.1);
+    const twist=.055*u*width*Math.sin(phase+t*2.1)+.052*u*t;
     const z=.09*Math.sin(Math.PI*t)+.10*t*t+.065*(1-u*u)*Math.sin(Math.PI*t)
       -(.18+.025*Math.cos(phase))*rim+.020*rim*Math.sin(u*7+phase)+lip+twist
       +.005*Math.cos(u*15+phase)*Math.sin(Math.PI*t)*(1-u*u)+(back?-.012:.012)*width*(1-.7*rim)*(1-.55*edge**4);
@@ -133,6 +135,7 @@ function makeRosePetal(variation) {
     const a=rows*(cols+1)+col;indices.push(a,a+1,a+layer,a+1,a+layer+1,a+layer);
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.userData.rose=true;
   g.setIndex(indices);g.computeVertexNormals();return petalCoordinates(g,rows,cols);
 }
 const rosePetals=Array.from({length:4},(_,v)=>makeRosePetal(v));
@@ -155,7 +158,15 @@ function shadedPetal(b,geometry,origin,size,rotation,base,tip,shift) {
     const vein=Math.exp(-u*u*26)*Math.sin(Math.PI*t)*.062;
     const edge=.13*t**6+.076*u**4*t;
     const blend=THREE.MathUtils.clamp(.035+t*.36+shift+.029*Math.sin(u*12+t*7)+vein+edge,0,.84);
-    shade.copy(a).lerp(c,blend).multiplyScalar(.64+.36*Math.sqrt(t)+edge*.57);
+    if(geometry.userData.rose){
+      // Shadow collects beneath the rolled edge. A thin, brighter rim
+      // traces the silhouette even on a dark, monochrome rose.
+      const curl=.5+.5*Math.sin(3.4*u+shift*16);
+      const band=.051*Math.sin(9*t+2*u)+.037*vein;
+      const light=.27+.49*t+.17*curl+.071*u;
+      const pigment=.025+.227*t*t+.16*t**6+shift*.58+band+.145*edge;
+      shade.copy(a).lerp(c,THREE.MathUtils.clamp(pigment,.018,.72)).multiplyScalar(light);
+    }else shade.copy(a).lerp(c,blend).multiplyScalar(.64+.36*Math.sqrt(t)+edge*.57);
     const j=first+i*3;
     b.colors[j]=shade.r;b.colors[j+1]=shade.g;b.colors[j+2]=shade.b;
   }
@@ -196,7 +207,7 @@ function leaf(b,start,end,width,color) {
 // centre and an open rim.  All petals are 3D shells in the same flower batch.
 function roseBlossom(b,x,y,z,scale,shape,rand) {
   const base=shape.hue || '#b74455', tip=shape.tip || '#e48991';
-  const turn=(rand()-.5)*.48;
+  const turn=(shape.twist||0)+(rand()-.5)*.48,cup=shape.cup??1;
   // Small curved sepals support the flower from behind rather than leaving
   // the petals suspended above the stalk.
   const sepal=shape.blackwork?'#777a74':'#607d54';
@@ -210,7 +221,8 @@ function roseBlossom(b,x,y,z,scale,shape,rand) {
     {count:7,length:.43,width:.25,offset:.018,depth:.10},
     {count:6,length:.32,width:.20,offset:.012,depth:.18},
     {count:5,length:.225,width:.155,offset:.004,depth:.245},
-    {count:3,length:.145,width:.103,offset:0,depth:.305}
+    {count:3,length:.145,width:.103,offset:0,depth:.305},
+    {count:2,length:.088,width:.082,offset:.009,depth:.335}
   ];
   const countOffset=shape.petals?Math.max(-1,Math.min(1,Math.round((shape.petals-10)/3))):0;
   layers.forEach((layer,li)=>{
@@ -218,11 +230,11 @@ function roseBlossom(b,x,y,z,scale,shape,rand) {
     for(let i=0;i<count;i++){
       const angle=turn+li*.62+i*Math.PI*2/count+(rand()-.5)*.13;
       const origin=[x+Math.sin(angle)*layer.offset*scale,
-        y+Math.cos(angle)*layer.offset*scale,z+layer.depth*scale];
+        y+Math.cos(angle)*layer.offset*scale,z+layer.depth*scale*cup];
       const widths=layer.width*(.92+rand()*.16),length=layer.length*(.92+rand()*.16);
-      const sizes=[widths*scale,length*scale,scale*(.91+rand()*.12)];
+      const sizes=[widths*scale,length*scale,scale*(.88+rand()*.14)*cup*(1-.084*li)];
       // Slight rotation about X cups the outer petals backwards in depth.
-      const rotation=[(li<2?-.17:-.06)+(rand()-.5)*.07,0,-angle];
+      const rotation=[(li<2?-.13:.04)+(rand()-.5)*.148,-.065*(cup-1)-.046*li,-angle];
       const petals=rosePetals[Math.floor(rand()*rosePetals.length)];
       const shift=(rand()-.5)*.08;
       shadedPetal(b,petals,origin,sizes,rotation,base,tip,li*.022+shift);
@@ -310,6 +322,11 @@ export function buildDetailedPlant(b,code,variant,identitySeed,design={}) {
   // Preserve explicit photo-based petal counts; unspecified flowers acquire a
   // repeatable silhouette of their own instead of sharing one seven-petal head.
   if(code==='flower' && !palette.petals) palette.petals=5+Math.floor(rand()*4);
+  if(code==='rose'&&design.arrangement){
+    const flower=(x,y,z,s,form)=>roseBlossom(b,x,y,z,s,{...palette,...form},rand);
+    const blade=(a,c,w,hue)=>leaf(b,a,c,w,hue);
+    if(arrangeRoses(b,design.arrangement,flower,blade))return true;
+  }
   const tint=palette.hue || (variant==='plum'?'#955e82':'#cf99ab');
   if(code==='palm'){
     b.path([[0,0,0],[.09,.88,.03],[-.07,1.65,0],[.08,2.37,0]],.12,'#806347');

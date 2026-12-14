@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reachingHands } from './reaching-hands.js?v=1';
 import { addOrganicPortrait, addSculptedFace } from './portrait-detail.js?v=organic-12';
 import { smile as smileRelief, expression, beardLocks, navigator, calavera, sleeve } from './portrait-relief.js?v=1';
 import { sculptHeart, sculptLips, sculptPlaneWings } from './sculptural-forms.js?v=volume-4';
@@ -1301,6 +1302,7 @@ const sculptures = {
     b.path([[-.22,.15,0],[0,.22,.03],[.22,.15,0]],.028,metal);
   },
   hand(b,identitySeed,workId){
+    if(workId==='wix-upload-2025-008')return reachingHands(b);
     // Connected implicit skin: palm, tapered wrist, five tapered digits and
     // thumb pad blend into one surface rather than stacked cylinders.
     const forms=[
@@ -1348,11 +1350,7 @@ const sculptures = {
       b.path([at([-.20,.69,.110]),at([-.10,.62,.12]),at([.05,.63,.12]),at([.18,.70,.105])],scale*.007,crease);
       b.path([at([-.18,.84,.10]),at([-.03,.79,.12]),at([.17,.83,.10])],scale*.006,crease);
     }
-    if(workId==='wix-upload-2025-008') {
-      // The source tattoo depicts two hands reaching towards one another.
-      addHand(-.24,.12,0,.68,-.25);
-      addHand(.30,1.89,0,.68,Math.PI-.25);
-    } else addHand(0,.18,0,1,0);
+    addHand(0,.18,0,1,0);
   },
   plane(b){
     const metal='#a9b6b5',dark='#556361';

@@ -156,7 +156,8 @@ const reviewed2024 = [
     "category": "Floral",
     "description": "Rose sur la main : photographie de tatouage téléversée en 2024.",
     "models": [
-      "rose"
+      "rose",
+      "butterfly"
     ],
     "uploadYear": 2024,
     "confirmedPublicGallery": false

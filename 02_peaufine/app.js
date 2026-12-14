@@ -10,10 +10,10 @@ import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow,
 import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-3';
-import { worldWorks } from '../assets/world-catalog.js?v=2024-4';
-import { animateMotif } from './motifs.js?v=organic-detail-104';
-import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-11';
-import { createArtworkStream } from './artwork-stream.js?v=5';
+import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
+import { animateMotif } from './motifs.js?v=organic-detail-106';
+import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-12';
+import { createArtworkStream } from './artwork-stream.js?v=6';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
