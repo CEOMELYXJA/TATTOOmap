@@ -164,12 +164,11 @@ const reviewed2024 = [
   {
     "id": "wix-upload-2024-016",
     "mediaId": "12a55f_cc844918b843473ea8db6f65c7c40b2a~mv2.jpg",
-    "title": "Composition avec crâne et engrenage",
+    "title": "Sablier brisé et galaxie",
     "category": "Fantastique",
-    "description": "Composition avec crâne et engrenage : photographie de tatouage téléversée en 2024.",
+    "description": "Du sablier brisé s’échappe une spirale de poussière d’étoiles, entourée d’éclats de verre et de constellations sur un ciel coloré.",
     "models": [
-      "skull",
-      "mechanism"
+      "hourglass"
     ],
     "uploadYear": 2024,
     "confirmedPublicGallery": false

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
+import { makeHourglass } from './hourglass.js?v=1';
 import { mapPetals, petalFinish } from './petal-light.js?v=1';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-10';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
@@ -662,9 +663,10 @@ function plant(b,code,variant,identitySeed,design={}){
 
 const templates = new Map();
 export const supportedModels = Object.freeze((
-  'tiger flower symbols gorilla dragon bird turtle face bear heart rose web snake butterfly skull flame blossom lips dog paw pug betta arrows lotus moon geometry tribal lion cub lettering cat sunflower helmet eye raptor cassette insect palm anglerfish sailboat seahorse fish cross owl music greenfigure swordfish moth scales compass hand plane rope forest mechanism jellyfish octopus frog vehicle wings scorpion reaper lioness elk anubis windmill'
+  'tiger flower symbols gorilla dragon bird turtle face bear heart rose web snake butterfly skull flame blossom lips dog paw pug betta arrows lotus moon geometry tribal lion cub lettering cat sunflower helmet eye raptor cassette insect palm anglerfish sailboat seahorse fish cross owl music greenfigure swordfish moth scales compass hand plane rope forest mechanism jellyfish octopus frog vehicle wings scorpion reaper lioness elk anubis windmill hourglass'
 ).split(' '));
 function makeTemplate(code,variant,identitySeed,workId) {
+  if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
   const floralDesign=floralPhotoDesigns[workId]?.[code] || {};
   const root=new THREE.Group(), body=new Batch(code==='flame'?tattooFire:materialFor(code)), parts=[];
   function part(motion,side,pos){
@@ -887,6 +889,7 @@ export function animateMotif(group,time,visitorPosition){
         break;
       }
       case 'animal-body': { let pivot=obj;while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;obj.position.y=-.29*(pivot.userData.locomotion?.rest ?? animalRest(p.code,time,p.restPhase));break; }
+      case 'falling-sand': obj.material.uniforms.time.value=time; break;
       case 'fish-body': obj.position.x=.12*Math.sin(t*1.1); obj.position.y=.07*Math.sin(t*1.5); break;
       case 'wing': obj.rotation.z=p.side*Math.sin(t*2.65)*.32; break;
       case 'flutter': obj.rotation.y=p.side*(.38+.42*Math.sin(t*(5.8+proximity*2))); break;
