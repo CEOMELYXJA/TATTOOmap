@@ -13,7 +13,9 @@ assign('veins','rose flower blossom palm sunflower lotus forest');
 assign('nacre','seahorse fish betta swordfish anglerfish dragon snake turtle jellyfish');
 assign('ivory','skull reaper');
 assign('chased','compass mechanism scales helmet vehicle plane cassette');
+assign('suede','hand face lips eye greenfigure octopus frog');
 assign('silk','insect butterfly moth scorpion heart');
+assign('linen','sailboat rope windmill web');
 
 const maps=new Map();
 const patterns={
@@ -30,7 +32,9 @@ const patterns={
     return .38*seam-.28*Math.exp(-seam*seam*480)+.31*n(u,v,34,34)+.06;
   },
   chased:(u,v,n)=>.48*n(u,v,52,8)+.16*Math.sin(2*Math.PI*(36*u+.18*Math.sin(8*Math.PI*v)))+.18*n(u,v,33,27),
+  suede:(u,v,n)=>.51*n(u,v,46,43)+.30*n(u,v,26,22)-.34*Math.max(0,n(u,v,32,27))**2,
   silk:(u,v,n)=>.21*Math.sin(2*Math.PI*(u*18+v*5)+1.4*Math.sin(v*6*Math.PI))+.38*n(u,v,44,14),
+  linen:(u,v,n)=>.16*Math.sin(2*Math.PI*24*u)*Math.cos(2*Math.PI*22*v)+.24*n(u,v,41,7)+.26*n(u,v,6,41),
   stipple:(u,v,n)=>.58*n(u,v,50,50)+.24*n(u,v,10,10)-.24*Math.max(0,n(u,v,25,25))**2
 };
 function hash(x,y) {
