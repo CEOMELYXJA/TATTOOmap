@@ -95,7 +95,7 @@ export class GroveVisibility {
   update(camera) {
     camera.updateMatrixWorld();
     this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-    if(this.matrix.equals(this.lastView))return;
+    if(this.matrix.equals(this.lastView))return false;
     this.lastView.copy(this.matrix);
     this.view.setFromProjectionMatrix(this.matrix);
     for(const {mesh,cells,transforms,colors} of this.groups){
@@ -119,6 +119,7 @@ export class GroveVisibility {
       upload(mesh.instanceMatrix,cursor*16);
       if(colors)upload(mesh.instanceColor,cursor*3);
     }
+    return true;
   }
 }
 function upload(attribute,length) {
