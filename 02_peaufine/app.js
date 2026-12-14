@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-1';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-3';
-import { createMotif, animateMotif } from './motifs.js?v=organic-detail-64';
-import { animalRoamPose, animalMotionSeed } from './animal-behaviors.js?v=animals-9';
+import { createMotif, animateMotif } from './motifs.js?v=organic-detail-65';
+import { animalRoamPose, animalMotionSeed } from './animal-behaviors.js?v=animals-10';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=animals-5';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=5';
 import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=5';
@@ -478,7 +478,7 @@ function makeFireflies(){const particles=260;const p=new Float32Array(particles*
 const botanical = new Set(['rose', 'flower', 'flowers', 'blossom', 'blossomBranch', 'floweringBranch', 'lotus', 'sunflower', 'palm', 'branch', 'redRose']);
 const aquatic = new Set(['fish', 'betta', 'anglerfish', 'seahorse', 'swordfish']);
 const wild = new Set(['tiger', 'lion', 'gorilla', 'cat', 'dog', 'pug', 'bear', 'cub', 'teddy', 'bird', 'raptor', 'eagle', 'owl', 'butterfly', 'moth', 'snake', 'turtle']);
-const facesPositiveX = new Set(['tiger', 'lion', 'cat', 'dog', 'pug', 'gorilla', 'bear', 'snake', 'turtle']);
+const facesPositiveX = new Set(['tiger', 'lion', 'cat', 'dog', 'pug', 'gorilla', 'snake', 'turtle']);
 
 function habitat(work) {
   const primary = work.models[0];
@@ -533,7 +533,7 @@ function refreshMotifs(preferredIndex = null) {
     let distance = Math.hypot(point.x - camX, point.z - camZ);
     const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
     for(let i=0;i<work.models.length;i++) {
-      const pose=animalRoamPose(work.models[i],point.x,point.z,i,seed,prefersReducedMotion.matches?0:clock.elapsedTime);
+      const pose=animalRoamPose(work.models[i],point.x,point.z,i,seed,prefersReducedMotion.matches?0:clock.elapsedTime,work.id);
       if(pose)distance=Math.min(distance,Math.hypot(pose.x-camX,pose.z-camZ));
     }
     const current = activeMotifs.get(point.index);
@@ -626,7 +626,7 @@ function visitMotif(point) {
   const angle = Math.atan2(point.z - biome.z, point.x - biome.x);
   const approach = point.campfire ? 1 : -1;
   const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
-  const pose=animalRoamPose(work.models[0],point.x,point.z,0,seed,prefersReducedMotion.matches?0:clock.elapsedTime);
+  const pose=animalRoamPose(work.models[0],point.x,point.z,0,seed,prefersReducedMotion.matches?0:clock.elapsedTime,work.id);
   camX = (pose?.x ?? point.x) + Math.cos(angle) * 6.5 * approach;
   camZ = (pose?.z ?? point.z) + Math.sin(angle) * 6.5 * approach;
   refreshMotifs(point.index);

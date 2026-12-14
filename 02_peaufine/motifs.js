@@ -6,101 +6,17 @@ import { buildInsectSculpture } from './insect-sculptures.js?v=12';
 import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=3';
 import { buildSculpture } from './sculptures.js?v=organic-32';
 import { build2024 } from './motifs-2024.js?v=organic-25';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-9';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-10';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
-} from './prototype-details.js?v=organic-23';
+} from './prototype-details.js?v=organic-24';
 
-// Each stationary body or animated limb is one draw, including all of its colours.
-// Recipes are baked once, then the geometry is shared between encounters.
-// Shared physically based finishes preserve batching, but let organic surfaces,
-// petals and crafted objects respond differently to the existing light.
-// Shared periodic microrelief and roughness maps: no large texture per object.
-function surfaceMaps(kind) {
-  const size=64, heights=new Float32Array(size*size), normal=new Uint8Array(size*size*4), rough=new Uint8Array(size*size*4);
-  // Periodic, smoothly blended noise keeps the maps tileable while breaking
-  // the repeating stripes that made skin, petals and crafted details flat.
-  const hash=(x,y)=>{let n=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;
-    n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};
-  const noise=(x,y,nx,ny)=>{
-    const px=x/size*nx,py=y/size*ny,ix=Math.floor(px),iy=Math.floor(py);
-    let fx=px-ix,fy=py-iy;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
-    const sample=(a,b)=>hash((a+nx)%nx,(b+ny)%ny);
-    const a=THREE.MathUtils.lerp(sample(ix,iy),sample(ix+1,iy),fx);
-    const b=THREE.MathUtils.lerp(sample(ix,iy+1),sample(ix+1,iy+1),fx);
-    return THREE.MathUtils.lerp(a,b,fy)-.5;
-  };
-  for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
-    const u=x*Math.PI*2/size,v=y*Math.PI*2/size;
-    const broad=noise(x,y,4,4),fine=noise(x,y,16,16),detail=noise(x,y,24,24);
-    // Directional detail is gentle and follows the body or petal UVs; the
-    // coarser irregular pattern stays subtle on small sculptures.
-    const primary=kind==='animal' ? Math.sin(u*5+v*13+broad*1.4)*.055 :
-      kind==='petal' ? Math.sin(u*10+Math.sin(v*2)+broad)*.045 : Math.sin(u*7)*Math.sin(v*9)*.035;
-    heights[y*size+x]=Math.max(0,Math.min(1,.5+primary+broad*.17+fine*.09+detail*.035));
-  }
-  const sample=(x,y)=>heights[((y+size)%size)*size+(x+size)%size];
-  for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
-    const i=(y*size+x)*4, dx=(sample(x+1,y)-sample(x-1,y))*.75,dy=(sample(x,y+1)-sample(x,y-1))*.75;
-    const n=new THREE.Vector3(-dx,-dy,1).normalize();
-    normal[i]=Math.round((n.x*.5+.5)*255);normal[i+1]=Math.round((n.y*.5+.5)*255);normal[i+2]=Math.round((n.z*.5+.5)*255);normal[i+3]=255;
-    const value=Math.max(0,Math.min(255,Math.round(185+sample(x,y)*55)));
-    rough[i]=rough[i+1]=rough[i+2]=value;rough[i+3]=255;
-  }
-  const create=data=>{const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;return texture;};
-  return {normal:create(normal),roughness:create(rough)};
-}
-const detailMaps={animal:surfaceMaps('animal'),petal:surfaceMaps('petal'),crafted:surfaceMaps('crafted')};
-function surfaceMaterial(roughness, sheen, clearcoat, grain, kind) {
-  const mat = new THREE.MeshPhysicalMaterial({
-    vertexColors: true, roughness, metalness: 0, flatShading: false,
-    sheen, sheenRoughness: .75, sheenColor: 0xd3c7b4,
-    clearcoat, clearcoatRoughness: .55, side: THREE.DoubleSide
-  });
-  mat.normalMap=detailMaps[kind].normal;
-  mat.roughnessMap=detailMaps[kind].roughness;
-  mat.normalScale.set(.22,.22);
-  // A very fine, local-space colour variation avoids large perfectly uniform
-  // plastic-looking areas without loading textures per tattoo or adding draws.
-  mat.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurfacePosition;');
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurfacePosition = position;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurfacePosition;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float surfaceGrain = sin(vSurfacePosition.x * 91.0 + sin(vSurfacePosition.y * 63.0)) * sin(vSurfacePosition.z * 83.0 + vSurfacePosition.y * 37.0);
-      diffuseColor.rgb *= 1.0 + surfaceGrain * ${grain.toFixed(3)};`);
-  };
-  mat.customProgramCacheKey = () => 'tattoo-surface-' + grain;
-  return mat;
-}
-const animalSurface = surfaceMaterial(.82, .22, .02, .025, 'animal');
-const petalSurface = surfaceMaterial(.62, .30, .04, .018, 'petal');
-const craftedSurface = surfaceMaterial(.68, .08, .08, .015, 'crafted');
-// Metallic artwork keeps the same baked tattoo colours but catches the
-// existing directional light with a softer, less plastic specular response.
-const metalSurface = surfaceMaterial(.48, .03, .14, .018, 'crafted');
-metalSurface.metalness=.32;
-const animalCodes = new Set('tiger lion cub cat dog pug gorilla bear bird owl raptor dragon butterfly moth insect seahorse fish betta anglerfish swordfish snake turtle jellyfish octopus frog scorpion lioness elk anubis'.split(' '));
-const botanicalCodes = new Set('rose flower blossom palm sunflower lotus forest windmill'.split(' '));
-const metallicCodes = new Set(['compass','mechanism','scales']);
-const materialFor = code => animalCodes.has(code) ? animalSurface : botanicalCodes.has(code) ? petalSurface : metallicCodes.has(code) ? metalSurface : craftedSurface;
-const unitSphere = new THREE.SphereGeometry(1, 20, 14);
-// A gently rounded shared box is useful for teeth, stones and manufactured
-// details. It keeps the existing size and rotations without hard block corners.
-const unitBox = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2);
-{
-  const p=unitBox.attributes.position, n=unitBox.attributes.normal;
-  const v=new THREE.Vector3(), inner=new THREE.Vector3(), direction=new THREE.Vector3();
-  for(let i=0;i<p.count;i++) {
-    v.fromBufferAttribute(p,i);
-    inner.set(THREE.MathUtils.clamp(v.x,-.42,.42),THREE.MathUtils.clamp(v.y,-.42,.42),THREE.MathUtils.clamp(v.z,-.42,.42));
-    direction.copy(v).sub(inner).normalize();
-    v.copy(inner).addScaledVector(direction,.08);
-    p.setXYZ(i,v.x,v.y,v.z);n.setXYZ(i,direction.x,direction.y,direction.z);
-  }
-  p.needsUpdate=true;n.needsUpdate=true;
-}
+import { materialFor } from './art-surfaces.js?v=1';
+import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=1';
+
+// Each stationary body or animated limb stays in one draw.
+const unitBox = softBox();
 const identity = [0, 0, 0];
 const vector = a => new THREE.Vector3(...a);
 const ink = '#24232b', ivory = '#fff0ce', amber = '#e3af55';
@@ -118,7 +34,7 @@ function sharedShape(key, create) {
 }
 
 class Batch {
-  constructor(material = craftedSurface) { this.positions = []; this.normals = []; this.colors = []; this.material = material; }
+  constructor(material) { this.spans = []; this.positions = []; this.normals = []; this.colors = []; this.material = material; }
   add(geo, pos, scale, color, rotation = identity, orientation) {
     const q = orientation || new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation));
     const matrix = new THREE.Matrix4().compose(vector(pos), q, vector(scale));
@@ -126,6 +42,7 @@ class Batch {
     const p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(color);
     const attr = geo.attributes, ix = geo.index;
     const count = ix ? ix.count : attr.position.count;
+    this.spans.push({start:this.positions.length/3,length:count,index:ix,vertices:attr.position.count});
     for (let i = 0; i < count; i++) {
       const j = ix ? ix.getX(i) : i;
       p.fromBufferAttribute(attr.position,j).applyMatrix4(matrix);
@@ -134,47 +51,36 @@ class Batch {
       this.colors.push(c.r,c.g,c.b);
     }
   }
-  ball(pos, radii, color, rotation) { this.add(unitSphere,pos,radii,color,rotation); }
+  ball(pos, radii, color, rotation) { this.add(roundForm(radii),pos,radii,color,rotation); }
   box(pos, size, color, rotation) { this.add(unitBox,pos,size,color,rotation); }
   rod(a, b, base, tip, color) {
     const dir = vector(b).sub(vector(a)), length = dir.length();
     if (length < .00001) return;
     const orient = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
     const key = `r:${tip.toFixed(4)}:${base.toFixed(4)}:${length.toFixed(4)}`;
-    const g = sharedShape(key,()=>new THREE.CylinderGeometry(tip,base,length,10));
+    const g = sharedShape(key,()=>roundedStem(base,tip,length));
     this.add(g,vector(a).lerp(vector(b),.5).toArray(),[1,1,1],color,identity,orient);
   }
   path(points, radius, color) {
-    const line = new THREE.CatmullRomCurve3(points.map(vector));
-    this.add(new THREE.TubeGeometry(line,Math.max(6,points.length*3),radius,6),identity,[1,1,1],color);
+    this.add(stroke(points,radius),identity,[1,1,1],color);
   }
   poly(points, depth, pos, color, rotation) {
     const bevel = Math.min(.025, Math.max(.002, depth*.12));
     const key = `p:${depth}:`+points.map(([x,y])=>`${x},${y}`).join(';');
     const geo = sharedShape(key,()=>{
       const shape = new THREE.Shape(points.map(([x,y])=>new THREE.Vector2(x,y)));
-      return new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:bevel,bevelThickness:bevel,bevelSegments:1,curveSegments:5});
+      return new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3,curveSegments:10});
     });
     this.add(geo,pos,[1,1,1],color,rotation);
   }
   ring(pos,radius,tube,color,rotation) {
-    this.add(new THREE.TorusGeometry(radius,tube,8,36),pos,[1,1,1],color,rotation);
+    const key='ring:'+radius+':'+tube;
+    const ring=sharedShape(key,()=>new THREE.TorusGeometry(radius,tube,tube<.02?10:16,radius<.18?36:72));
+    this.add(ring,pos,[1,1,1],color,rotation);
   }
   mesh() {
     if (!this.positions.length) return null;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
-    g.setAttribute('normal',new THREE.Float32BufferAttribute(this.normals,3));
-    g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    // Stable object-space coordinates keep procedural microdetails on the 3D surface.
-    const uv=new Float32Array(this.positions.length/3*2);
-    for(let i=0,j=0;i<this.positions.length;i+=3,j+=2){
-      uv[j]=this.positions[i]*.38+this.positions[i+2]*.21;
-      uv[j+1]=this.positions[i+1]*.38+this.positions[i+2]*.17;
-    }
-    g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-    g.computeBoundingSphere();
-    return new THREE.Mesh(g,this.material);
+    return new THREE.Mesh(packGeometry(this),this.material);
   }
 }
 
@@ -796,7 +702,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
       if(!supportedModels.includes(code)) throw new Error('Motif 3D inconnu : '+code);
       if (!build2024(code,body,workId) && !buildSculpture(code,body,identitySeed,workId)) throw new Error('Motif sans représentation : '+code);
   }
-  addSculpturalDetails(body,code,variant,identitySeed);
+  // The open rainbow has no solid surface to carry the generic heart glint.
+  if (code!=='heart' || variant!=='rainbow') addSculpturalDetails(body,code,variant,identitySeed);
   if(code!=='face') enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
@@ -902,6 +809,8 @@ export function createMotif(work){
   const group=new THREE.Group(), animated=[];
   const seed=hash(String(work.id || work.title));
   const models=work.models;
+  group.userData.workId=work.id;
+  const framed=work.id==='wix-upload-2026-040';
   if(!Array.isArray(models)||!models.length) throw new Error('Cette œuvre demande au moins un motif.');
   models.forEach((code,i)=>{
     const variant=variantFor(code,work,seed);
@@ -926,10 +835,10 @@ export function createMotif(work){
     const hover=pivot.position.y;
     pivot.userData.animalCode=code;
     pivot.userData.animalBase={x:pivot.position.x,y:pivot.position.y,z:pivot.position.z};
-    const yaw=.2*(i%2?-1:1);
+    const yaw=framed?0:.2*(i%2?-1:1);
     pivot.rotation.y=yaw;
-    const motion=flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
-    animated.push({object:pivot,motion,baseY:hover,baseYaw:yaw,phase:(seed%997)*.016+i});
+    const motion=framed?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
+    animated.push({object:pivot,motion,baseY:hover,baseYaw:yaw,phase:(seed%997)*.016+(framed?0:i)});
     for(const mesh of piece.children){
       if(mesh.userData.motion) animated.push({object:mesh,motion:mesh.userData.motion,side:mesh.userData.side,phase:(seed%997)*.016+i,restPhase:(seed%997)*.016+i*1.7,code,baseY:mesh.position.y});
     }
@@ -946,7 +855,7 @@ export function createMotif(work){
   }
   const primaryBounds=new THREE.Box3().setFromObject(group.children[0]);
   group.userData.motionSeed=(seed%997)*.016;
-  group.userData.focusHeight=primaryBounds.getCenter(new THREE.Vector3()).y;
+  group.userData.focusHeight=primaryBounds.getCenter(new THREE.Vector3()).y-(framed?group.children[0].position.y:0);
   group.userData.animatedParts=animated;
   return group;
 }
@@ -976,6 +885,11 @@ export function animateMotif(group,time,visitorPosition){
       case 'sway': obj.rotation.z=(.036+proximity*.055)*Math.sin(t*1.4); break;
       case 'breathe': obj.rotation.y=p.baseYaw+(.057+proximity*.08)*Math.sin(t*.86); obj.rotation.z=.008*Math.sin(t*1.85); break;
       case 'swim': obj.rotation.y=p.baseYaw+.048*Math.sin(t*1.18); break;
+      case 'framed':
+        obj.position.y=p.baseY+.04*Math.sin(t*1.13);
+        obj.rotation.y=(.045+proximity*.055)*Math.sin(t*.81);
+        obj.rotation.z=.008*Math.sin(t*1.85);
+        break;
       case 'suspend':
         obj.position.y=p.baseY+.04+.04*Math.sin(t*1.13);
         obj.rotation.y=p.baseYaw+(.035+proximity*.09)*Math.sin(t*.81);

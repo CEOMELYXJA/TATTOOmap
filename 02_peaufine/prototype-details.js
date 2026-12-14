@@ -34,19 +34,23 @@ const bearNoseHeartShape=bearNoseHeart();
 // A single rounded surface follows the lifted arm from its shoulder to the
 // paw. Building a small continuous tube is lighter than overlapping spheres.
 function bearRaisedArm(b,side,colour) {
-  const curve=new THREE.CatmullRomCurve3([
-    new THREE.Vector3(side*.34,.72,.01),new THREE.Vector3(side*.41,.87,.05),
-    new THREE.Vector3(side*.43,1.02,.12),new THREE.Vector3(side*.30,1.10,.22)
-  ]),steps=28,sides=14,frames=curve.computeFrenetFrames(steps,false),p=[],idx=[];
+  // Roll a continuous oval from the shoulder towards the cheek. A gentle
+  // bend keeps the inner elbow from folding through itself at the wrist.
+  const curve=new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(side*.29,.69,0),new THREE.Vector3(side*.55,1.00,.13),
+    new THREE.Vector3(side*.19,1.11,.365));
+  const steps=30,sides=22,frames=curve.computeFrenetFrames(steps,false),p=[],idx=[];
   for(let i=0;i<=steps;i++){
-    const t=i/steps,at=curve.getPointAt(t),end=t>.83?Math.sqrt((1-t)/.17):1;
-    const radius=(.125+.065*Math.sin(Math.PI*t))*end;
-    for(let j=0;j<=sides;j++){
+    const angle=Math.PI*i/steps,t=.5-.5*Math.cos(angle),at=curve.getPointAt(t);
+    const radius=.158*Math.sin(angle)*(1+.22*t);
+    for(let j=0;j<sides;j++){
       const a=j*Math.PI*2/sides,normal=frames.normals[i],binormal=frames.binormals[i];
-      p.push(at.x+radius*(normal.x*Math.cos(a)+binormal.x*Math.sin(a)),
-        at.y+radius*(normal.y*Math.cos(a)+binormal.y*Math.sin(a)),
-        at.z+radius*(normal.z*Math.cos(a)+binormal.z*Math.sin(a)));
-      if(i<steps&&j<sides){const k=i*(sides+1)+j;idx.push(k,k+sides+1,k+1,k+1,k+sides+1,k+sides+2);}
+      const point=at.clone().addScaledVector(normal,radius*Math.cos(a)).addScaledVector(binormal,radius*Math.sin(a));
+      p.push(point.x,point.y,point.z);
+      if(i<steps){
+        const k=i*sides+j,m=i*sides+(j+1)%sides;
+        idx.push(k,m,k+sides,m,m+sides,k+sides);
+      }
     }
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
@@ -80,8 +84,8 @@ export function littleBear(b) {
   b.ball([0,1.25,.37],[.064,.047,.037],pink);
   b.add(bearNoseHeartShape,[0,1.25,.407],[1,1,1],'#9c555c');
   // Short sculpted tufts echo the crown of hair in the reference image.
-  for(const [x,h] of [[-.075,.11],[0,.14],[.075,.10]]) {
-    b.path([[x,1.62,.06],[x+.022,1.69,.075],[x+.055,1.69+h*.45,.07]],.014,'#bd804a');
+  for(const [x,h] of [[-.064,.070],[0,.087],[.056,.056]]) {
+    b.rod([x,1.637,.064],[x+.065,1.655+h,.086],.054,.005,peach);
   }
   // A small raised sun on the belly echoes the character's photographed
   // emblem. The colored dots stay present as three separate stitched accents.
