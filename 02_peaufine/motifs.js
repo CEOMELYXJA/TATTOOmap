@@ -9,7 +9,8 @@ import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { buildInsectSculpture } from './insect-sculptures.js?v=13';
 import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=2';
-import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=4';
+import { addTurtleShellAndFlippers } from './marine-sculpture.js?v=4';
+import { buildMarineFish, towline } from './marine-relief.js?v=1';
 import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-25';
@@ -466,41 +467,7 @@ function fish(ground,part,code,variant){
     buildVeilBetta(part('veil-betta',1,[0,0,0]));
     return;
   }
-  const b=part('fish-body',1,[0,0,0]);
-  const deep=code==='anglerfish', betta=code==='betta', sword=code==='swordfish';
-  const body=deep?'#545868':betta?'#60899b':sword?'#60818d':'#629c97';
-  const fin=deep?'#a59080':betta?'#c77ba1':'#789baf', y=.85;
-  if (code==='seahorse'){
-    addOrganicBody('seahorse',variant,b);
-    markSurface(b,'scales');
-    b.rod([.39,1.49,0],[.60,1.37,0],.094,.061,'#aa9992');
-    b.ball([.25,1.56,.13],[.039,.04,.02],ink);
-    b.path([[0,.63,0],[-.18,.42,0],[-.43,.42,0],[-.47,.56,0],[-.37,.62,0],[-.31,.56,0]],.07,'#aa9992');
-    for(let j=0;j<5;j++) b.rod([-.13,1.28-j*.12,0],[-.29,1.31-j*.12,0],.048,.009,'#615358');
-    return;
-  }
-  addOrganicBody(code,variant,b);
-  markSurface(b,'scales');
-  for(const s of [-1,1]){
-    b.ball([.47,y+.105,s*.208],[.083,.091,.037],ivory);
-    b.ball([.495,y+.104,s*.236],[.049,.055,.026],ink);
-    b.ball([.05,y-.11,s*.23],[.18,.045,.16],fin,[s*.35,0,-.25]);
-  }
-  const tail=part('tail',1,[-.47,y,0]);
-  addFishFins(b,tail,code,fin);
-  if(sword) b.rod([.61,y+.05,0],[1.55,y+.14,0],.089,.002,body);
-  if(deep && variant==='spiny') {
-    for(let j=0;j<7;j++) {
-      const x=-.46+j*.15, lift=.15+Math.sin(j*Math.PI/7)*.14;
-      b.rod([x,y+.30,0],[x-.08,y+.30+lift,0],.035,.002,ink);
-    }
-  }
-  if(deep){
-    b.ball([.62,y-.08,.09],[.15,.20,.16],ink,[0,0,-.32]);
-    for(let j=0;j<5;j++) b.rod([.52+j*.052,y+.046,.216],[.53+j*.049,y-.08,.223],.03,.001,ivory);
-    b.path([[.12,1.21,0],[.29,1.60,0],[.61,1.65,0],[.74,1.47,0]],.025,fin);
-    b.ball([.74,1.45,0],[.087,.090,.084],'#f6dc97');
-  }
+  buildMarineFish(part('fish-body',1,[0,0,0]),part,code,variant);
 }
 
 function turtle(b,part){
@@ -663,6 +630,10 @@ function makeTemplate(code,variant,identitySeed,workId) {
     case 'seahorse': case 'fish': case 'betta': case 'anglerfish': case 'swordfish': fish(body,part,code,variant); break;
     case 'snake': serpent(body,workId); break;
     case 'turtle': turtle(body,part); break;
+    case 'rope':
+      if(workId==='wix-upload-2025-035')towline(body);
+      else buildSculpture(code,body,identitySeed,workId);
+      break;
     case 'rose':
       if (variant === 'prototype') buildPrototypeRose(body);
       else buildDetailedPlant(body,code,variant,identitySeed,floralDesign);
@@ -686,8 +657,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
   const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
-  if (!posedHands&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
-  if(!['face','betta','snake','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  if (!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
+  if(!swimmers.has(code)&&!['face','snake','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   if (variant === 'blackwork' || floralDesign.blackwork) {
@@ -701,6 +672,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const core=body.mesh();
   if(!core) throw new Error('Motif sans géométrie : '+code);
   if (['tiger','lion','cub','cat','dog','pug'].includes(code)) core.userData.motion='animal-body';
+  if(workId==='wix-upload-2025-035'&&code==='rope')core.userData.motion='fish-body';
   root.add(core);
   for(const {batch,motion,side,pos} of parts){
     const mesh=batch.mesh();
@@ -709,6 +681,10 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // These portraits span two material batches in the same modelling space.
   // Normalizing their bounds independently would split the face from its frame.
+  if(workId==='wix-upload-2025-035'){
+    root.scale.setScalar(1.09);
+    return root;
+  }
   // Both materials of the snake-and-lips tattoo travel on the same path.
   if(workId==='wix-upload-2026-067'){
     root.position.y=.14;
@@ -775,6 +751,7 @@ const photoVariants = {
   'wix-upload-2025-011': {palm:'blackwork',plane:'blackwork',flower:'blackwork'},
   'wix-upload-2025-012': {anglerfish:'blackwork',sailboat:'blackwork'},
   'wix-upload-2025-013': {anglerfish:'blackwork'},
+  'wix-upload-2025-017': {seahorse:'tropical',fish:'tropical'},
   'wix-upload-2025-014': {skull:'blackwork',rose:'blackwork',compass:'blackwork'},
   'wix-upload-2025-015': {tiger:'blackwork'},
   'wix-upload-2025-016': {blossom:'blackwork'},
@@ -802,6 +779,7 @@ const compositions = {
   'wix-upload-2026-040': {bear:[0,.57,.24,.60],heart:[0,0,-.31,1.13]},
   'wix-upload-2026-064': {snake:[-1.05,0,.35,.59],butterfly:[.93,1.67,-.03,.34],flower:[1.03,0,.52,.49]},
   'wix-upload-2026-067': {lips:[0,0,0,1]},
+  'wix-upload-2025-035': {rope:[0,0,0,1]},
   'wix-upload-2026-068': {paw:[-.96,0,.40,.29]},
   'wix-upload-2026-070': {butterfly:[-.91,1.64,-.12,.34],rose:[1.23,0,.42,.46],face:[.65,1.36,-.31,.55]},
   'wix-upload-2026-075': {symbols:[.49,.39,-.07,.41]},
@@ -817,7 +795,7 @@ function planFor(work){
     const variant=variantFor(code,work,seed);
     // Retain work-specific sculptures where the builder uses the artwork's
     // identity; otherwise reuse geometry for smoother navigation.
-    const individual=code==='snake' || code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='octopus' || code==='mechanism' || flora.has(code);
+    const individual=code==='snake' || code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='rope' || code==='octopus' || code==='mechanism' || flora.has(code);
     const identity=String(work.id || work.title)+':'+code+':'+i;
     const identitySeed=individual?hash(identity):0;
     const key=code+':'+variant+(individual?':'+identity:'');
@@ -903,7 +881,7 @@ export function createMotif(work){
     const motion=(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
     animated.push({object:pivot,motion,baseY:hover,baseYaw:yaw,phase:(seed%997)*.016+(framed||bouquet?0:i)});
     for(const mesh of piece.children){
-      if(mesh.userData.motion) animated.push({object:mesh,motion:mesh.userData.motion,side:mesh.userData.side,phase:(seed%997)*.016+i,restPhase:(seed%997)*.016+i*1.7,code,baseY:mesh.position.y});
+      if(mesh.userData.motion) animated.push({object:mesh,motion:mesh.userData.motion,side:mesh.userData.side,phase:(seed%997)*.016+(code==='rope'?0:i),restPhase:(seed%997)*.016+i*1.7,code,baseX:mesh.position.x,baseY:mesh.position.y});
     }
   });
   // Keep the artwork's small water feature at its original location while
@@ -934,9 +912,10 @@ export function animateMotif(group,time,visitorPosition){
   const proximity=visitorPosition ? Math.max(0,1-group.position.distanceTo(visitorPosition)/6) : 0;
   for(const p of group.userData.animatedParts){
     const t=time+p.phase, obj=p.object;
-    if(group.userData.workId==='wix-upload-2026-067'&&obj.userData.animalCode==='lips'){
-      const snake=group.children[0];
-      obj.position.copy(snake.position);obj.quaternion.copy(snake.quaternion);
+    if((group.userData.workId==='wix-upload-2026-067'&&obj.userData.animalCode==='lips')||
+       (group.userData.workId==='wix-upload-2025-035'&&obj.userData.animalCode==='rope')){
+      const leader=group.children[0];
+      obj.position.copy(leader.position);obj.quaternion.copy(leader.quaternion);
       continue;
     }
     if(obj.userData.locomotion){
@@ -962,7 +941,12 @@ export function animateMotif(group,time,visitorPosition){
       case 'crest-wing': obj.rotation.z=p.side*Math.sin(t*1.67)*.058;break;
       case 'wing': obj.rotation.z=p.side*Math.sin(t*2.65)*.32; break;
       case 'flutter': obj.rotation.y=p.side*(.38+.42*Math.sin(t*(5.8+proximity*2))); break;
-      case 'tail': obj.position.x=-.47+.12*Math.sin(t*1.1); obj.position.y=.85+.07*Math.sin(t*1.5); obj.rotation.y=Math.sin(t*2.8)*.24; break;
+      case 'lantern': case 'tail':
+        obj.position.x=p.baseX+.12*Math.sin(t*1.1);
+        obj.position.y=p.baseY+.07*Math.sin(t*1.5);
+        if(p.motion==='tail')obj.rotation.y=Math.sin(t*2.8)*.24;
+        else obj.rotation.z=.22*Math.sin(t*2.6)+.10*Math.sin(t*3.1);
+        break;
       case 'hover': obj.position.y=p.baseY+(.12+proximity*.16)*Math.sin(t*1.4); obj.rotation.y=p.baseYaw+(.09+proximity*.12)*Math.sin(t*.83); break;
       case 'sway': obj.rotation.z=(.036+proximity*.055)*Math.sin(t*1.4); break;
       case 'breathe': obj.rotation.y=p.baseYaw+(.057+proximity*.08)*Math.sin(t*.86); obj.rotation.z=.008*Math.sin(t*1.85); break;
