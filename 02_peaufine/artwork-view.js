@@ -87,6 +87,7 @@ const sideways=new Set(['tiger','lion','cub','dog','pug','cat','elk','gorilla','
 const profile=new Set(['betta','seahorse','anglerfish','swordfish','fish','snake']);
 function viewingAngle(group,pivot,code){
   const pose=group.rotation.y+pivot.rotation.y;
+  if(code==='gorilla')return pose+1.44;
   if(profile.has(code))return pose-.08;
   const d=group.userData;
   if(d.detailedEagle)return pose+Math.PI;
