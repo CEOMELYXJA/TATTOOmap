@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tideFinish } from './tide-skin.js?v=1';
 import { keratinFinish } from './keratin.js?v=1';
 import { fitFace } from './animal-face.js?v=1';
 import { animalFinish, dressCoat } from './animal-light.js?v=1';
@@ -65,11 +66,11 @@ function texture(name) {
 }
 
 const decorated=new WeakMap();
-function finish(base,name,projection,geometry) {
+function finish(base,name,projection,geometry,tide) {
   if(/^Whisker|^Pad$|^Nose|^Teeth$|^Tongue$|^Claw$|^Beak$/.test(base?.name||''))return base;
   if(!base || !(base.isMeshStandardMaterial||base.isMeshBasicMaterial)) return base;
   if(!decorated.has(base))decorated.set(base,new Map());
-  const variants=decorated.get(base),key=name+':'+projection;
+  const variants=decorated.get(base),key=name+':'+projection+':'+tide;
   if(variants.has(key))return variants.get(key);
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
@@ -106,6 +107,7 @@ function finish(base,name,projection,geometry) {
   mat.customProgramCacheKey=()=>previousKey+'-ink-v2-'+projection;
   animalFinish(mat,geometry);
   keratinFinish(mat,name,projection);
+  tideFinish(mat,tide);
   variants.set(key,mat);return mat;
 }
 
@@ -119,7 +121,8 @@ export function textureMotif(code,pivot,piece) {
     fitFace(mesh,code,pivot.parent?.userData.workId);
     const projection=mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
       mesh.geometry.attributes.uv?'uv':'local';
-    const decorate=m=>finish(m,name,projection,mesh.geometry);
+    const tide=mesh.geometry.attributes.tidalArm?'octopus':code==='jellyfish'?'jellyfish':'';
+    const decorate=m=>finish(m,name,projection,mesh.geometry,tide);
     mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
     if(name==='cashmere')dressCoat(mesh,code);
   });

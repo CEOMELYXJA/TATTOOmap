@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-107';
+import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-108';
 import { animalMotionSeed, animalRoamPose } from './animal-behaviors.js?v=animals-12';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=gait-1';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=gait-1';
@@ -11,8 +11,8 @@ import { installAnimatedDragon, updateDragonAnimation } from './dragon-asset.js?
 import { installAnimatedOwl, updateOwlAnimation } from './owl-asset.js?v=1';
 import { installAnimatedEagle, updateEagleAnimation } from './eagle-asset.js?v=3';
 import { installAnimatedButterfly, updateButterflyAnimation } from './butterfly-asset.js?v=1';
-import { installAnglerfish, updateAnglerfish } from './anglerfish-asset.js?v=2';
-import { installPhotoSeahorse, updatePhotoSeahorse } from './seahorse-photo.js?v=1';
+import { installAnglerfish, updateAnglerfish } from './anglerfish-asset.js?v=3';
+import { installPhotoSeahorse, updatePhotoSeahorse } from './seahorse-photo.js?v=2';
 import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=7';
 import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=gait-1';
 import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=gait-1';
