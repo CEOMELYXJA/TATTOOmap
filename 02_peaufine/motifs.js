@@ -1,12 +1,15 @@
 import * as THREE from 'three';
+import { mapSurface, markSurface, swimScales } from './keratin.js?v=1';
+import { serpent } from './serpents.js?v=1';
+import { eagleCrest, birdFace } from './avian-relief.js?v=1';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { makeHourglass } from './hourglass.js?v=1';
 import { mapPetals, petalFinish } from './petal-light.js?v=2';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-11';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { buildInsectSculpture } from './insect-sculptures.js?v=13';
-import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=1';
-import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=3';
+import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=2';
+import { addFishFins, addTurtleShellAndFlippers } from './marine-sculpture.js?v=4';
 import { buildSculpture } from './sculptures.js?v=organic-34';
 import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-25';
@@ -17,10 +20,10 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { textureMotif } from './ink-textures.js?v=6';
+import { textureMotif } from './ink-textures.js?v=7';
 import { fireMaterial } from './firelight.js?v=1';
 const tattooFire=fireMaterial(true);
-import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=2';
+import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=3';
 
 // Each stationary body or animated limb stays in one draw.
 const unitBox = softBox();
@@ -47,10 +50,10 @@ class Batch {
     const matrix = new THREE.Matrix4().compose(vector(pos), q, vector(scale));
     const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
     const p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(color);
-    const attr=geo.attributes,faces=(attr.petal||geo.userData.constantTint)?geo.index:null;
+    const attr=geo.attributes,faces=(attr.petal||attr.keratinFlow||geo.userData.constantTint)?geo.index:null;
     const ix=faces?null:geo.index;
     const count = ix ? ix.count : attr.position.count;
-    this.spans.push({start:this.positions.length/3,length:count,index:ix,faces,vertices:attr.position.count});
+    this.spans.push({start:this.positions.length/3,length:count,index:ix,faces,flow:attr.keratinFlow,vertices:attr.position.count});
     for (let i = 0; i < count; i++) {
       const j = ix ? ix.getX(i) : i;
       p.fromBufferAttribute(attr.position,j).applyMatrix4(matrix);
@@ -89,6 +92,7 @@ class Batch {
   mesh() {
     if (!this.positions.length) return null;
     const geometry=packGeometry(this);
+    mapSurface(geometry,this.spans);
     if(this.spans.some(span=>span.petal)){
       mapPetals(geometry,this.spans);
       return new THREE.Mesh(geometry,petalFinish(this.material));
@@ -339,13 +343,15 @@ function primateOrBear(b,gorilla) {
 // Closed, rounded feather volume. Its slightly arched spine and tapered edge
 // remain three-dimensional from both sides as the articulated wings move.
 function flightFeather() {
-  return sharedShape('flight-feather-v2',()=>{
-    const points=[], faces=[], rings=10, sides=10;
+  return sharedShape('flight-feather-v3',()=>{
+    const points=[], faces=[], flow=[], rings=14, sides=10;
     for(let i=0;i<=rings;i++) {
       const t=i/rings, width=Math.max(.008,Math.pow(Math.sin(Math.PI*t),.72)*(1-.28*t));
       for(let j=0;j<=sides;j++) {
         const a=j*Math.PI*2/sides;
-        points.push(Math.cos(a)*width, t, Math.sin(a)*width*.20+.09*Math.sin(Math.PI*t));
+        const u=Math.cos(a),bend=.11*t*t;
+        points.push(u*width+bend, t, Math.sin(a)*width*.20+.09*Math.sin(Math.PI*t)+.08*t*u);
+        flow.push(.5+.486*u,.025+t*.95,.97);
       }
     }
     for(let i=0;i<rings;i++) for(let j=0;j<sides;j++) {
@@ -353,12 +359,20 @@ function flightFeather() {
       faces.push(a,b,a+1,a+1,b,b+1);
     }
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    g.setAttribute('keratinFlow',new THREE.Float32BufferAttribute(flow,3));
     g.setIndex(faces);g.computeVertexNormals();return g;
   });
 }
-function flightPlume(batch,root,tip,width,color) {
+function flightPlume(batch,root,tip,width,color,facing=[0,0,1]) {
+  // Preserve the full width of each vane as it fans out. A shortest-arc
+  // rotation can roll an entire row edge-on along a downward-facing wing.
   const direction=vector(tip).sub(vector(root)), length=direction.length();
-  const orientation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
+  direction.normalize();
+  const across=direction.clone().cross(vector(facing));
+  if(across.lengthSq()<.001)across.crossVectors(direction,new THREE.Vector3(1,0,0));
+  across.normalize();
+  const normal=across.clone().cross(direction);
+  const orientation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(across,direction,normal));
   batch.add(flightFeather(),root,[width,length,width],color,identity,orientation);
 }
 function birdBeak(hummingbird) {
@@ -380,20 +394,16 @@ function birdBeak(hummingbird) {
 }
 
 function flight(b,part,code,variant) {
+  if(variant==='heraldic')return eagleCrest(b,part);
   const owl=code==='owl', eagle=code==='raptor', dragon=code==='dragon';
   const body=variant==='raven'?'#292b30':variant==='hummingbird'?'#6e4f89':owl?'#917654':dragon?'#506f7e':eagle?'#755a44':'#5d8495';
   const light=variant==='raven'?'#44464a':variant==='hummingbird'?'#ab91bd':dragon?'#93b3ad':owl?'#dcc39b':eagle?'#f0e5c8':'#c6d7c4';
   addOrganicBody(code,variant,b);
-  if(owl) {
-    for (const s of [-1,1]) {
-      b.ball([s*.17,1.81,.74],[.20,.22,.058],light);
-      b.poly([[-.13,0],[.14,0],[s*.15,.23]],.13,[s*.25,2.00,.45],body);
-    }
-  }
+  markSurface(b,dragon?'scales':'plumage');
   for(const s of [-1,1]){
-    b.ball([s*(owl?.17:.155),1.85,.755],[owl?.096:.066,owl?.11:.071,.05],amber);
-    b.ball([s*(owl?.17:.155),1.85,.799],[.041,.056,.025],ink);
     if(dragon) {
+      b.ball([s*.155,1.85,.755],[.066,.071,.05],amber);
+      b.ball([s*.155,1.85,.799],[.041,.056,.025],ink);
       b.rod([s*.17,1.96,.41],[s*.26,2.23,.17],.08,.006,ivory);
       b.rod([s*.18,1.56,.31],[s*.31,1.24,.43],.092,.047,body);
     }
@@ -410,28 +420,23 @@ function flight(b,part,code,variant) {
       const mid=new THREE.Color(body).lerp(new THREE.Color(light),.18);
       wing.ball([s*.53,.14,-.04],[.59,.16,.17],body,[0,0,s*.19]);
       wing.ball([s*.93,.26,-.12],[.40,.12,.12],mid,[0,0,s*.22]);
+      markSurface(wing,'plumage');
       for(let j=0;j<10;j++) {
         const x=.10+j*.095, y=.10+j*.024, length=.42+j*.018;
         const start=[s*x,y,-.025-j*.010], end=[s*(x+.10+j*.016),y-length,-.20-j*.018];
-        flightPlume(wing,start,end,.105+j*.002,j%3?body:mid);
+        flightPlume(wing,start,end,.111+j*.003,j%3?body:mid,[0,.43,1]);
       }
       for(let j=0;j<7;j++) {
         const x=.80+j*.069, y=.27+j*.026;
         const start=[s*x,y,-.09-j*.008],end=[s*(x+.25+j*.032),y-.27-j*.027,-.34-j*.022];
-        flightPlume(wing,start,end,.092-j*.004,j%3?body:mid);
+        flightPlume(wing,start,end,.104-j*.003,j%3?body:mid,[0,.43,1]);
       }
       // Overlapping coverts soften the transition into the flight feathers.
       for(let j=0;j<8;j++) {
         const x=.18+j*.125,y=.17+j*.029;
-        flightPlume(wing,[s*x,y,.055],[s*(x+.12),y-.25,-.07],.075,j%2?mid:body);
+        flightPlume(wing,[s*x,y,.055],[s*(x+.12),y-.25,-.07],.098,j%2?mid:body,[0,.34,1]);
       }
     }
-  }
-  if(variant==='heraldic') {
-    // The source is an eagle crest: shield and crown distinguish it from a live raptor.
-    b.poly([[-.34,.35],[.34,.35],[.29,-.11],[0,-.42],[-.29,-.11]],.08,[0,1.47,.50],'#646b76');
-    b.path([[-.24,1.70,.62],[0,1.34,.62],[.24,1.70,.62]],.025,ivory);
-    b.poly([[-.28,0],[-.28,.20],[-.12,.10],[0,.26],[.12,.10],[.28,.20],[.28,0]],.07,[0,2.13,.45],'#c6ad7c');
   }
   if(dragon) {
     b.ball([0,1.72,.83],[.19,.12,.23],body);
@@ -439,16 +444,10 @@ function flight(b,part,code,variant) {
     for(let j=0;j<6;j++) b.rod([0,1.92-j*.04,.34-j*.17],[0,2.10-j*.055,.25-j*.17],.065,.003,ivory);
   } else {
     const hummingbird=variant==='hummingbird', beakColor=variant==='raven'?ink:'#d9a850';
-    b.add(birdBeak(hummingbird),[0,1.75,.765],[hummingbird?.045:.105,hummingbird?.045:.105,hummingbird?.52:.25],beakColor);
+    if(!owl)b.add(birdBeak(hummingbird),[0,1.75,.765],[hummingbird?.045:.105,hummingbird?.045:.105,hummingbird?.52:.25],beakColor);
     // A fan of separate rounded tail feathers replaces the three oval bars.
-    for(let j=-3;j<=3;j++) flightPlume(b,[j*.035,1.47,-.55],[j*.105,1.39,-1.13-Math.abs(j)*.025],.072,body);
-    for(const side of [-1,1]) {
-      const x=side*(owl?.17:.155), eye=owl?.096:.066;
-      b.ball([x,1.85,.817],[eye*.70,owl?.073:.048,.018],owl?'#bb8b43':'#8f7658');
-      b.ball([x,1.85,.833],[eye*.29,owl?.050:.033,.014],ink);
-      b.ball([x-eye*.17,1.872,.846],[.012,.015,.007],ivory);
-      b.path([[x-eye*.78,1.88,.816],[x,1.85+(owl?.10:.075),.82],[x+eye*.78,1.88,.816]],.014,body);
-    }
+    for(let j=-3;j<=3;j++) flightPlume(b,[j*.035,1.47,-.55],[j*.105,1.39,-1.13-Math.abs(j)*.025],.086,body,[0,1,0]);
+    birdFace(b,code,variant,flightPlume,body,light);
   }
 }
 
@@ -473,6 +472,7 @@ function fish(ground,part,code,variant){
   const fin=deep?'#a59080':betta?'#c77ba1':'#789baf', y=.85;
   if (code==='seahorse'){
     addOrganicBody('seahorse',variant,b);
+    markSurface(b,'scales');
     b.rod([.39,1.49,0],[.60,1.37,0],.094,.061,'#aa9992');
     b.ball([.25,1.56,.13],[.039,.04,.02],ink);
     b.path([[0,.63,0],[-.18,.42,0],[-.43,.42,0],[-.47,.56,0],[-.37,.62,0],[-.31,.56,0]],.07,'#aa9992');
@@ -480,6 +480,7 @@ function fish(ground,part,code,variant){
     return;
   }
   addOrganicBody(code,variant,b);
+  markSurface(b,'scales');
   for(const s of [-1,1]){
     b.ball([.47,y+.105,s*.208],[.083,.091,.037],ivory);
     b.ball([.495,y+.104,s*.236],[.049,.055,.026],ink);
@@ -502,54 +503,14 @@ function fish(ground,part,code,variant){
   }
 }
 
-// A single tapered tube carries the coiled snake into its raised head.
-// Its normals are continuous; markings are separate thin rings on the surface.
-function sculptedSnake(b,points){
-  const curve=new THREE.CatmullRomCurve3(points.map(vector)),steps=144,sides=12;
-  const frames=curve.computeFrenetFrames(steps,false),positions=[],indices=[];
-  for(let i=0;i<=steps;i++){
-    const t=i/steps,center=curve.getPointAt(t),tail=THREE.MathUtils.smoothstep(t,0,.12);
-    let radius=.025+.085*tail;
-    if(t>.86) radius+=.085*Math.sin(Math.PI*Math.min(1,(t-.86)/.14));
-    for(let k=0;k<=sides;k++){
-      const a=k/sides*Math.PI*2;
-      const offset=frames.normals[i].clone().multiplyScalar(Math.cos(a)*radius)
-        .addScaledVector(frames.binormals[i],Math.sin(a)*radius);
-      positions.push(center.x+offset.x,center.y+offset.y,center.z+offset.z);
-      if(i<steps&&k<sides){const j=i*(sides+1)+k;indices.push(j,j+sides+1,j+1,j+1,j+sides+1,j+sides+2);}
-    }
-  }
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setIndex(indices);geometry.computeVertexNormals();
-  b.add(geometry,identity,[1,1,1],'#7d915c');geometry.dispose();
-  const stripe=new THREE.TorusGeometry(.108,.012,8,24);
-  for(let i=3;i<26;i+=4){
-    const tangent=vector(points[i+1]).sub(vector(points[i-1])).normalize();
-    const orientation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),tangent);
-    b.add(stripe,points[i],[1,1,1],'#b99d62',identity,orientation);
-  }
-  stripe.dispose();
-}
-
-function reptile(b,code,part){
-  if(code==='turtle'){
-    addOrganicBody('turtle','',b);
-    addTurtleShellAndFlippers(b,part);
-    for(const side of [-1,1]) {
-      b.ball([.77,.49,side*.14],[.043,.046,.032],'#e4d5a9');
-      b.ball([.80,.50,side*.16],[.026,.028,.020],ink);
-      b.ball([.816,.512,side*.169],[.008,.009,.006],'#f4ead5');
-      b.path([[.66,.40,side*.12],[.76,.38,side*.13],[.84,.40,side*.09]],.009,'#596348');
-    }
-  }else{
-    const pts=[];
-    for(let i=0;i<28;i++){const a=i*.265,r=.23+i*.022;pts.push([Math.cos(a)*r,.18+i*.009,Math.sin(a)*r*.78]);}
-    pts.push([.51,.66,.62],[.75,1.04,.45],[.92,1.20,.27],[1.01,1.20,.24],[1.17,1.18,.24]);
-    sculptedSnake(b,pts);
-    b.ball([1.07,1.25,.365],[.031,.032,.02],ink);
-    b.rod([1.18,1.18,.24],[1.37,1.17,.24],.019,.01,'#b8665d');
-    b.rod([1.32,1.17,.24],[1.40,1.18,.32],.012,.002,'#b8665d');
+function turtle(b,part){
+  addOrganicBody('turtle','',b);
+  addTurtleShellAndFlippers(b,part);
+  for(const side of [-1,1]) {
+    b.ball([.77,.49,side*.14],[.043,.046,.032],'#e4d5a9');
+    b.ball([.80,.50,side*.16],[.026,.028,.020],ink);
+    b.ball([.816,.512,side*.169],[.008,.009,.006],'#f4ead5');
+    b.path([[.66,.40,side*.12],[.76,.38,side*.13],[.84,.40,side*.09]],.009,'#596348');
   }
 }
 
@@ -699,7 +660,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
     case 'bird': case 'owl': case 'raptor': case 'dragon': flight(body,part,code,variant); break;
     case 'butterfly': case 'moth': case 'insect': buildInsectSculpture(body,part,code,variant); break;
     case 'seahorse': case 'fish': case 'betta': case 'anglerfish': case 'swordfish': fish(body,part,code,variant); break;
-    case 'snake': case 'turtle': reptile(body,code,part); break;
+    case 'snake': serpent(body,workId); break;
+    case 'turtle': turtle(body,part); break;
     case 'rose':
       if (variant === 'prototype') buildPrototypeRose(body);
       else buildDetailedPlant(body,code,variant,identitySeed,floralDesign);
@@ -723,7 +685,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
   if (code!=='heart' || variant!=='rainbow') addSculpturalDetails(body,code,variant,identitySeed);
-  if(code!=='face'&&code!=='betta') enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  if(!['face','betta','snake','bird','raptor','owl'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   if (variant === 'blackwork' || floralDesign.blackwork) {
@@ -745,6 +707,12 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // These portraits span two material batches in the same modelling space.
   // Normalizing their bounds independently would split the face from its frame.
+  // Both materials of the snake-and-lips tattoo travel on the same path.
+  if(workId==='wix-upload-2026-067'){
+    root.position.y=.14;
+    root.scale.setScalar(.89);
+    return root;
+  }
   const frame=portraitFrames[workId];
   if(frame){
     const scale=3.25/frame.height;
@@ -827,7 +795,7 @@ const compositions = {
   'wix-upload-2026-039': {bird:[.08,1.46,-.14,.75],face:[0,.80,0,.54],turtle:[-.10,0,.22,.49]},
   'wix-upload-2026-040': {bear:[0,.57,.24,.60],heart:[0,0,-.31,1.13]},
   'wix-upload-2026-064': {snake:[-1.05,0,.35,.59],butterfly:[.93,1.67,-.03,.34],flower:[1.03,0,.52,.49]},
-  'wix-upload-2026-067': {lips:[.59,1.56,-.24,.42]},
+  'wix-upload-2026-067': {lips:[0,0,0,1]},
   'wix-upload-2026-068': {paw:[-.96,0,.40,.29]},
   'wix-upload-2026-070': {butterfly:[-.91,1.64,-.12,.34],rose:[1.23,0,.42,.46],face:[.65,1.36,-.31,.55]},
   'wix-upload-2026-075': {symbols:[.49,.39,-.07,.41]},
@@ -843,7 +811,7 @@ function planFor(work){
     const variant=variantFor(code,work,seed);
     // Retain work-specific sculptures where the builder uses the artwork's
     // identity; otherwise reuse geometry for smoother navigation.
-    const individual=code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='octopus' || code==='mechanism' || flora.has(code);
+    const individual=code==='snake' || code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='octopus' || code==='mechanism' || flora.has(code);
     const identity=String(work.id || work.title)+':'+code+':'+i;
     const identitySeed=individual?hash(identity):0;
     const key=code+':'+variant+(individual?':'+identity:'');
@@ -950,10 +918,16 @@ export function createMotif(work){
 
 export function animateMotif(group,time,visitorPosition){
   animateAnimal(group,time,visitorPosition);
+  swimScales(time);
   // The visitor's approach adds a subtle reaction; idle motion stays active at a distance.
   const proximity=visitorPosition ? Math.max(0,1-group.position.distanceTo(visitorPosition)/6) : 0;
   for(const p of group.userData.animatedParts){
     const t=time+p.phase, obj=p.object;
+    if(group.userData.workId==='wix-upload-2026-067'&&obj.userData.animalCode==='lips'){
+      const snake=group.children[0];
+      obj.position.copy(snake.position);obj.quaternion.copy(snake.quaternion);
+      continue;
+    }
     if(obj.userData.locomotion){
       if(p.motion==='breathe')obj.rotation.z=.008*Math.sin(t*1.85);
       continue;
@@ -974,6 +948,7 @@ export function animateMotif(group,time,visitorPosition){
       case 'veil-betta': swimVeil(time);obj.position.y=.065*Math.sin(t*1.34);break;
       case 'falling-sand': obj.material.uniforms.time.value=time; break;
       case 'fish-body': obj.position.x=.12*Math.sin(t*1.1); obj.position.y=.07*Math.sin(t*1.5); break;
+      case 'crest-wing': obj.rotation.z=p.side*Math.sin(t*1.67)*.058;break;
       case 'wing': obj.rotation.z=p.side*Math.sin(t*2.65)*.32; break;
       case 'flutter': obj.rotation.y=p.side*(.38+.42*Math.sin(t*(5.8+proximity*2))); break;
       case 'tail': obj.position.x=-.47+.12*Math.sin(t*1.1); obj.position.y=.85+.07*Math.sin(t*1.5); obj.rotation.y=Math.sin(t*2.8)*.24; break;

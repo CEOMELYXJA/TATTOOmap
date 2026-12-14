@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keratinFinish } from './keratin.js?v=1';
 import { fitFace } from './animal-face.js?v=1';
 import { animalFinish, dressCoat } from './animal-light.js?v=1';
 
@@ -91,6 +92,7 @@ function finish(base,name,projection,geometry) {
   };
   mat.customProgramCacheKey=()=>previousKey+'-ink-v1-'+projection;
   animalFinish(mat,geometry);
+  keratinFinish(mat,name,projection);
   variants.set(key,mat);return mat;
 }
 
@@ -102,7 +104,8 @@ export function textureMotif(code,pivot,piece) {
     if(mesh.userData.hasCoat)return;
     if(!mesh.isMesh)return;
     fitFace(mesh,code,pivot.parent?.userData.workId);
-    const projection=mesh.geometry.attributes.uv?'uv':'local';
+    const projection=mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
+      mesh.geometry.attributes.uv?'uv':'local';
     const decorate=m=>finish(m,name,projection,mesh.geometry);
     mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
     if(name==='cashmere')dressCoat(mesh,code);

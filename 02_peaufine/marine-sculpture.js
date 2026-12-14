@@ -294,14 +294,17 @@ export function addTurtleShellAndFlippers(body,part) {
     if(color==='#aab080'&&radius===.014&&points.length===3&&points[1][1]===.87&&points[1][2]===0)return;
     return addPath(points,radius,color);
   };
+  const shellStart=body.spans.length;
   colorShell(body,turtleShell());
   addScuteRelief(body);
+  for(let k=shellStart;k<body.spans.length;k++)body.spans[k].surface='shell';
   addTurtleHead(body);
   // The contour geometry follows the dome even between the corners.
   body.add(shellSeams,[0,0,0],[1,1,1],'#5a5141');
   for(const side of [-1,1]) for(const x of [-.40,.36]) {
     const b=part('wing',side,[x,.24,side*.34]);
     addPatternedFlipper(b,[0,0,0],[x>0?1.05:.82,1,side*(x>0?1.12:.8)]);
+    for(const span of b.spans)span.surface='shell';
     for(let k=0;k<3;k++) {
       const z=side*(.16+k*.105);
       b.path([[-.08,.025,z],[0,.035,z+side*.03],[.08,.018,z]],.0055,'#606f52');
