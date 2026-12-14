@@ -197,7 +197,7 @@ function angler(b,part,spiny){
   for(const s of [-1,1])tip.ball([.011,-.031,s*.076],[.036,.048,.013],'#fffce4');
 }
 
-function seahorse(b,bright){
+function seahorse(b,part,bright){
   const back=bright?'#bd5e35':'#473849',rim=bright?'#ffb150':'#b99589';
   const side=bright?'#e48233':'#ac9089',soft=bright?'#7ac396':'#ebcfab';
   const web=bright?['#1d777c','#91ce73','#dfef99']:[ink,'#967778','#e7bfa1'];
@@ -239,10 +239,19 @@ function seahorse(b,bright){
     taper(b,[[.543,1.408,s*.018],[.478,1.416,s*.044],[.342,1.456,s*.047],[.241,1.51,s*.062]],.011,ink);
     taper(b,[[.19,1.519,s*.107],[.08,1.51,s*.125],[-.056,1.616,s*.142],[-.094,1.774,s*.067]],.025,back);
   }
-  fan(b,[[-.215,.76,0],[-.23,.956,0],[-.146,1.248,0]],
-    [[-.512,.777,0],[-.444,.967,.04],[-.584,1.212,-.032],[-.364,1.349,.02],[-.244,1.421,0]],8,web);
+  const fin=part('dorsal-fin',1,[-.20,1,0]);
+  fan(fin,[[-.015,-.24,0],[-.03,-.044,0],[.054,.248,0]],
+    [[-.312,-.223,0],[-.244,-.033,.04],[-.384,.212,-.032],[-.164,.349,.02],[-.044,.421,0]],8,web);
   fan(b,[[-.09,1.603,0],[-.067,1.719,0],[.135,1.724,0]],
     [[-.283,1.601,0],[-.27,1.814,.021],[-.097,1.905,-.023],[.068,1.895,0]],6,web);
+  // The two small flowers in the colour study sit on the head and tail.
+  if(bright)for(const [x,y,z,r] of [[-.091,1.783,.071,.042],[.168,.398,.041,.034]]){
+    for(let i=0;i<5;i++){
+      const a=i*tau/5;
+      b.ball([x+Math.cos(a)*r,y+Math.sin(a)*r,z],[r*.76,r*.54,r*.4],i%2?'#b86d9a':'#c094bb',[0,0,a]);
+    }
+    b.ball([x,y,z+.012],[r*.56,r*.56,r*.42],'#fbce83');
+  }
   if(bright)for(let j=0;j<3;j++){
     const x=.02+.048*j,z=(j-1)*.046;
     sweep(b,[[x,1.719,z,.03],[x+.009*j,1.838,z,.039,.019],[x+.07+.028*j,2.008,z,.039,.014],
@@ -340,6 +349,6 @@ export function towline(b){
 export function buildMarineFish(b,part,code,variant){
   if(code==='anglerfish')angler(b,part,variant==='spiny');
   else if(code==='swordfish')swordfish(b,part);
-  else if(code==='seahorse')seahorse(b,variant==='tropical');
+  else if(code==='seahorse')seahorse(b,part,variant==='tropical');
   else reefFish(b,part,variant==='tropical');
 }

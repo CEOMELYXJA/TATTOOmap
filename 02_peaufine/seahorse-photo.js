@@ -119,6 +119,17 @@ export function installPhotoSeahorse(group,work){
   const piece=pivot.children[0];if(!piece)return;
   const old=piece.children.filter(child=>child.userData.motion==='fish-body'||child.userData.motion==='tail');
   if(!old.length)return;
+  const fin=piece.children.find(child=>child.userData.motion==='dorsal-fin');
+  if(fin){
+    // The plated version already includes the coronal fins, flowers and eye.
+    // Parent the moving dorsal to its body before the first swimming cycle.
+    const swing=old[0];
+    swing.add(fin);
+    group.userData.animatedParts=group.userData.animatedParts.filter(p=>p.object!==fin);
+    pivot.userData.photoSeahorseInstalled=true;
+    group.userData.photoSeahorse={swing,fin};
+    return;
+  }
   const model=makeSeahorse();
   group.userData.animatedParts=group.userData.animatedParts.filter(part=>!old.includes(part.object));
   old.forEach(child=>piece.remove(child));piece.add(model.root);

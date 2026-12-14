@@ -9,11 +9,12 @@ import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { buildInsectSculpture } from './insect-sculptures.js?v=13';
 import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=2';
-import { addTurtleShellAndFlippers } from './marine-sculpture.js?v=4';
-import { buildMarineFish, towline } from './marine-relief.js?v=1';
+import { addTurtleShellAndFlippers } from './marine-sculpture.js?v=5';
+import { buildMarineFish, towline } from './marine-relief.js?v=2';
 import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
-import { build2024 } from './motifs-2024.js?v=organic-25';
+import { build2024 } from './motifs-2024.js?v=organic-26';
+import { mapArms } from './cephalopod.js?v=1';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-12';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
@@ -21,7 +22,8 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { textureMotif } from './ink-textures.js?v=8';
+import { textureMotif } from './ink-textures.js?v=9';
+import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=1';
 const tattooFire=fireMaterial(true);
 import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=3';
@@ -94,6 +96,7 @@ class Batch {
     if (!this.positions.length) return null;
     const geometry=packGeometry(this);
     mapSurface(geometry,this.spans);
+    mapArms(geometry,this.spans);
     if(this.spans.some(span=>span.petal)){
       mapPetals(geometry,this.spans);
       return new THREE.Mesh(geometry,petalFinish(this.material));
@@ -470,17 +473,6 @@ function fish(ground,part,code,variant){
   buildMarineFish(part('fish-body',1,[0,0,0]),part,code,variant);
 }
 
-function turtle(b,part){
-  addOrganicBody('turtle','',b);
-  addTurtleShellAndFlippers(b,part);
-  for(const side of [-1,1]) {
-    b.ball([.77,.49,side*.14],[.043,.046,.032],'#e4d5a9');
-    b.ball([.80,.50,side*.16],[.026,.028,.020],ink);
-    b.ball([.816,.512,side*.169],[.008,.009,.006],'#f4ead5');
-    b.path([[.66,.40,side*.12],[.76,.38,side*.13],[.84,.40,side*.09]],.009,'#596348');
-  }
-}
-
 function leaf(b,a,end,color){
   const d=vector(end).sub(vector(a)), length=d.length(), mid=vector(a).lerp(vector(end),.5);
   const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
@@ -629,7 +621,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     case 'butterfly': case 'moth': case 'insect': buildInsectSculpture(body,part,code,variant); break;
     case 'seahorse': case 'fish': case 'betta': case 'anglerfish': case 'swordfish': fish(body,part,code,variant); break;
     case 'snake': serpent(body,workId); break;
-    case 'turtle': turtle(body,part); break;
+    case 'turtle': addTurtleShellAndFlippers(body,part); break;
     case 'rope':
       if(workId==='wix-upload-2025-035')towline(body);
       else buildSculpture(code,body,identitySeed,workId);
@@ -658,7 +650,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   // The open rainbow has no solid surface to carry the generic heart glint.
   const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
   if (!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
-  if(!swimmers.has(code)&&!['face','snake','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  if(!swimmers.has(code)&&!['face','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   if (variant === 'blackwork' || floralDesign.blackwork) {
@@ -681,6 +673,11 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // These portraits span two material batches in the same modelling space.
   // Normalizing their bounds independently would split the face from its frame.
+  if(workId==='wix-upload-2024-029'&&code==='octopus'){
+    root.scale.setScalar(.84);
+    root.position.y=.61;
+    return root;
+  }
   if(workId==='wix-upload-2025-035'){
     root.scale.setScalar(1.09);
     return root;
@@ -780,6 +777,7 @@ const compositions = {
   'wix-upload-2026-064': {snake:[-1.05,0,.35,.59],butterfly:[.93,1.67,-.03,.34],flower:[1.03,0,.52,.49]},
   'wix-upload-2026-067': {lips:[0,0,0,1]},
   'wix-upload-2025-035': {rope:[0,0,0,1]},
+  'wix-upload-2024-029': {skull:[.127,.463,.255,.24]},
   'wix-upload-2026-068': {paw:[-.96,0,.40,.29]},
   'wix-upload-2026-070': {butterfly:[-.91,1.64,-.12,.34],rose:[1.23,0,.42,.46],face:[.65,1.36,-.31,.55]},
   'wix-upload-2026-075': {symbols:[.49,.39,-.07,.41]},
@@ -873,6 +871,7 @@ export function createMotif(work){
     if(layout) {
       pivot.position.set(layout[0],layout[1],layout[2]); pivot.scale.setScalar(layout[3]);
     } else if(flying.has(code)) pivot.position.y=.66;
+    if(work.id==='wix-upload-2024-029'&&code==='skull')pivot.rotation.z=-.36;
     const hover=pivot.position.y;
     pivot.userData.animalCode=code;
     pivot.userData.animalBase={x:pivot.position.x,y:pivot.position.y,z:pivot.position.z};
@@ -908,10 +907,17 @@ export function createMotif(work){
 export function animateMotif(group,time,visitorPosition){
   animateAnimal(group,time,visitorPosition);
   swimScales(time);
+  moveTides(time);
   // The visitor's approach adds a subtle reaction; idle motion stays active at a distance.
   const proximity=visitorPosition ? Math.max(0,1-group.position.distanceTo(visitorPosition)/6) : 0;
   for(const p of group.userData.animatedParts){
     const t=time+p.phase, obj=p.object;
+    if(group.userData.workId==='wix-upload-2024-029'&&obj.userData.animalCode==='skull'){
+      const animal=group.children[0],base=obj.userData.animalBase;
+      obj.position.set(base.x,base.y,base.z).applyQuaternion(animal.quaternion).add(animal.position);
+      obj.quaternion.copy(animal.quaternion);obj.rotateZ(-.36);
+      continue;
+    }
     if((group.userData.workId==='wix-upload-2026-067'&&obj.userData.animalCode==='lips')||
        (group.userData.workId==='wix-upload-2025-035'&&obj.userData.animalCode==='rope')){
       const leader=group.children[0];
@@ -939,12 +945,19 @@ export function animateMotif(group,time,visitorPosition){
       case 'falling-sand': obj.material.uniforms.time.value=time; break;
       case 'fish-body': obj.position.x=.12*Math.sin(t*1.1); obj.position.y=.07*Math.sin(t*1.5); break;
       case 'crest-wing': obj.rotation.z=p.side*Math.sin(t*1.67)*.058;break;
+      case 'fore-paddle':
+        obj.rotation.x=p.side*(.036+.179*Math.sin(2.04*t));
+        obj.rotation.y=p.side*(.11+.123*Math.cos(2.04*t));break;
+      case 'hind-paddle':
+        obj.rotation.x=p.side*(.05+.10*Math.sin(2.04*t-1.2));
+        obj.rotation.y=-p.side*(.12+.104*Math.cos(2.04*t-1.2));break;
       case 'wing': obj.rotation.z=p.side*Math.sin(t*2.65)*.32; break;
       case 'flutter': obj.rotation.y=p.side*(.38+.42*Math.sin(t*(5.8+proximity*2))); break;
-      case 'lantern': case 'tail':
+      case 'lantern': case 'dorsal-fin': case 'tail':
         obj.position.x=p.baseX+.12*Math.sin(t*1.1);
         obj.position.y=p.baseY+.07*Math.sin(t*1.5);
         if(p.motion==='tail')obj.rotation.y=Math.sin(t*2.8)*.24;
+        else if(p.motion==='dorsal-fin')obj.rotation.y=.31*Math.sin(7.52*t);
         else obj.rotation.z=.22*Math.sin(t*2.6)+.10*Math.sin(t*3.1);
         break;
       case 'hover': obj.position.y=p.baseY+(.12+proximity*.16)*Math.sin(t*1.4); obj.rotation.y=p.baseYaw+(.09+proximity*.12)*Math.sin(t*.83); break;

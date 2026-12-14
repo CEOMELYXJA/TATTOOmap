@@ -92,9 +92,9 @@ export function installAnglerfish(group,work){
     if(!template||piece.parent!==pivot||!group.parent)return;
     const fish=template.clone(template.scene),mixer=new THREE.AnimationMixer(fish);
     mixer.clipAction(template.clip).play();
-    // Replace only the existing fish and tail. The water and landscape parts,
+    // Replace only the fallback fish, its tail and the attached lure. The water and landscape parts,
     // other objects, original artwork association and picking stay untouched.
-    const old=piece.children.filter(child=>['fish-body','tail'].includes(child.userData.motion));
+    const old=piece.children.filter(child=>['fish-body','tail','lantern'].includes(child.userData.motion));
     if(!old.length)return;
     group.userData.animatedParts=group.userData.animatedParts.filter(part=>!old.includes(part.object));
     old.forEach(child=>piece.remove(child));piece.add(fish);

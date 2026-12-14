@@ -11,9 +11,9 @@ import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-3';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
-import { animateMotif } from './motifs.js?v=organic-detail-107';
+import { animateMotif } from './motifs.js?v=organic-detail-108';
 import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-12';
-import { createArtworkStream } from './artwork-stream.js?v=7';
+import { createArtworkStream } from './artwork-stream.js?v=8';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');

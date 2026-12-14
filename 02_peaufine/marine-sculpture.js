@@ -89,29 +89,41 @@ function turtleShell() {
   const p=[],idx=[],n=56,m=26;
   for(let y=0;y<=m;y++)for(let x=0;x<=n;x++){
     const a=x/n*Math.PI*2,t=y/m*Math.PI*.5,r=Math.sin(t);
-    p.push(.69*r*Math.cos(a),.50+.50*Math.cos(t),.52*r*Math.sin(a));
+    p.push(.69*r*Math.cos(a),.43+.343*Math.cos(t),.52*r*Math.sin(a));
   }
   for(let y=0;y<m;y++)for(let x=0;x<n;x++){
     const a=y*(n+1)+x,b=a+n+1;idx.push(a,a+1,b,a+1,b+1,b);
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return turtleCache.shell=g;
 }
-function flipper() {
-  if(turtleCache.flipper)return turtleCache.flipper;
-  const p=[],uv=[],idx=[],n=16,m=10,plane=(n+1)*(m+1);
-  for(let face=0;face<2;face++)for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
-    const t=i/n,u=j/m*2-1,width=(.08+.17*Math.sin(Math.PI*Math.pow(t,.72)))*(1-.7*t);
-    p.push(-.18*t+u*width,.015*Math.sin(t*Math.PI)+(face?-.025:.025)*(1-t),.58*t);uv.push(t,(u+1)*.5);
+function flipper(side,front) {
+  const key=(front?'fore':'hind')+side;
+  if(turtleCache[key])return turtleCache[key];
+  const p=[],uv=[],idx=[],rows=32,n=24;
+  for(let i=0;i<=rows;i++){
+    const t=i/rows;
+    const width=(front?.135:.11)*Math.pow(1-t,.55)+.106*Math.sin(Math.PI*t)+.001;
+    const depth=(.098-.047*t)*Math.pow(1-t,.63)+.001;
+    for(let j=0;j<n;j++){
+      const a=j*Math.PI*2/n,u=Math.cos(a);
+      p.push((front?.15:-.12)*t-(front?.59:.185)*t*t+u*width,
+        .067*Math.sin(t*Math.PI*1.31)-.025*t+side*depth*Math.sin(a)-.032*u*t,
+        side*((front?.82:.52)*t+u*.061*t));
+      uv.push(t,(u+1)*.5);
+      if(i===rows)continue;
+      const k=i*n+j,l=i*n+(j+1)%n;
+      idx.push(k,l,l+n,k,l+n,k+n);
+    }
   }
-  for(let face=0;face<2;face++)for(let i=0;i<n;i++)for(let j=0;j<m;j++){
-    const a=face*plane+i*(m+1)+j,b=a+m+1;
-    if(face)idx.push(a,a+1,b,a+1,b+1,b);else idx.push(a,b,a+1,a+1,b,b+1);
-  }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return turtleCache.flipper=g;
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);g.computeVertexNormals();g.userData.constantTint=true;
+  return turtleCache[key]=g;
 }
 function shellPoint(x,z) {
   const r=Math.min(.98,Math.sqrt((x/.69)**2+(z/.52)**2));
-  return [x,.51+.50*Math.sqrt(1-r*r),z];
+  return [x,.432+.343*Math.sqrt(1-r*r),z];
 }
 // Closed, smoothly tapered head and a small hooked beak. The shell and
 // existing animated flippers keep their original pivots and artwork linkage.
@@ -135,7 +147,17 @@ function turtleBeak() {
   g.computeVertexNormals();return turtleCache.beak=g;
 }
 function addTurtleHead(body){
-  body.add(turtleHead(),[0,0,0],[1,1,1],'#668159');
+  const head=turtleHead(),first=body.colors.length;
+  body.add(head,[0,0,0],[1,1,1],'#668159');
+  const p=head.attributes.position,c=new THREE.Color(),plate=new THREE.Color('#55593f');
+  const jade=new THREE.Color('#91a070'),sand=new THREE.Color('#e5be81');
+  for(let i=0;i<head.index.count;i++){
+    const j=head.index.getX(i),x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+    const mottling=Math.sin(x*33+z*4)*Math.cos(y*39+x*5-z*7);
+    c.copy(jade).lerp(plate,THREE.MathUtils.smoothstep(mottling,-.2,.47)*.92);
+    c.lerp(sand,.89*(1-THREE.MathUtils.smoothstep(y,.328,.438)));
+    const k=first+i*3;body.colors[k]=c.r;body.colors[k+1]=c.g;body.colors[k+2]=c.b;
+  }
   body.add(turtleBeak(),[0,0,0],[1,1,1],'#778865');
   for(const side of [-1,1]){
     body.ball([.90,.53,side*.174],[.052,.048,.025],'#718c65');
@@ -190,13 +212,13 @@ function makeShellSeams(){
     for(let i=0;i<poly.length;i++){
       const a=poly[i],b=poly[(i+1)%poly.length],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
       if(length<1e-5)continue;
-      const ox=-dz/length*.006,oz=dx/length*.006,base=p.length/3,steps=Math.max(2,Math.ceil(length*20));
+      const ox=-dz/length*.009,oz=dx/length*.009,base=p.length/3,steps=Math.max(2,Math.ceil(length*20));
       for(let j=0;j<=steps;j++){
         const t=j/steps,u=a[0]+dx*t,v=a[1]+dz*t;
         for(const side of [-1,1]){
           const q=shellPoint((u+side*ox)*.69,(v+side*oz)*.52);q[1]+=.012;p.push(...q);
         }
-        if(j<steps){const n=base+j*2;index.push(n,n+2,n+1,n+1,n+2,n+3);}
+        if(j<steps){const n=base+j*2;index.push(n,n+1,n+2,n+1,n+3,n+2);}
       }
     }
   }
@@ -208,14 +230,14 @@ const shellSeams=makeShellSeams();
 // the underlying shell. Its outline is inherited from the irregular clipped
 // sites above; no gridded texture or floating rectangular surface is used.
 function makeScuteRelief() {
-  const positions=[],normals=[],cell=[],interior=[],steps=touchDetail?3:5;
+  const positions=[],normals=[],cell=[],interior=[],steps=touchDetail?5:7;
   const emit=(poly,centre,u,v,index)=>{
     const x=centre[0]*(1-u-v)+poly[0][0]*u+poly[1][0]*v;
     const z=centre[1]*(1-u-v)+poly[0][1]*u+poly[1][1]*v;
     const edge=Math.max(0,1-u-v), q=shellPoint(x*.69,z*.52);
     const swell=Math.sin(Math.min(1,edge)*Math.PI*.5);
     q[1]+=.006+.012*swell;
-    const n=new THREE.Vector3(q[0]/(.69*.69),(q[1]-.50)/(.50*.50),q[2]/(.52*.52)).normalize();
+    const n=new THREE.Vector3(q[0]/(.69*.69),(q[1]-.43)/(.343*.343),q[2]/(.52*.52)).normalize();
     positions.push(...q);normals.push(n.x,n.y,n.z);cell.push(index);interior.push(swell);
   };
   for(let index=0;index<scutes.length;index++){
@@ -225,8 +247,8 @@ function makeScuteRelief() {
       const edge=[poly[k],poly[(k+1)%poly.length]];
       for(let a=0;a<steps;a++)for(let b=0;b<steps-a;b++){
         const u=a/steps,v=b/steps,d=1/steps;
-        emit(edge,centre,u,v,index);emit(edge,centre,u+d,v,index);emit(edge,centre,u,v+d,index);
-        if(a+b<steps-1){emit(edge,centre,u+d,v,index);emit(edge,centre,u+d,v+d,index);emit(edge,centre,u,v+d,index);}
+        emit(edge,centre,u,v,index);emit(edge,centre,u,v+d,index);emit(edge,centre,u+d,v,index);
+        if(a+b<steps-1){emit(edge,centre,u+d,v,index);emit(edge,centre,u,v+d,index);emit(edge,centre,u+d,v+d,index);}
       }
     }
   }
@@ -239,11 +261,13 @@ const shellRelief=makeScuteRelief();
 function addScuteRelief(body) {
   const first=body.colors.length;body.add(shellRelief,[0,0,0],[1,1,1],'#8a795a');
   const index=shellRelief.attributes.scuteIndex,amount=shellRelief.attributes.scuteInterior;
-  const p=shellRelief.attributes.position,base=new THREE.Color('#8a795a'),light=new THREE.Color('#b7a47b'),dark=new THREE.Color('#5f563f'),shade=new THREE.Color();
+  const p=shellRelief.attributes.position,base=new THREE.Color('#8c5e42'),light=new THREE.Color('#d9a25c'),dark=new THREE.Color('#392e2d'),shade=new THREE.Color();
   for(let i=0;i<p.count;i++){
     const variation=((index.getX(i)*7)%11)/10,raised=amount.getX(i);
     const grain=.5+.5*Math.sin(p.getX(i)*41+p.getZ(i)*13)*Math.cos(p.getZ(i)*43);
-    shade.copy(base).lerp(light,.10+.10*variation+.10*grain).lerp(dark,(1-raised)*.21);
+    const striae=Math.pow(.5+.5*Math.cos(raised*13+variation+grain*.8),3);
+    shade.copy(base).lerp(light,.04+.29*variation+.18*grain+.14*striae)
+      .lerp(dark,.66*Math.pow(1-raised,3)+.23*striae);
     const j=first+i*3;body.colors[j]=shade.r;body.colors[j+1]=shade.g;body.colors[j+2]=shade.b;
   }
 }
@@ -265,49 +289,57 @@ function colorShell(body,geo) {
     const j=first+i*3;body.colors[j]=shade.r;body.colors[j+1]=shade.g;body.colors[j+2]=shade.b;
   }
 }
-function addPatternedFlipper(batch,pos,scale) {
-  const geo=flipper(),first=batch.colors.length;batch.add(geo,pos,scale,'#82906c');
-  const uv=geo.attributes.uv,index=geo.index,base=new THREE.Color('#82906c'),dark=new THREE.Color('#53644d'),light=new THREE.Color('#b2aa80'),shade=new THREE.Color();
-  for(let i=0;i<index.count;i++){
-    const n=index.getX(i),t=uv.getX(n),u=uv.getY(n);
-    // Interrupted, irregular pigmentation follows the swimming flipper rather
-    // than a separate image or a regular floating grid.
+function addPatternedFlipper(batch,side,front) {
+  const g=flipper(side,front),first=batch.colors.length;
+  batch.add(g,[0,0,0],[1,1,1],'#82906c');
+  const uv=g.attributes.uv,base=new THREE.Color('#60705a'),dark=new THREE.Color('#3f493e');
+  const light=new THREE.Color('#d4b877'),shade=new THREE.Color();
+  for(let i=0;i<uv.count;i++){
+    const t=uv.getX(i),u=uv.getY(i);
     const mark=Math.sin(t*31+Math.sin(u*13)*1.4)*Math.sin(u*19+t*7);
-    const darkMix=THREE.MathUtils.smoothstep(mark,.12,.68)*.42;
-    shade.copy(base).lerp(light,.08+.13*t).lerp(dark,darkMix);
+    const edge=Math.pow(Math.abs(2*u-1),5);
+    shade.copy(base).lerp(light,.15+.71*edge+.09*t)
+      .lerp(dark,THREE.MathUtils.smoothstep(mark,-.18,.33)*.82*(1-edge));
     const j=first+i*3;batch.colors[j]=shade.r;batch.colors[j+1]=shade.g;batch.colors[j+2]=shade.b;
   }
+  batch.spans[0].surface='shell';
 }
+
 export function addTurtleShellAndFlippers(body,part) {
-  // The old generic raised shell strokes are added later by the shared animal
-  // helper. Suppress only that exact legacy decoration, which floats above the
-  // new shell; retain every other path and animation.
-  const addGeometry=body.add.bind(body);
-  body.add=(geometry,pos,scale,...rest)=>{
-    // The older helper adds eyes at the previous, buried head position.
-    // Their small meshes would otherwise appear a second time on the neck.
-    if(pos[0]>=.76&&pos[0]<=.83&&pos[1]>=.46&&pos[1]<=.54&&Math.abs(pos[2])>=.13&&Math.abs(pos[2])<=.21&&Math.max(...scale)<.1)return;
-    return addGeometry(geometry,pos,scale,...rest);
-  };
-  const addPath=body.path.bind(body);
-  body.path=(points,radius,color)=>{
-    if(color==='#aab080'&&radius===.014&&points.length===3&&points[1][1]===.87&&points[1][2]===0)return;
-    return addPath(points,radius,color);
-  };
+  // The narrow plastron sits below the scutes, leaving a shoulder pocket
+  // for each paddle. The neck is independent from the dome silhouette.
+  body.ball([-.014,.348,0],[.67,.188,.486],'#77805a');
+  body.ball([.009,.276,0],[.583,.173,.427],'#d1b37a');
+  body.ball([.631,.396,0],[.277,.152,.154],'#788758');
+  body.rod([-.58,.326,0],[-.824,.283,0],.086,.008,'#716b4a');
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const x=-.366+i*.206;
+      const seam=[];
+      for(let j=0;j<=8;j++){
+        const dx=x+.029*Math.sin(.56*j),z=j*.047;
+        const h=.276-.172*Math.sqrt(Math.max(0,1-((dx-.009)/.583)**2-(z/.427)**2));
+        seam.push([dx,h,side*z]);
+      }
+      body.path(seam,.006,'#917b55');
+    }
+  }
   const shellStart=body.spans.length;
   colorShell(body,turtleShell());
   addScuteRelief(body);
   for(let k=shellStart;k<body.spans.length;k++)body.spans[k].surface='shell';
-  addTurtleHead(body);
-  // The contour geometry follows the dome even between the corners.
-  body.add(shellSeams,[0,0,0],[1,1,1],'#5a5141');
-  for(const side of [-1,1]) for(const x of [-.40,.36]) {
-    const b=part('wing',side,[x,.24,side*.34]);
-    addPatternedFlipper(b,[0,0,0],[x>0?1.05:.82,1,side*(x>0?1.12:.8)]);
-    for(const span of b.spans)span.surface='shell';
-    for(let k=0;k<3;k++) {
-      const z=side*(.16+k*.105);
-      b.path([[-.08,.025,z],[0,.035,z+side*.03],[.08,.018,z]],.0055,'#606f52');
+  body.add(shellSeams,[0,0,0],[1,1,1],'#3e302e');
+  for(const [height,radius,color] of [[.446,.035,'#483a2d'],[.419,.022,'#d5a761']]){
+    const rim=[];
+    for(let i=0;i<=58;i++){
+      const a=i*Math.PI/29;
+      rim.push([.681*Math.cos(a),height+.009*Math.sin(a*14),.516*Math.sin(a)]);
     }
+    body.path(rim,radius,color);
+  }
+  addTurtleHead(body);
+  for(const side of [-1,1])for(const x of [-.369,.387]){
+    const front=x>0,b=part(front?'fore-paddle':'hind-paddle',side,[x,.292,side*.272]);
+    addPatternedFlipper(b,side,front);
   }
 }
