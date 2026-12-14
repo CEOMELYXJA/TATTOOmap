@@ -8,10 +8,18 @@ function assign(name,codes) {
   for(const code of codes.split(' ')) accents.set(code,name);
 }
 assign('cashmere','tiger lion cub lioness cat dog pug gorilla bear elk anubis paw');
+assign('veins','rose flower blossom palm sunflower lotus forest');
+assign('silk','insect butterfly moth scorpion heart');
 
 const maps=new Map();
 const patterns={
   cashmere:(u,v,n)=>.72*n(u+.032*n(u,v,6,3),v,56,6)+.28*n(u,v,31,4),
+  veins:(u,v,n)=>{
+    const rib=Math.abs(Math.sin(Math.PI*4*u+.28*Math.sin(v*6.283185)));
+    const arc=Math.cos(2*Math.PI*(v*15-rib*.64)+n(u,v,6,9));
+    return .36*Math.exp(-rib*rib*62)+.28*Math.max(0,arc)**6+.26*n(u,v,33,5)-.10;
+  },
+  silk:(u,v,n)=>.21*Math.sin(2*Math.PI*(u*18+v*5)+1.4*Math.sin(v*6*Math.PI))+.38*n(u,v,44,14),
   stipple:(u,v,n)=>.58*n(u,v,50,50)+.24*n(u,v,10,10)-.24*Math.max(0,n(u,v,25,25))**2
 };
 function hash(x,y) {

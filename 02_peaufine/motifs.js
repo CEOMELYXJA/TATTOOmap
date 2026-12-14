@@ -13,7 +13,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { textureMotif } from './ink-textures.js?v=1';
+import { textureMotif } from './ink-textures.js?v=2';
 import { fireMaterial } from './firelight.js?v=1';
 const tattooFire=fireMaterial(true);
 import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=1';
