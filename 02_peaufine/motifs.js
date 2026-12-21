@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { landscapeFrames, landscape } from './woodland-relief.js?v=1';
 import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=1';
 import { mapSurface, markSurface, swimScales } from './keratin.js?v=1';
 import { buildSilverback, poseApe, rigApe } from './silverback.js?v=1';
@@ -24,7 +25,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { textureMotif } from './ink-textures.js?v=10';
+import { flowStreams, textureMotif } from './ink-textures.js?v=11';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=1';
 const tattooFire=fireMaterial(true);
@@ -567,7 +568,9 @@ function makeTemplate(code,variant,identitySeed,workId) {
     parts.push({batch,motion,side,pos});
     return batch;
   }
-  switch(code){
+  const sceneWork=landscapeFrames.has(workId);
+  if(sceneWork)landscape(body,part,workId,code);
+  else switch(code){
     case 'tiger': case 'lion': case 'cub': case 'cat': feline(body,part,code,variant); break;
     case 'dog': case 'pug': dog(body,part,code==='pug',variant); break;
     case 'gorilla': buildSilverback(body,part,materialFor); break;
@@ -613,8 +616,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
   const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
-  if (!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
-  if(!swimmers.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  if (!sceneWork&&!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
+  if(!sceneWork&&!swimmers.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   if (variant === 'blackwork' || floralDesign.blackwork) {
@@ -653,6 +656,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     root.scale.setScalar(.89);
     return root;
   }
+  if(sceneWork)return root;
   const frame=portraitFrames[workId];
   if(frame){
     const scale=3.25/frame.height;
@@ -770,7 +774,7 @@ function planFor(work){
     const variant=variantFor(code,work,seed);
     // Retain work-specific sculptures where the builder uses the artwork's
     // identity; otherwise reuse geometry for smoother navigation.
-    const individual=code==='snake' || code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='rope' || code==='octopus' || code==='mechanism' || flora.has(code);
+    const individual=landscapeFrames.has(work.id) || code==='snake' || code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='rope' || code==='octopus' || code==='mechanism' || flora.has(code);
     const identity=String(work.id || work.title)+':'+code+':'+i;
     const identitySeed=individual?hash(identity):0;
     const key=code+':'+variant+(individual?':'+identity:'');
@@ -829,7 +833,7 @@ export function createMotif(work){
   const seed=hash(String(work.id || work.title));
   const models=work.models;
   group.userData.workId=work.id;
-  const portrait=portraitFrames[work.id];
+  const portrait=portraitFrames[work.id],sceneWork=landscapeFrames.has(work.id);
   const framed=!!portrait||work.id==='wix-upload-2026-040'||work.id==='wix-upload-2024-008';
   const bouquet=['wix-upload-2025-008','wix-upload-2024-015','wix-upload-2025-028'].includes(work.id);
   if(!Array.isArray(models)||!models.length) throw new Error('Cette œuvre demande au moins un motif.');
@@ -839,7 +843,7 @@ export function createMotif(work){
     const piece=templateFor(recipes[i]).clone(),pivot=new THREE.Group();
     pivot.add(piece); group.add(pivot);
     textureMotif(code,pivot,piece);
-    if(i>0&&!portrait){
+    if(i>0&&!portrait&&!sceneWork){
       const angle=(i-1)*2.40+.47;
       pivot.position.set(Math.cos(angle)*1.62,0,Math.sin(angle)*1.0+.45);
       pivot.scale.setScalar(i===1?.53:.39);
@@ -852,16 +856,16 @@ export function createMotif(work){
     const hover=pivot.position.y;
     pivot.userData.animalCode=code;
     pivot.userData.animalBase={x:pivot.position.x,y:pivot.position.y,z:pivot.position.z};
-    const yaw=framed||bouquet?0:.2*(i%2?-1:1);
+    const yaw=framed||bouquet||sceneWork?0:.2*(i%2?-1:1);
     pivot.rotation.y=yaw;
-    const motion=(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
+    const motion=sceneWork?'landscape':(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
     animated.push({object:pivot,motion,baseY:hover,baseYaw:yaw,phase:(seed%997)*.016+(framed||bouquet?0:i)});
     for(const mesh of piece.children){
       if(mesh.userData.motion) animated.push({object:mesh,motion:mesh.userData.motion,side:mesh.userData.side,phase:(seed%997)*.016+(code==='rope'?0:i),restPhase:(seed%997)*.016+i*1.7,code,baseX:mesh.position.x,baseY:mesh.position.y});
     }
   });
   if(hasPool(work))group.add(poolAtHome(work));
-  const primaryBounds=new THREE.Box3().setFromObject(portrait||bouquet?group:group.children[0]);
+  const primaryBounds=new THREE.Box3().setFromObject(portrait||bouquet||sceneWork?group:group.children[0]);
   group.userData.motionSeed=(seed%997)*.016;
   // The animated pivot already includes any flight height. Keep the aim
   // point relative to that pivot so a hovering bird is not counted twice.
@@ -878,6 +882,7 @@ export function animateMotif(group,time,visitorPosition){
   swimScales(time);
   moveTides(time);
   ripplePools(time);
+  flowStreams(time);
   // The visitor's approach adds a subtle reaction; idle motion stays active at a distance.
   const proximity=visitorPosition ? Math.max(0,1-group.position.distanceTo(visitorPosition)/6) : 0;
   for(const p of group.userData.animatedParts){
@@ -899,6 +904,11 @@ export function animateMotif(group,time,visitorPosition){
       continue;
     }
     switch(p.motion){
+      case 'mill-wheel': obj.rotation.z=-t*.43;break;
+      case 'canoe':
+        obj.position.y=p.baseY+.009*Math.sin(t*1.94);
+        obj.rotation.z=.012*Math.sin(t*1.31);
+        break;
       case 'leg-front': case 'leg-back': {
         let pivot=obj;while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;
         const motion=pivot.userData.locomotion;
