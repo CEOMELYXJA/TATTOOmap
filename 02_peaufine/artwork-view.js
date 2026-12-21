@@ -11,6 +11,7 @@ const subjects={
   seahorse:'Hippocampe',fish:'Poisson',anglerfish:'Poisson abyssal|Baudroie',
   betta:'Betta|Poisson combattant',swordfish:'Espadon',octopus:'Poulpe|Pieuvre',
   jellyfish:'Méduse',rose:'Rose',flower:'Fleur',forest:'Forêt',sunflower:'Tournesol',
+  anubis:'Anubis|Chacal|Égypte|Masque',reaper:'Faucheuse|La Faucheuse|Faux|Capuche',
   skull:'Crâne',palm:'Palmier',heart:'Cœur|Coeur'
 };
 const companions=new Set(['cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);

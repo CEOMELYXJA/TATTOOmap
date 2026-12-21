@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
+import { buildReaper, rigRobe } from './hooded-reaper.js?v=1';
+import { jackalMask } from './jackal-mask.js?v=1';
 import { buildMoose, rigMoose, poseMoose } from './boreal-moose.js?v=1';
 import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=1';
 import { mapSurface, markSurface, swimScales } from './keratin.js?v=1';
@@ -28,7 +30,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=12';
+import { flowStreams, textureMotif } from './ink-textures.js?v=13';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=1';
 const tattooFire=fireMaterial(true);
@@ -564,7 +566,8 @@ export const supportedModels = Object.freeze((
 ).split(' '));
 const truckId='wix-upload-2024-039',mooseId='wix-upload-2024-047';
 const dioramas=new Set([...landscapeFrames,truckId]);
-const stationaryParts=new Set(['riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const handCarved=new Set(['anubis','elk','reaper']);
+const stationaryParts=new Set(['bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -585,6 +588,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   else switch(code){
     case 'tiger': case 'lion': case 'cub': case 'cat': feline(body,part,code,variant); break;
     case 'dog': case 'pug': dog(body,part,code==='pug',variant); break;
+    case 'reaper': buildReaper(body,part); break;
+    case 'anubis': jackalMask(body,part); break;
     case 'elk': buildMoose(body,part); break;
     case 'gorilla': buildSilverback(body,part,materialFor); break;
     case 'bear': littleBear(body); break;
@@ -629,8 +634,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
   const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
-  if (!sceneWork&&code!=='elk'&&!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
-  if(!sceneWork&&!swimmers.has(code)&&!['face','gorilla','elk','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  if (!sceneWork&&!handCarved.has(code)&&!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
+  if(!sceneWork&&!swimmers.has(code)&&!handCarved.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   if (variant === 'blackwork' || floralDesign.blackwork) {
@@ -649,6 +654,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   for(const {batch,motion,side,pos} of parts){
     const mesh=batch.mesh();
     if(motion==='veil-betta')mesh.material=swimMaterial(mesh.material);
+    if(motion==='trailing-robe')rigRobe(mesh);
     if(motion.startsWith('moose-'))rigMoose(mesh,motion);
     if(motion.startsWith('ape-'))rigApe(mesh,motion);
     mesh.position.set(...pos); mesh.userData={motion,side}; root.add(mesh);
@@ -921,6 +927,7 @@ export function animateMotif(group,time,visitorPosition){
       continue;
     }
     switch(p.motion){
+      case 'trailing-robe': obj.morphTargetInfluences[0]=.69*Math.sin(.877*t)+.31*Math.cos(1.419*t);break;
       case 'mill-wheel': obj.rotation.z=-t*.43;break;
       case 'canoe':
         obj.position.y=p.baseY+.009*Math.sin(t*1.94);
