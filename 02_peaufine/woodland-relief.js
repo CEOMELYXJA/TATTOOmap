@@ -111,19 +111,20 @@ export function pine(s,x,y,z,h,spread,rnd,tint=0){
   const light=hue(['#6a8062','#64756b','#527366'][tint]);
   const mid=dark.clone(),needle=dark.clone();
   s.branch([[x,y,z,base*1.34],[x-.008,y+h*.43,z+.018,base*.75],[x+lean,y+h,z,.003]],bark,13,8);
-  const rings=h>1.62?14:10;
+  const rings=h>1.62?14:h>.79?10:6;
+  const boughs=h>.79?6:4,segments=h>.79?4:2;
   for(let i=0;i<rings;i++){
     const t=i/rings,a0=i*2.377+rnd()*.36;
     const f=.099+.901*t;
-    for(let j=0;j<6;j++){
-      const a=a0+tau*(j+.4*rnd())/6,dx=Math.cos(a),dz=Math.sin(a);
+    for(let j=0;j<boughs;j++){
+      const a=a0+tau*(j+.4*rnd())/boughs,dx=Math.cos(a),dz=Math.sin(a);
       const length=spread*(1-.85*t)*(.827+.537*rnd()),sag=h*.047*(1-.25*t);
       const ox=x+lean*f*f,oy=y+h*f+.036*h*rnd(),oz=z+.014;
       mid.copy(dark).lerp(light,.08+.33*rnd()+t*.12);
       const wing=length*.185;
       let previous;
-      for(let k=0;k<=4;k++){
-        const u=k/4;
+      for(let k=0;k<=segments;k++){
+        const u=k/segments;
         const ax=ox+length*u*dx,az=oz+length*u*dz;
         const ay=oy-sag*(Math.sin(1.95*u)+.46*u)+u*u*h*.034;
         const w=(1-u)*wing,n=s.positions.length/3;
@@ -132,7 +133,7 @@ export function pine(s,x,y,z,h,spread,rnd,tint=0){
         s.point(ax+w*dz,ay,az-w*dx,mid,.81);
         if(k)s.indices.push(previous,previous+1,n,previous+1,n+1,n,previous+1,previous+2,n+1,previous+2,n+2,n+1);
         previous=n;
-        if(k===4)continue;
+        if(k===segments)continue;
         for(const side of [-1,1]){
           const r=.25+.13*rnd(),e=side*length*(.16+.102*rnd())*(1.12-u);
           const tx=ax+dx*length*r-dz*e,tz=az+dz*length*r+dx*e;
@@ -150,7 +151,7 @@ export function pine(s,x,y,z,h,spread,rnd,tint=0){
   }
 }
 
-function fullMoon(b,x,y,z,r){
+export function fullMoon(b,x,y,z,r){
   const shell=new Relief(),rnd=randomness(293);
   const basalt=hue('#7e7370'),lunar=hue('#e8d9b7'),rim=hue('#fff1ce'),c=lunar.clone();
   const craters=Array.from({length:23},(_,i)=>{
