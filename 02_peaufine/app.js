@@ -2,19 +2,20 @@ import * as THREE from 'three';
 import { mossySoil, stoneGeometry, stoneMaterial, plantFerns } from './forest-floor.js?v=1';
 import { basin, gardenPond } from './water-garden.js?v=1';
 import { frameArtwork, linkedWork, linkedSubject, rememberWork, updateArtworkView,
-  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=3';
+  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=4';
 import { GroveVisibility, growTree, varyStands } from './groves.js?v=3';
-import { Meadow } from './meadow.js?v=2';
+import { Meadow } from './meadow.js?v=3';
+import { poolSites } from './pool-detail.js?v=1';
 import { ForestShade } from './forest-shade.js?v=1';
-import { plantWildflowers } from './wildflowers.js?v=1';
+import { plantWildflowers } from './wildflowers.js?v=2';
 import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=2';
 import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-3';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
-import { animateMotif } from './motifs.js?v=organic-detail-110';
-import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-13';
-import { createArtworkStream } from './artwork-stream.js?v=9';
+import { animateMotif } from './motifs.js?v=organic-detail-111';
+import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-14';
+import { createArtworkStream } from './artwork-stream.js?v=10';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
@@ -340,9 +341,10 @@ function trees(){
   horizonForest(wood,leaves);
   viewTrees=stands;
   forestShade.bake(stands);
-  meadow=new Meadow(scene,isTouch,terrain,rng);
+  const pools=poolSites(works,positions,facesPositiveX);
+  meadow=new Meadow(scene,isTouch,terrain,rng,pools);
   forestShade.bind(meadow.primary.mesh.material);
-  plantWildflowers({biomes,rand,terrain,placeInstanced,visibility:groveVisibility,wind:meadow.time,shade:forestShade});
+  plantWildflowers({pools,biomes,rand,terrain,placeInstanced,visibility:groveVisibility,wind:meadow.time,shade:forestShade});
 }
 let meadow;
 // A deep belt of full-height trees continues beyond the walkable map. Low and

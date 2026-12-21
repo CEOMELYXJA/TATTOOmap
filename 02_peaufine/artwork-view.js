@@ -133,6 +133,17 @@ export function frameArtwork(camera,group,point,work,trees,positions,part=0){
 
   const nearby=trees.filter(t=>Math.abs(t.x-target.x)<10&&Math.abs(t.z-target.z)<10);
   const others=positions.filter(p=>p!==point&&Math.abs(p.mapX-target.x)<10&&Math.abs(p.mapZ-target.z)<10);
+  const companions=[];
+  if(group&&work.models.length>1){
+    for(let i=0;i<work.models.length;i++){
+      const sibling=group.children[i];
+      if(i===part||!sibling||!sibling.userData.locomotion&&!pivot?.userData.locomotion)continue;
+      const centre=sibling.getWorldPosition(new THREE.Vector3());
+      const cx=centre.x-target.x,cz=centre.z-target.z;
+      if(cx*cx+cz*cz<.68||cx*cx+cz*cz>64)continue;
+      companions.push({x:cx,z:cz,r:Math.min(1.87,1.35*sibling.scale.x+.47)});
+    }
+  }
   let best=Infinity,x=point.entryX,z=point.entryZ;
   for(const offset of [0,.29,-.29,.57,-.57,.95,-.95,1.38,-1.38,2.16,-2.16,Math.PI]){
     const s=Math.sin(front+offset),c=Math.cos(front+offset);
@@ -141,6 +152,7 @@ export function frameArtwork(camera,group,point,work,trees,positions,part=0){
     let cost=offset*offset;
     cost+=obstacle(-target.x,-target.z,s,c,distance,1.94);
     for(const t of nearby)cost+=obstacle(t.x-target.x,t.z-target.z,s,c,distance,1.22);
+    for(const p of companions)cost+=2.7*obstacle(p.x,p.z,s,c,distance,p.r);
     for(const p of others)cost+=obstacle(p.mapX-target.x,p.mapZ-target.z,s,c,distance,1.44);
     if(cost<best){best=cost;x=cx;z=cz;}
     if(cost===0)break;

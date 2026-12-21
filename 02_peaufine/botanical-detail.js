@@ -341,7 +341,6 @@ export function buildDetailedPlant(b,code,variant,identitySeed,design={}) {
     return true;
   }
   if(code==='lotus'){
-    b.ball([0,.055,0],[1.20,.055,.80],'#557a73');
     b.ball([-.15,.17,.02],[.58,.050,.42],'#78966b');
     b.rod([0,.13,0],[.1,.84,0],.047,.03,stem);
     blossom(b,.1,.86,0,1.32,code,tint,palette,rand);return true;

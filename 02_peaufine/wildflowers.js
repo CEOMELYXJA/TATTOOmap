@@ -78,7 +78,7 @@ function wildflower(kind){
   return g;
 }
 
-export function plantWildflowers({biomes,rand,terrain,placeInstanced,visibility,wind,shade}){
+export function plantWildflowers({pools=[],biomes,rand,terrain,placeInstanced,visibility,wind,shade}){
   const mat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.79});
   mat.onBeforeCompile=shader=>{
     shader.uniforms.meadowTime=wind;
@@ -96,7 +96,7 @@ export function plantWildflowers({biomes,rand,terrain,placeInstanced,visibility,
       const b=biomes[(i+kind)%3],a=rand()*6.28,r=8+Math.sqrt(rand())*48;
       const x=b.x+Math.cos(a)*r,z=b.z+Math.sin(a)*r;
       const sy=.74+rand()*.63,width=.69+rand()*.62,rot=rand()*tau;
-      if(((x-56)/8.3)**2+((z-30)/4.7)**2<1||x*x+z*z<2.7**2)continue;
+      if(((x-56)/8.3)**2+((z-30)/4.7)**2<1||x*x+z*z<2.7**2||pools.some(p=>p.contains(x,z)))continue;
       plants.push({x,y:terrain(x,z)-.016,z,sx:width,sy,sz:width,rot});
     }
     const batch=placeInstanced(wildflower(kind),mat,plants.length,i=>plants[i]);
