@@ -96,13 +96,15 @@ function windMaterial(time){
 // sizeAndTint.x indexes the palette and its fraction is the original width.
 const stride=10,subdivisions=6,span=182/8,side=span/subdivisions;
 const cellCount=subdivisions*subdivisions;
-function seedCells(touch,terrain,rng){
+function seedCells(touch,terrain,rng,pools){
+  const bankRandom=rng(183059);
   const cells=[],random=rng(778201),perTile=touch?5000:10000;
   const tile=new Float32Array(perTile*stride);
   const ids=new Uint8Array(perTile),counts=new Uint16Array(cellCount);
   const q=new THREE.Quaternion(),rotation=new THREE.Euler();
   for(let row=0;row<8;row++)for(let col=0;col<8;col++){
     const ox=-91+col*span,oz=-91+row*span;
+    const banks=pools.filter(p=>p.x>ox-2.3&&p.x<ox+span+2.3&&p.z>oz-2.3&&p.z<oz+span+2.3);
     counts.fill(0);
     // Preserve the seed stream, pond and fire clearings of the original map.
     for(let i=0;i<perTile;i++){
@@ -110,6 +112,17 @@ function seedCells(touch,terrain,rng){
       do{
         x=ox+random()*span;z=oz+random()*span;
       }while(x*x+z*z<2.7**2||((x-56)/8.3)**2+((z-30)/4.7)**2<1);
+      // Relocate only tufts in water. An independent random stream keeps
+      // all other blades at their previous positions and densities.
+      if(banks.length){
+        for(let j=0;j<banks.length;j++){
+          if(!banks[j].contains(x,z))continue;
+          do{
+            x=ox+bankRandom()*span;z=oz+bankRandom()*span;
+          }while(x*x+z*z<2.7**2||((x-56)/8.3)**2+((z-30)/4.7)**2<1||banks.some(p=>p.contains(x,z)));
+          break;
+        }
+      }
       const id=Math.floor((x-ox)/side)+subdivisions*Math.floor((z-oz)/side);
       ids[i]=id;counts[id]++;
       const height=.22+random()*.24,width=.026+random()*.030;
@@ -208,10 +221,10 @@ class GrassLayer{
 }
 
 export class Meadow{
-  constructor(scene,touch,terrain,rng){
+  constructor(scene,touch,terrain,rng,pools=[]){
     this.time={value:0};
     const material=windMaterial(this.time);
-    this.cells=seedCells(touch,terrain,rng);
+    this.cells=seedCells(touch,terrain,rng,pools);
     this.primary=new GrassLayer(scene,material,false,touch);
     this.extra=new GrassLayer(scene,material,true,touch);
   }

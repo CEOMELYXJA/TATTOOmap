@@ -106,6 +106,13 @@ export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
     const c=Math.cos(angle),s=Math.sin(angle),k=rate*(1-rest);
     return position(out,c*r,s*r,(dr*c-r*s*da)*k,(dr*s+r*c*da)*k,rest);
   }
+  // Start companions on different sides of the same clearing. Keep this
+  // offset inside the trajectory so streaming, the map and visits agree.
+  // Followers and returning pollinators use their own routes above.
+  if(index>0){
+    homeX+=index===1?2.68:index===2?-2.45:1.54;
+    homeZ+=index===1?-1.43:index===2?1.37:2.45;
+  }
   const slow=code==='turtle'?.0045:code==='frog'?.016:code==='scorpion'?.009:code==='snake'?.013:
     winged.has(code)?.036:(swimming.has(code)||drifting.has(code))?.012:.040;
   const ax=Math.asin(Math.max(-.999,Math.min(.999,homeX/roamLimit)));

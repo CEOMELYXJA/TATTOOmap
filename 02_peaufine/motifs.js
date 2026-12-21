@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=1';
 import { mapSurface, markSurface, swimScales } from './keratin.js?v=1';
 import { buildSilverback, poseApe, rigApe } from './silverback.js?v=1';
 import { serpent } from './serpents.js?v=1';
@@ -6,7 +7,7 @@ import { eagleCrest, birdFace } from './avian-relief.js?v=1';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { makeHourglass } from './hourglass.js?v=1';
 import { mapPetals, petalFinish } from './petal-light.js?v=2';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-12';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-13';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { buildInsectSculpture } from './insect-sculptures.js?v=13';
 import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=2';
@@ -16,7 +17,7 @@ import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-26';
 import { mapArms } from './cephalopod.js?v=1';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-13';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-14';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
@@ -429,17 +430,7 @@ function flight(b,part,code,variant) {
   }
 }
 
-function pond(b) {
-  b.ball([0,.064,0],[1.34,.075,.70],'#558d89');
-  b.ball([-.63,.14,-.31],[.21,.10,.15],'#809286');
-  for(let j=0;j<4;j++) {
-    const x=1.03+j*.06;
-    b.rod([x,.09,-.15],[x+.06,.43+j*.027,-.17],.024,.005,leaves);
-  }
-}
-
-function fish(ground,part,code,variant){
-  pond(ground);
+function fish(part,code,variant){
   if(code==='betta'){
     buildVeilBetta(part('veil-betta',1,[0,0,0]));
     return;
@@ -526,7 +517,6 @@ function plant(b,code,variant,identitySeed,design={}){
   if(!shape.petals && code==='flower') shape.petals=5+Math.floor(rand()*4);
   const lean=(rand()-.5)*.28, leafLength=.40+rand()*.24;
   if(code==='lotus'){
-    pond(b);
     b.ball([-.15,.17,.02],[.58,.050,.42],'#78966b');
     b.rod([0,.13,0],[.1,.84,0],.049,.035,stem);
     bloom(b,.1,.86,0,1.32,code,tint,shape); return;
@@ -593,7 +583,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
       break;
     case 'bird': case 'owl': case 'raptor': case 'dragon': flight(body,part,code,variant); break;
     case 'butterfly': case 'moth': case 'insect': buildInsectSculpture(body,part,code,variant); break;
-    case 'seahorse': case 'fish': case 'betta': case 'anglerfish': case 'swordfish': fish(body,part,code,variant); break;
+    case 'seahorse': case 'fish': case 'betta': case 'anglerfish': case 'swordfish': fish(part,code,variant); break;
     case 'snake': serpent(body,workId); break;
     case 'turtle': addTurtleShellAndFlippers(body,part); break;
     case 'rope':
@@ -636,10 +626,10 @@ function makeTemplate(code,variant,identitySeed,workId) {
     }
   }
   const core=body.mesh();
-  if(!core) throw new Error('Motif sans géométrie : '+code);
+  if(!core&&!swimmers.has(code)) throw new Error('Motif sans géométrie : '+code);
   if (['tiger','lion','cub','cat','dog','pug'].includes(code)) core.userData.motion='animal-body';
   if(workId==='wix-upload-2025-035'&&code==='rope')core.userData.motion='fish-body';
-  root.add(core);
+  if(core)root.add(core);
   for(const {batch,motion,side,pos} of parts){
     const mesh=batch.mesh();
     if(motion==='veil-betta')mesh.material=swimMaterial(mesh.material);
@@ -675,7 +665,15 @@ function makeTemplate(code,variant,identitySeed,workId) {
     root.scale.setScalar(1.011);
     return root;
   }
-  const box=new THREE.Box3().setFromObject(root), size=box.getSize(new THREE.Vector3());
+  const box=new THREE.Box3().setFromObject(root);
+  // Keep each existing swimming scale after lifting the water mesh out
+  // of the animal, including the imported anglerfish's authored origin.
+  if(swimmers.has(code)||code==='lotus'){
+    const rx=code==='lotus'?1.2:1.34,rz=code==='lotus'?.8:.70;
+    box.expandByPoint(new THREE.Vector3(-rx,0,-rz));
+    box.expandByPoint(new THREE.Vector3(rx,.47,rz));
+  }
+  const size=box.getSize(new THREE.Vector3());
   const centre=box.getCenter(new THREE.Vector3());
   const scale=3.25/Math.max(size.x,size.y,size.z,.1);
   root.position.set(-centre.x*scale,-box.min.y*scale,-centre.z*scale);
@@ -862,16 +860,7 @@ export function createMotif(work){
       if(mesh.userData.motion) animated.push({object:mesh,motion:mesh.userData.motion,side:mesh.userData.side,phase:(seed%997)*.016+(code==='rope'?0:i),restPhase:(seed%997)*.016+i*1.7,code,baseX:mesh.position.x,baseY:mesh.position.y});
     }
   });
-  // Keep the artwork's small water feature at its original location while
-  // its fish may swim independently across the map.
-  for(const pivot of [...group.children]){
-    if(!swimmers.has(pivot.userData.animalCode))continue;
-    const piece=pivot.children[0],water=piece?.children[0];if(!water)continue;
-    const anchor=new THREE.Group(),frame=new THREE.Group();
-    anchor.position.copy(pivot.position);anchor.rotation.copy(pivot.rotation);anchor.scale.copy(pivot.scale);
-    frame.position.copy(piece.position);frame.rotation.copy(piece.rotation);frame.scale.copy(piece.scale);
-    frame.add(water);anchor.add(frame);group.add(anchor);
-  }
+  if(hasPool(work))group.add(poolAtHome(work));
   const primaryBounds=new THREE.Box3().setFromObject(portrait||bouquet?group:group.children[0]);
   group.userData.motionSeed=(seed%997)*.016;
   // The animated pivot already includes any flight height. Keep the aim
@@ -888,6 +877,7 @@ export function animateMotif(group,time,visitorPosition){
   animateAnimal(group,time,visitorPosition);
   swimScales(time);
   moveTides(time);
+  ripplePools(time);
   // The visitor's approach adds a subtle reaction; idle motion stays active at a distance.
   const proximity=visitorPosition ? Math.max(0,1-group.position.distanceTo(visitorPosition)/6) : 0;
   for(const p of group.userData.animatedParts){
