@@ -23,7 +23,24 @@ assign('silk','insect butterfly moth scorpion heart');
 assign('linen','sailboat rope windmill web');
 
 const maps=new Map();
+const streamTime={value:0};
+export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Sawn planks have continuous growth lines and oval knots, unlike the
+  // coarse bark used on standing trees in the surrounding forest.
+  cedar:(u,v,n)=>{
+    const a=2*Math.PI*u,b=2*Math.PI*v;
+    const knot=Math.hypot(.92*Math.sin(a),.49*Math.sin(b))+.033*n(u,v,13,8);
+    const twist=.24*Math.exp(-6*knot)*Math.sin(4*b);
+    const grain=u+.018*n(u,v,7,4)+.011*Math.sin(b)+twist;
+    const ring=Math.cos(2*Math.PI*18*grain);
+    return .17*ring-.23*Math.max(0,ring)**8+.39*n(grain,v,49,7)+.17*n(u,v,13,3)-.19*Math.exp(-knot*8);
+  },
+  granite:(u,v,n)=>{
+    const vein=n(u+.065*n(u,v,11,7),v+.106*n(u,v,4,4),4,9);
+    const crystal=n(u,v,57,57),grain=n(u,v,22,21);
+    return .46*vein+.33*grain+.49*crystal+.29*Math.exp(-760*vein*vein)-.26*Math.max(0,-2*grain)**3;
+  },
   cashmere:(u,v,n)=>.72*n(u+.032*n(u,v,6,3),v,56,6)+.28*n(u,v,31,4),
   barbs:(u,v,n)=>.55*n(u,v-.23*Math.abs(Math.sin(3*Math.PI*u)),7,51)+.30*n(u,v,32,17),
   veins:(u,v,n)=>{
@@ -76,11 +93,12 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(projection==='river'){mat.roughness=.23;mat.metalness=.085;}
   mat.onBeforeCompile=function(shader,renderer){
     // Retain any pre-existing wing animation and artist-authored PBR maps.
     base.onBeforeCompile.call(this,shader,renderer);
     shader.uniforms.inkPattern={value:atlas};
-    const uv=projection==='uv'?'uv*3.0':'vec2(position.x+.56*position.z,position.y-.43*position.z)*1.48';
+    const uv=projection==='river'?'vec2(position.x*2.25,position.z-position.y)':projection==='uv'?'uv*3.0':'vec2(position.x+.56*position.z,position.y-.43*position.z)*1.48';
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvInkCoord='+uv+';');
@@ -91,6 +109,19 @@ function finish(base,name,projection,geometry,tide,region) {
         diffuseColor.rgb*=1.0+${base.name==='Fur'?'.13':/^Eye_/.test(base.name)?'.02':'.39'}*inkDetail;`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor-.25*inkDetail,.04,1.0);`);
+    if(projection==='river'){
+      // Small moving crests follow the bed down each fall. The river shares
+      // one uniform across the two miniatures and has no separate render loop.
+      shader.uniforms.streamTime=streamTime;
+      shader.fragmentShader=shader.fragmentShader
+        .replace('uniform sampler2D inkPattern;','uniform sampler2D inkPattern;\nuniform float streamTime;')
+        .replace('texture2D(inkPattern,vInkCoord)', 'texture2D(inkPattern,vInkCoord-vec2(0.,streamTime*.44))')
+        .replace('#include <opaque_fragment>',`
+          float flowPhase=(vInkCoord.y-streamTime*.42)*31.+1.3*sin(vInkCoord.x*17.+streamTime*.88);
+          float crest=pow(max(0.,sin(flowPhase+inkDetail*4.)),5.);
+          outgoingLight+=vec3(.095,.168,.16)*crest;
+          #include <opaque_fragment>`);
+    }
     // A broad warm bounce keeps forms legible under the cool tree canopy.
     // It fades outside close viewing and preserves dark tattoo pigments.
     if(base.isMeshStandardMaterial){
@@ -121,10 +152,13 @@ export function textureMotif(code,pivot,piece) {
     if(mesh.userData.hasCoat)return;
     if(!mesh.isMesh)return;
     fitFace(mesh,code,pivot.parent?.userData.workId);
-    const projection=mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
+    const motion=mesh.userData.motion;
+    const projection=motion==='current'?'river':mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
       mesh.geometry.attributes.uv?'uv':'local';
     const tide=mesh.geometry.attributes.tidalArm?'octopus':code==='jellyfish'?'jellyfish':'';
-    const finishName=code==='gorilla'&&mesh.userData.motion==='ape-face'?'suede':name;
+    const finishName=code==='windmill'||motion==='canoe'?'cedar':
+      motion==='moonstone'||motion==='riverbed'||code==='moon'?'granite':
+      motion==='current'?'nacre':code==='gorilla'&&motion==='ape-face'?'suede':name;
     const region=code==='gorilla'?(mesh.userData.motion==='ape-face'?'ape':mesh.userData.motion?'knuckle':''):
       code==='hand'?'hand':code==='face'||code==='lips'?'portrait':'';
     const decorate=m=>finish(m,finishName,projection,mesh.geometry,tide,region);
