@@ -26,6 +26,21 @@ const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Raised, longitudinal channels taper along the palmate antler.
+  antler:(u,v,n)=>{
+    const warp=u+.024*n(u,v,6,3)+.012*Math.sin(2*Math.PI*v);
+    const ridge=Math.sin(2*Math.PI*19*warp);
+    const pore=n(warp,v,46,8);
+    return .44*pore+.24*n(warp,v,9,3)+.16*ridge-.18*Math.max(0,-ridge)**6;
+  },
+  // Broken lacquer and fine hairline scratches reveal small flecks of primer.
+  enamel:(u,v,n)=>{
+    const scratch=Math.cos((23*u-5*v)*2*Math.PI+.12*n(u,v,19,24));
+    const chip=n(u,v,34,27)+.58*n(u,v,12,12);
+    return .18*n(u,v,60,59)+.156*n(u,v,7,9)
+      -.39*THREE.MathUtils.smoothstep(chip,.363,.471)
+      +.27*Math.max(0,scratch)**19*THREE.MathUtils.smoothstep(n(u,v,9,11),.064,.21);
+  },
   // Sawn planks have continuous growth lines and oval knots, unlike the
   // coarse bark used on standing trees in the surrounding forest.
   cedar:(u,v,n)=>{
@@ -94,11 +109,13 @@ function finish(base,name,projection,geometry,tide,region) {
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
   if(projection==='river'){mat.roughness=.23;mat.metalness=.085;}
+  if(projection==='paint'){mat.roughness=.34;mat.metalness=.29;mat.clearcoat=.36;}
   mat.onBeforeCompile=function(shader,renderer){
     // Retain any pre-existing wing animation and artist-authored PBR maps.
     base.onBeforeCompile.call(this,shader,renderer);
     shader.uniforms.inkPattern={value:atlas};
-    const uv=projection==='river'?'vec2(position.x*2.25,position.z-position.y)':projection==='uv'?'uv*3.0':'vec2(position.x+.56*position.z,position.y-.43*position.z)*1.48';
+    const uv=projection==='antler'?'vec2(position.y+position.x*.73,abs(position.z))*.92':
+      projection==='river'?'vec2(position.x*2.25,position.z-position.y)':projection==='uv'?'uv*3.0':'vec2(position.x+.56*position.z,position.y-.43*position.z)*1.48';
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvInkCoord='+uv+';');
@@ -121,6 +138,12 @@ function finish(base,name,projection,geometry,tide,region) {
           float crest=pow(max(0.,sin(flowPhase+inkDetail*4.)),5.);
           outgoingLight+=vec3(.095,.168,.16)*crest;
           #include <opaque_fragment>`);
+    }
+    if(projection==='paint'){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+        float primer=smoothstep(.19,.455,-inkDetail);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.215,.166),primer*.62);
+        #include <roughnessmap_fragment>`);
     }
     // A broad warm bounce keeps forms legible under the cool tree canopy.
     // It fades outside close viewing and preserves dark tattoo pigments.
@@ -153,10 +176,13 @@ export function textureMotif(code,pivot,piece) {
     if(!mesh.isMesh)return;
     fitFace(mesh,code,pivot.parent?.userData.workId);
     const motion=mesh.userData.motion;
-    const projection=motion==='current'?'river':mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
+    const projection=motion==='moose-rack'?'antler':code==='vehicle'&&!motion?'paint':
+      motion==='current'?'river':mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
       mesh.geometry.attributes.uv?'uv':'local';
     const tide=mesh.geometry.attributes.tidalArm?'octopus':code==='jellyfish'?'jellyfish':'';
-    const finishName=code==='windmill'||motion==='canoe'?'cedar':
+    const finishName=projection==='paint'?'enamel':projection==='antler'?'antler':
+      motion==='moose-eyes'?'suede':motion==='truck-emblems'?'ivory':
+      code==='windmill'||motion==='canoe'?'cedar':
       motion==='moonstone'||motion==='riverbed'||code==='moon'?'granite':
       motion==='current'?'nacre':code==='gorilla'&&motion==='ape-face'?'suede':name;
     const region=code==='gorilla'?(mesh.userData.motion==='ape-face'?'ape':mesh.userData.motion?'knuckle':''):

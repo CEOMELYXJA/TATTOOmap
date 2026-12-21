@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // visits. Every result still belongs to one existing artwork and photograph.
 const subjects={
   tiger:'Tigre',lion:'Lion',cub:'Lionceau',lioness:'Lionne',pug:'Carlin|Pug',
-  dog:'Chien',cat:'Chat',gorilla:'Gorille',elk:'Cerf|Wapiti',bear:'Ours|Ourson',
+  dog:'Chien',cat:'Chat',gorilla:'Gorille',elk:'Orignal|Élan|Cerf|Wapiti',bear:'Ours|Ourson',
   turtle:'Tortue',snake:'Serpent',frog:'Grenouille',scorpion:'Scorpion',
   bird:'Oiseau|Oiseaux',owl:'Hibou|Chouette',raptor:'Rapace|Aigle',dragon:'Dragon',
   butterfly:'Papillon',moth:'Papillon de nuit|Phalène',insect:'Abeille|Insecte',
@@ -15,14 +15,19 @@ const subjects={
 };
 const companions=new Set(['cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);
 const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Corbeau|Oiseau',
-  'wix-upload-2024-020':'Aigle|Rapace'};
+  'wix-upload-2024-020':'Aigle|Rapace','wix-upload-2024-039':'Camion|Véhicule|Forêt|Sapins|Crânes',
+  'wix-upload-2024-004':'Moulin à eau|Moulin|Forêt|Canot|Rivière',
+  'wix-upload-2024-010':'Rivière|Forêt|Chutes|Lune',
+  'wix-upload-2024-030':'Arbre|Forêt|Géométrie|Racines'};
 const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').trim();
+const mountainTrail=(work,i)=>work.id==='wix-upload-2024-047'&&work.models[i]==='forest';
 function names(work,i){
+  if(mountainTrail(work,i))return ['Forêt','Montagne','Sentier','Famille','Vélo','Lune'];
   const value=(i===0&&aliases[work.id])||subjects[work.models[i]];
   return value?value.split('|'):[];
 }
 export function selectable(work,i){
-  return i===0||companions.has(work.models[i]);
+  return i===0||mountainTrail(work,i)||companions.has(work.models[i]);
 }
 export function subjectName(work,i){
   return names(work,i)[0]||'Œuvre';
