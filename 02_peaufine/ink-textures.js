@@ -22,10 +22,31 @@ assign('suede','hand face lips eye greenfigure octopus frog');
 assign('silk','insect butterfly moth scorpion heart');
 assign('linen','sailboat rope windmill web');
 
+// Distinct batches keep a polished inlay off the cloth that supports it.
+const accentsByPart={
+  'mask-inlay':'chased','striped-cloth':'twill','jackal-eyes':'silk',
+  'trailing-robe':'twill','bone-grip':'ivory','crescent-blade':'watered',
+  'moose-eyes':'suede','truck-emblems':'ivory','moose-rack':'antler',
+  'ape-face':'suede',canoe:'cedar',moonstone:'granite',riverbed:'granite',current:'nacre'
+};
+
 const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Herringbone twill and watered steel have different directional grain.
+  twill:(u,v,n)=>{
+    const bend=Math.abs((u*6)%1-.5);
+    const weft=Math.cos(2*Math.PI*(27*v-3*bend)+.39*n(u,v,31,24));
+    const over=Math.sin(2*Math.PI*(42*u+9*v));
+    return .172*weft+.119*over+.26*n(u,v,47,53)+.142*n(u,v,11,12);
+  },
+  watered:(u,v,n)=>{
+    const curl=.121*n(u,v,4,4)+.039*n(u,v,12,7);
+    const band=Math.sin(2*Math.PI*(11*(v+curl)+.54*Math.cos(2*Math.PI*(u+v))));
+    const core=Math.abs(Math.sin(2*Math.PI*3*(v+curl)));
+    return .161*band+.197*Math.cos(4.3*band+.29*core)+.23*n(u,v,53,31)-.19*Math.exp(-42*core*core);
+  },
   // Raised, longitudinal channels taper along the palmate antler.
   antler:(u,v,n)=>{
     const warp=u+.024*n(u,v,6,3)+.012*Math.sin(2*Math.PI*v);
@@ -108,6 +129,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(name==='twill'){mat.sheen=.47;mat.sheenRoughness=.886;mat.roughness=.83;mat.clearcoat=.012;}
+  if(name==='watered'){mat.metalness=.571;mat.roughness=.31;mat.clearcoat=.29;}
   if(projection==='river'){mat.roughness=.23;mat.metalness=.085;}
   if(projection==='paint'){mat.roughness=.34;mat.metalness=.29;mat.clearcoat=.36;}
   mat.onBeforeCompile=function(shader,renderer){
@@ -180,11 +203,8 @@ export function textureMotif(code,pivot,piece) {
       motion==='current'?'river':mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
       mesh.geometry.attributes.uv?'uv':'local';
     const tide=mesh.geometry.attributes.tidalArm?'octopus':code==='jellyfish'?'jellyfish':'';
-    const finishName=projection==='paint'?'enamel':projection==='antler'?'antler':
-      motion==='moose-eyes'?'suede':motion==='truck-emblems'?'ivory':
-      code==='windmill'||motion==='canoe'?'cedar':
-      motion==='moonstone'||motion==='riverbed'||code==='moon'?'granite':
-      motion==='current'?'nacre':code==='gorilla'&&motion==='ape-face'?'suede':name;
+    const finishName=accentsByPart[motion]||(projection==='paint'?'enamel':code==='windmill'?'cedar':
+      code==='moon'?'granite':name);
     const region=code==='gorilla'?(mesh.userData.motion==='ape-face'?'ape':mesh.userData.motion?'knuckle':''):
       code==='hand'?'hand':code==='face'||code==='lips'?'portrait':'';
     const decorate=m=>finish(m,finishName,projection,mesh.geometry,tide,region);
