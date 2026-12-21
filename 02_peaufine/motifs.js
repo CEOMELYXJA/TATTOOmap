@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
+import { embracingPair, memorialFlowers } from './memorial-flowers.js?v=1';
+import { skullTrio, swirlingFire } from './skull-trio.js?v=1';
 import { buildReaper, rigRobe } from './hooded-reaper.js?v=1';
 import { jackalMask } from './jackal-mask.js?v=1';
 import { buildMoose, rigMoose, poseMoose } from './boreal-moose.js?v=1';
@@ -32,8 +34,8 @@ import {
 import { materialFor } from './art-surfaces.js?v=1';
 import { flowStreams, textureMotif } from './ink-textures.js?v=13';
 import { moveTides } from './tide-skin.js?v=1';
-import { fireMaterial } from './firelight.js?v=1';
-const tattooFire=fireMaterial(true);
+import { fireMaterial } from './firelight.js?v=2';
+const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
 import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=3';
 
 // Each stationary body or animated limb stays in one draw.
@@ -565,7 +567,9 @@ export const supportedModels = Object.freeze((
   'tiger flower symbols gorilla dragon bird turtle face bear heart rose web snake butterfly skull flame blossom lips dog paw pug betta arrows lotus moon geometry tribal lion cub lettering cat sunflower helmet eye raptor cassette insect palm anglerfish sailboat seahorse fish cross owl music greenfigure swordfish moth scales compass hand plane rope forest mechanism jellyfish octopus frog vehicle wings scorpion reaper lioness elk anubis windmill hourglass'
 ).split(' '));
 const truckId='wix-upload-2024-039',mooseId='wix-upload-2024-047';
-const dioramas=new Set([...landscapeFrames,truckId]);
+const trioId='wix-upload-2026-065';
+const memoryId='wix-upload-2024-022';
+const dioramas=new Set([...landscapeFrames,truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
 const stationaryParts=new Set(['bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
@@ -580,7 +584,14 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
-  if(mooseTrail)mountainPath(body,part);
+  let flameRise;
+  if(workId===memoryId){
+    if(code==='skull')embracingPair(body);
+    else memorialFlowers(body);
+  }else if(workId===trioId){
+    if(code==='skull')skullTrio(body);
+    else{body.material=curlingFire;flameRise=swirlingFire(body);}
+  }else if(mooseTrail)mountainPath(body,part);
   else if(workId===truckId){
     timberTruck(body,part,code);
     if(code==='vehicle')root.rotation.y=-.816;
@@ -647,6 +658,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     }
   }
   const core=body.mesh();
+  if(flameRise)core.geometry.setAttribute('flameRise',flameRise);
   if(!core&&!swimmers.has(code)) throw new Error('Motif sans géométrie : '+code);
   if (['tiger','lion','cub','cat','dog','pug'].includes(code)) core.userData.motion='animal-body';
   if(workId==='wix-upload-2025-035'&&code==='rope')core.userData.motion='fish-body';
