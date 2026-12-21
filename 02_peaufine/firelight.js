@@ -20,13 +20,17 @@ function turbulence() {
 }
 const noise=turbulence();
 
-export function fireMaterial(tattoo=false) {
+export function fireMaterial(tattoo=false,trails=false) {
   return new THREE.ShaderMaterial({
     name:tattoo?'tattoo-fire':'hearth-fire',vertexColors:tattoo,
+    defines:trails?{FIRE_TRAILS:1}:{},
     transparent:true,depthWrite:false,side:THREE.FrontSide,fog:true,
     uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uFlow:{value:noise},uTime:time},
     vertexShader:`
       uniform float uTime;
+      #ifdef FIRE_TRAILS
+        attribute float flameRise;
+      #endif
       varying vec3 vFire;
       varying float vHeat;
       varying vec3 vTint;
@@ -34,6 +38,9 @@ export function fireMaterial(tattoo=false) {
       void main(){
         vec3 p=position;
         float h=clamp(p.y/1.94,0.0,1.0);
+        #ifdef FIRE_TRAILS
+          h=flameRise;
+        #endif
         float seed=0.0;
         #ifdef USE_INSTANCING
           seed=instanceMatrix[3].x*13.1+instanceMatrix[3].z*7.4;
@@ -42,10 +49,16 @@ export function fireMaterial(tattoo=false) {
         float wave=sin(lift-h*6.8+position.z*3.1);
         float flutter=sin(1.83*lift-h*10.0+position.x*4.7);
         float sway=h*h;
-        p.x+=sway*(.21*wave+.115*flutter)+h*.05*sin(lift*.45);
-        p.z+=sway*(.14*cos(lift*.81-h*5.0)+.08*wave);
-        p.y*=1.0+h*(.115*wave+.095*flutter);
-        p.xz*=1.0+.09*sin(h*12.0-lift);
+        #ifdef FIRE_TRAILS
+          p.x+=sway*(.048*wave+.033*flutter);
+          p.z+=sway*.034*cos(lift*.81-h*5.0);
+          p.y+=h*(.038*wave+.033*flutter);
+        #else
+          p.x+=sway*(.21*wave+.115*flutter)+h*.05*sin(lift*.45);
+          p.z+=sway*(.14*cos(lift*.81-h*5.0)+.08*wave);
+          p.y*=1.0+h*(.115*wave+.095*flutter);
+          p.xz*=1.0+.09*sin(h*12.0-lift);
+        #endif
         vFire=vec3(position.x+seed,position.y,position.z+seed*.39);
         vHeat=h;
         vTint=vec3(1.0);
@@ -78,6 +91,9 @@ export function fireMaterial(tattoo=false) {
         fire=mix(fire,vec3(3.6,.84,.052),smoothstep(.53,.83,heat));
         fire=mix(fire,vec3(4.8,2.5,.72),smoothstep(.83,1.0,heat));
         float alpha=smoothstep(.01,.42,heat)*(1.0-smoothstep(.75,1.0,vHeat))*.86;
+        #ifdef FIRE_TRAILS
+          fire=mix(vec3(.51,.014,.004),fire,.37+.23*flow);
+        #endif
         gl_FragColor=vec4(fire*vTint,alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

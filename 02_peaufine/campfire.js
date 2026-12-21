@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { stoneMaterial } from './forest-floor.js?v=1';
-import { fireMaterial, setFireTime } from './firelight.js?v=1';
+import { fireMaterial, setFireTime } from './firelight.js?v=2';
 
 // The entire hearth shares a small number of instanced meshes. The same
 // point light still illuminates nearby visitors and the original clearing.
