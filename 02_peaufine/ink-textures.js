@@ -24,6 +24,8 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'belt-base':'rubber','belt-ridges':'rubber','scoop-teeth':'ivory','scoop-tongue':'suede',
+  treetops:'veins',voyageurs:'twill',pulley:'turned','polished-alloy':'turned',clockwork:'chased',
   'eye-frame':'chased','inlaid-lines':'patina','upper-lid':'suede',
   'map-card':'parchment','globe-paper':'parchment','map-lines':'stipple','dial-paper':'parchment',
   'map-pointer':'patina','bezel':'patina',
@@ -38,6 +40,16 @@ const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Soft dusty rubber between the tread ribs, fine turning lines on the aluminium.
+  rubber:(u,v,n)=>{
+    const pore=n(u,v,57,53),rub=n(u,v+.038*n(u,v,5,7),13,41);
+    return .46*pore+.286*rub+.167*n(u,v,4,6)-.137*Math.max(0,Math.cos(18*Math.PI*v+8*rub))**6;
+  },
+  turned:(u,v,n)=>{
+    const ring=Math.sin(2*Math.PI*(v*34+u*3+.29*n(u,v,5,7)));
+    const scratch=Math.max(0,n(u,v,7,53)-.155);
+    return .169*ring+.314*n(u,v,7,51)+.208*n(u,v,15,11)-.62*scratch;
+  },
   // Long pressed paper fibres, darker foxing and worn copper alloy.
   parchment:(u,v,n)=>{
     const tide=n(u+.037*n(u,v,7,12),v,4,5);
@@ -146,6 +158,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(name==='rubber'){mat.metalness=.017;mat.roughness=.807;mat.clearcoat=0;}
+  if(name==='turned'){mat.metalness=.642;mat.roughness=.28;mat.clearcoat=.221;}
   if(name==='parchment'){mat.metalness=.012;mat.roughness=.91;mat.clearcoat=0;}
   if(name==='patina'){mat.metalness=.49;mat.roughness=.38;}
   if(name==='twill'){mat.sheen=.47;mat.sheenRoughness=.886;mat.roughness=.83;mat.clearcoat=.012;}
