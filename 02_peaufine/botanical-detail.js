@@ -500,3 +500,35 @@ export function addSculpturalDetails(b,code,variant,identitySeed) {
       b.path([[x-.018,.20,z+.083],[x+.015,h*.31,z+.075],[x-.01,h*.58,z+.055]],.006,'#827769');
   }
 }
+
+// The skull photographs use full, open blooms without freestanding stems.
+// Reuse the curved petal shells, pollen and leaf veins of the main garden.
+export function memorialRoses(b,kind,seed){
+  const rand=randomFor(seed);
+  const flower=(x,y,z,r,twist,cup,hue,tip)=>roseBlossom(b,x,y,z,r,
+    {twist,cup,hue,tip,blackwork:true},rand);
+  const blade=(a,p,w,bright=false)=>leaf(b,a,p,w,bright?'#828476':'#505953');
+  if(kind==='dial'){
+    blade([.505,2.26,.318],[.136,1.46,.379],.185);
+    blade([.551,2.163,.327],[.542,1.663,.349],.192,true);
+    blade([.673,2.316,.194],[1.391,2.572,.14],.176);
+    blade([.75,2.464,.124],[1.121,3.088,.018],.207,true);
+    blade([.499,2.23,.281],[.249,1.111,.21],.203);
+    blade([.864,2.431,.131],[1.702,2.169,.013],.139,true);
+    flower(.497,2.439,.383,1.565,.126,1.117,'#48484f','#d7d3c7');
+  }else{
+    blade([.067,2.018,.03],[-.97,2.454,-.075],.226);
+    blade([.118,2.169,.03],[.967,2.706,-.074],.219,true);
+    blade([.395,1.697,.061],[.976,2.176,.063],.138);
+    blade([-.483,1.233,.131],[-1.014,1.809,.121],.158,true);
+    blade([.542,.769,.176],[.969,.382,.172],.151);
+    blade([-.588,.749,.249],[-.967,.482,.275],.124);
+    blade([-.201,.241,.111],[-.784,.09,.179],.166,true);
+    blade([-.421,1.177,.206],[-.782,2.118,.041],.136);
+    blade([.536,.664,.191],[.722,.188,.17],.176,true);
+    blade([-.643,.738,.251],[-1.136,1.206,.171],.121);
+    flower(-.074,2.448,.111,1.461,-.124,1.036,'#574d52','#d5cab6');
+    flower(-.712,.879,.58,.831,.59,.973,'#544e52','#c0b5a2');
+    flower(.743,1.032,.525,.767,.233,1.13,'#635853','#bcaa97');
+  }
+}

@@ -24,6 +24,7 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'temple-inlay':'chased','watch-case':'chased','tooth-bone':'ivory','dial-hour':'chased','dial-minute':'chased',
   'mask-inlay':'chased','striped-cloth':'twill','jackal-eyes':'silk',
   'trailing-robe':'twill','bone-grip':'ivory','crescent-blade':'watered',
   'moose-eyes':'suede','truck-emblems':'ivory','moose-rack':'antler',

@@ -21,6 +21,10 @@ const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Cor
   'wix-upload-2024-010':'Rivière|Forêt|Chutes|Lune',
   'wix-upload-2024-030':'Arbre|Forêt|Géométrie|Racines',
   'wix-upload-2024-022':'Squelettes|Crâne|Couple|Fleurs|Étoiles',
+  'wix-upload-2024-034':'Crâne|Losange|Arabesques',
+  'wix-upload-2025-014':'Crâne|Boussole|Rose des vents|Horloge|Montre',
+  'wix-upload-2025-024':'Crâne|Croix|Os|Volutes',
+  'wix-upload-2025-026':'Crâne|Roses|Bouquet',
   'wix-upload-2026-065':'Crânes|Crâne|Flammes|Feu|Skull|Œil mécanique'};
 const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').trim();
 const mountainTrail=(work,i)=>work.id==='wix-upload-2024-047'&&work.models[i]==='forest';
