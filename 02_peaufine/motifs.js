@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
-import { voyageClock, rigCrew, paddleStroke } from './voyage-clock.js?v=1';
+import { voyageClock, crew } from './voyage-clock.js?v=2';
+import { armour, rigCrest } from './bronze-guard.js?v=1';
+import { buildTape, ribbon } from './tape-relief.js?v=1';
+import { rigFlex, flex } from './relief-motion.js?v=1';
 import { buildMotor } from './supercharger.js?v=1';
 import { rigBelt, turnBelt } from './timing-gears.js?v=1';
 import { mapCompass } from './brass-instruments.js?v=1';
@@ -38,7 +41,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=16';
+import { flowStreams, textureMotif } from './ink-textures.js?v=17';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -575,11 +578,12 @@ export const supportedModels = Object.freeze((
 const truckId='wix-upload-2024-039',mooseId='wix-upload-2024-047';
 const trioId='wix-upload-2026-065';
 const memoryId='wix-upload-2024-022';
+const tapeId='wix-upload-2025-007',armourId='wix-upload-2025-003';
 const motorId='wix-upload-2024-021',voyageId='wix-upload-2024-003';
 const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
-const dioramas=new Set([motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
+const dioramas=new Set([tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
-const stationaryParts=new Set(['treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const stationaryParts=new Set(['cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -593,7 +597,12 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
-  if(workId===voyageId)voyageClock(body,part,code);
+  if(workId===armourId)armour(body,part);
+  else if(workId===tapeId){
+    buildTape(body,part);
+    root.scale.setScalar(.784);
+  }
+  else if(workId===voyageId)voyageClock(body,part,code);
   else if(workId===motorId){
     buildMotor(body,part);
     root.rotation.set(.167,-.663,0,'YXZ');
@@ -675,6 +684,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     }
   }
   const core=body.mesh();
+  if(workId===armourId)core.userData.motion='cuirass-plate';
   if(skullFrames[workId]&&code==='skull')core.userData.anatomicalSlot=true;
   if(workId===mapId&&code==='compass')core.userData.motion='bezel';
   if(flameRise)core.geometry.setAttribute('flameRise',flameRise);
@@ -685,7 +695,9 @@ function makeTemplate(code,variant,identitySeed,workId) {
   for(const {batch,motion,side,pos} of parts){
     const mesh=batch.mesh();
     if(motion==='veil-betta')mesh.material=swimMaterial(mesh.material);
-    if(motion==='voyageurs')rigCrew(mesh);
+    if(motion==='horsehair')rigCrest(mesh);
+    if(motion==='voyageurs')rigFlex(mesh,crew);
+    if(motion==='loose-tape')rigFlex(mesh,ribbon);
     if(motion==='belt-ridges')rigBelt(mesh);
     if(motion==='upper-lid')rigLid(mesh);
     if(motion==='trailing-robe')rigRobe(mesh);
@@ -773,7 +785,7 @@ const photoVariants = {
   'wix-upload-2026-071': {cat:'cocotte'},
   'wix-upload-2025-001': {cat:'black',rose:'blackwork',blossom:'blackwork'},
   'wix-upload-2025-002': {sunflower:'blackwork',flower:'blackwork'},
-  'wix-upload-2025-003': {helmet:'blackwork'},
+  'wix-upload-2025-003': {helmet:'bronze'},
   'wix-upload-2025-004': {eye:'blackwork'},
   'wix-upload-2025-005': {raptor:'blackwork'},
   'wix-upload-2025-007': {cassette:'blackwork'},
@@ -961,7 +973,13 @@ export function animateMotif(group,time,visitorPosition){
     }
     switch(p.motion){
       case 'belt-ridges': turnBelt(obj,time);break;
-      case 'pulley': case 'clockwork': obj.rotation.z=time*p.side;break;
+      case 'horsehair': flex(obj,.683*Math.sin(1.583*t)+.303*Math.sin(t*3.074));break;
+      case 'shield-wall':
+        obj.rotation.y=.029*Math.sin(t*.803);
+        obj.position.y=p.baseY+.013*Math.sin(t*1.64);
+        break;
+      case 'loose-tape': flex(obj,Math.sin(t*1.623)*.785+.215*Math.sin(2.41*t));break;
+      case 'spool': case 'pulley': case 'clockwork': obj.rotation.z=time*p.side;break;
       case 'map-pointer': obj.rotation.z=1.361+.091*Math.sin(.95*t)+.023*Math.sin(2.043*t);break;
       case 'upper-lid': blink(obj,t);break;
       case 'dial-hour': obj.rotation.z=.907-time*.003;break;
@@ -969,7 +987,7 @@ export function animateMotif(group,time,visitorPosition){
       case 'trailing-robe': obj.morphTargetInfluences[0]=.69*Math.sin(.877*t)+.31*Math.cos(1.419*t);break;
       case 'mill-wheel': obj.rotation.z=-t*.43;break;
       case 'voyageurs': case 'canoe':
-        if(p.motion==='voyageurs')paddleStroke(obj,t);
+        if(p.motion==='voyageurs')flex(obj,Math.sin(t*2.106));
         obj.position.y=p.baseY+.009*Math.sin(t*1.94);
         obj.rotation.z=.012*Math.sin(t*1.31);
         break;
