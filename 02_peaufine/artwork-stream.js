@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-121';
+import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-122';
 import { animalMotionSeed, animalRoamPose } from './animal-behaviors.js?v=animals-15';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=gait-1';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=gait-1';
@@ -16,7 +16,7 @@ import { installPhotoSeahorse, updatePhotoSeahorse } from './seahorse-photo.js?v
 import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=7';
 import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=gait-1';
 import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=gait-1';
-import { installDetailedRose } from './rose-asset.js?v=3';
+import { installDetailedRose } from './rose-asset.js?v=4';
 import { installUniqueSkull } from './skull-assets.js?v=3';
 
 // Installers still own their individual work-ID checks. Dispatch only the

@@ -26,7 +26,7 @@ assign('linen','sailboat rope windmill web');
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
   'palm-wood':'coir','island-sand':'sand',
-  'seed-head':'stipple','spring-bark':'cedar',trumpet:'veins',darner:'chitin','dragonfly-wing':'silk',
+  'flower-ink':'stipple','seed-head':'stipple','spring-bark':'cedar',trumpet:'veins',darner:'chitin','dragonfly-wing':'silk',
   'palm-crown':'veins',banking:'enamel','flight-path':'stipple',driftwood:'cedar','island-tide':'nacre',
   'chain-stones':'opal',cabochons:'opal',starlight:'opal',quills:'barbs',
   'infinity-ribbon':'watered',pan:'chased',yoke:'chased',
