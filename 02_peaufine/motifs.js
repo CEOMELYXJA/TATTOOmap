@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
+import { mapCompass } from './brass-instruments.js?v=1';
+import { mapEye, wedjat, rigLid, blink } from './watchful-eye.js?v=1';
 import { skullFrames, buildSkullFrame } from './engraved-skulls.js?v=1';
 import { embracingPair, memorialFlowers } from './memorial-flowers.js?v=1';
 import { skullTrio, swirlingFire } from './skull-trio.js?v=1';
@@ -33,7 +35,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=14';
+import { flowStreams, textureMotif } from './ink-textures.js?v=15';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -570,9 +572,10 @@ export const supportedModels = Object.freeze((
 const truckId='wix-upload-2024-039',mooseId='wix-upload-2024-047';
 const trioId='wix-upload-2026-065';
 const memoryId='wix-upload-2024-022';
-const dioramas=new Set([...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
+const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
+const dioramas=new Set([mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
-const stationaryParts=new Set(['temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const stationaryParts=new Set(['bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -586,7 +589,11 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
-  if(skullFrames[workId])buildSkullFrame(body,part,skullFrames[workId],code,identitySeed);
+  if(workId===wedjatId)wedjat(body,part);
+  else if(workId===mapId){
+    if(code==='eye')mapEye(body,part);
+    else mapCompass(body,part);
+  }else if(skullFrames[workId])buildSkullFrame(body,part,skullFrames[workId],code,identitySeed);
   else if(workId===memoryId){
     if(code==='skull')embracingPair(body);
     else memorialFlowers(body);
@@ -661,6 +668,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   const core=body.mesh();
   if(skullFrames[workId]&&code==='skull')core.userData.anatomicalSlot=true;
+  if(workId===mapId&&code==='compass')core.userData.motion='bezel';
   if(flameRise)core.geometry.setAttribute('flameRise',flameRise);
   if(!core&&!swimmers.has(code)) throw new Error('Motif sans géométrie : '+code);
   if (['tiger','lion','cub','cat','dog','pug'].includes(code)) core.userData.motion='animal-body';
@@ -669,6 +677,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   for(const {batch,motion,side,pos} of parts){
     const mesh=batch.mesh();
     if(motion==='veil-betta')mesh.material=swimMaterial(mesh.material);
+    if(motion==='upper-lid')rigLid(mesh);
     if(motion==='trailing-robe')rigRobe(mesh);
     if(motion.startsWith('moose-'))rigMoose(mesh,motion);
     if(motion.startsWith('ape-'))rigApe(mesh,motion);
@@ -941,6 +950,8 @@ export function animateMotif(group,time,visitorPosition){
       continue;
     }
     switch(p.motion){
+      case 'map-pointer': obj.rotation.z=1.361+.091*Math.sin(.95*t)+.023*Math.sin(2.043*t);break;
+      case 'upper-lid': blink(obj,t);break;
       case 'dial-hour': obj.rotation.z=.907-time*.003;break;
       case 'dial-minute': obj.rotation.z=-1.191-time*.036;break;
       case 'trailing-robe': obj.morphTargetInfluences[0]=.69*Math.sin(.877*t)+.31*Math.cos(1.419*t);break;
