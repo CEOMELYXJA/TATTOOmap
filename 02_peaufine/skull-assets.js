@@ -9,6 +9,32 @@ const designs={
   'wix-upload-2025-026':{file:'skull-lujan.glb',scale:3.05}
 };
 const cached=new Map();
+// Burnish the high points, shade the cavities and leave the original
+// base-colour, normal and occlusion maps in place. Once per cached GLB.
+export function shadeAnatomy(scene){
+  const bounds=new THREE.Box3().setFromObject(scene,true);
+  const p=new THREE.Vector3(),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  scene.traverse(mesh=>{
+    if(!mesh.isMesh||mesh.geometry.getAttribute('color'))return;
+    const a=mesh.geometry.getAttribute('position'),tone=new Uint8Array(a.count*3);
+    for(let i=0;i<a.count;i++){
+      p.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld).sub(center);
+      const x=Math.abs(p.x/size.x),y=p.y/size.y,z=p.z/size.z;
+      const eye=((x-.201)/.155)**2+((y-.04-(x-.19)*.26)/.126)**2;
+      const nose=(x/.092)**2+((y+.114)/.115)**2;
+      const hollow=1-THREE.MathUtils.smoothstep(Math.min(eye,nose),.184,1.122);
+      const undercut=1-THREE.MathUtils.smoothstep(z,.155,.409);
+      const front=THREE.MathUtils.smoothstep(z,-.093,.118);
+      const v=1-front*(.129*undercut+(.28+.489*undercut)*hollow);
+      tone[i*3]=Math.round(255*v);
+      tone[i*3+1]=Math.round(253*v);
+      tone[i*3+2]=Math.round(248*v);
+    }
+    mesh.geometry.setAttribute('color',new THREE.BufferAttribute(tone,3,true));
+    mesh.material.vertexColors=true;
+  });
+}
+
 function loadDesign(spec) {
   if(!cached.has(spec.file)) {
     const pending=Promise.all([
@@ -21,6 +47,7 @@ function loadDesign(spec) {
       if(bounds.isEmpty()||!Number.isFinite(size.length())||size.lengthSq()===0)throw new Error('Empty skull model');
       const scale=spec.scale/Math.max(size.x,size.y,size.z);
       scene.scale.setScalar(scale);scene.position.set(-center.x*scale,.15-bounds.min.y*scale,-center.z*scale);
+      shadeAnatomy(scene);
       const template=new THREE.Group();template.add(scene);return template;
     }).catch(error=>{console.warn('Detailed skull unavailable; retaining current sculpture.',error);cached.delete(spec.file);return null;});
     cached.set(spec.file,pending);
@@ -36,6 +63,12 @@ export function installUniqueSkull(group,work) {
   loadDesign(spec).then(template=>{
     if(!template||original.parent!==pivot||!group.parent)return;
     const skull=template.clone(true);skull.userData.assetSource=spec.file;
+    const slot=original.children.find(child=>child.userData.anatomicalSlot);
+    if(slot){
+      original.remove(slot);
+      original.add(skull);
+      return;
+    }
     group.userData.animatedParts=group.userData.animatedParts.filter(p=>p.object.parent!==original);
     pivot.remove(original);pivot.add(skull);
   });
