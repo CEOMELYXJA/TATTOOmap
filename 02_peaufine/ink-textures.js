@@ -25,6 +25,9 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'palm-wood':'coir','island-sand':'sand',
+  'seed-head':'stipple','spring-bark':'cedar',trumpet:'veins',darner:'chitin','dragonfly-wing':'silk',
+  'palm-crown':'veins',banking:'enamel','flight-path':'stipple',driftwood:'cedar','island-tide':'nacre',
   'chain-stones':'opal',cabochons:'opal',starlight:'opal',quills:'barbs',
   'infinity-ribbon':'watered',pan:'chased',yoke:'chased',
   'time-ink':'parchment','leaf-ribs':'veins','garden-wings':'silk',
@@ -46,6 +49,17 @@ const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Crosswise scars break the vertical strands of coconut fibre. Fine
+  // grains and shallow wind ripples follow the upper surface of the sand.
+  coir:(u,v,n)=>{
+    const strand=n(u+.016*n(u,v,7,9),v,53,6);
+    const ring=Math.cos(12*Math.PI*v+1.9*n(u,v,5,7));
+    return .481*strand+.298*n(u,v,16,14)-.19*Math.max(0,ring)**7+.115*n(u,v,56,58);
+  },
+  sand:(u,v,n)=>{
+    const beach=n(u,v,57,53);
+    return .514*beach+.242*n(u,v,13,19)+.098*Math.sin(2*Math.PI*(9*v+2*u)+4*n(u,v,3,5));
+  },
   // Micropits in the shell and the banded inclusions of the hanging cabochons.
   chitin:(u,v,n)=>{
     const p=n(u,v,39,31),edge=Math.max(0,Math.cos(44*Math.PI*u+7*n(u,v,5,9)))**4;
@@ -182,6 +196,7 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(name==='coir'||name==='sand'){mat.metalness=0;mat.roughness=name==='sand'?.918:.833;mat.clearcoat=0;}
   if(name==='chitin'){mat.metalness=.125;mat.roughness=.43;mat.clearcoat=.336;mat.clearcoatRoughness=.29;}
   if(name==='opal'){mat.metalness=.082;mat.roughness=.193;mat.clearcoat=.709;mat.iridescence=.414;mat.iridescenceIOR=1.32;}
   if(name==='graphite'){mat.metalness=.035;mat.roughness=.832;mat.clearcoat=0;}
@@ -198,7 +213,7 @@ function finish(base,name,projection,geometry,tide,region) {
     // Retain any pre-existing wing animation and artist-authored PBR maps.
     base.onBeforeCompile.call(this,shader,renderer);
     shader.uniforms.inkPattern={value:atlas};
-    const uv=projection==='antler'?'vec2(position.y+position.x*.73,abs(position.z))*.92':
+    const uv=name==='sand'?'vec2(position.x,position.z)*1.933':projection==='antler'?'vec2(position.y+position.x*.73,abs(position.z))*.92':
       projection==='river'?'vec2(position.x*2.25,position.z-position.y)':projection==='uv'?'uv*3.0':'vec2(position.x+.56*position.z,position.y-.43*position.z)*1.48';
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;')

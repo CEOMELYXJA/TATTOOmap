@@ -3,6 +3,8 @@ import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
 import { voyageClock, crew } from './voyage-clock.js?v=2';
+import { botanicalStudies, study, danceWings } from './flower-studies.js?v=1';
+import { island, bankPlane } from './island-garden.js?v=1';
 import { talisman, animateScales } from './winged-lotus.js?v=1';
 import { scorpionGarden } from './scorpion-garden.js?v=1';
 import { armour, rigCrest } from './bronze-guard.js?v=1';
@@ -43,7 +45,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=18';
+import { flowStreams, textureMotif } from './ink-textures.js?v=19';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -580,13 +582,14 @@ export const supportedModels = Object.freeze((
 const truckId='wix-upload-2024-039',mooseId='wix-upload-2024-047';
 const trioId='wix-upload-2026-065';
 const memoryId='wix-upload-2024-022';
+const islandId='wix-upload-2025-011';
 const scorpionId='wix-upload-2024-032',talismanId='wix-upload-2026-077';
 const tapeId='wix-upload-2025-007',armourId='wix-upload-2025-003';
 const motorId='wix-upload-2024-021',voyageId='wix-upload-2024-003';
 const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
-const dioramas=new Set([scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
+const dioramas=new Set([...botanicalStudies,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
-const stationaryParts=new Set(['quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const stationaryParts=new Set(['palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -600,7 +603,9 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
-  if(workId===talismanId){
+  if(botanicalStudies.has(workId))study(body,part,code,workId);
+  else if(workId===islandId)island(body,part,code);
+  else if(workId===talismanId){
     talisman(body,part,code);
     root.scale.setScalar(.837);
   }else if(workId===scorpionId)scorpionGarden(body,part,code);
@@ -691,6 +696,11 @@ function makeTemplate(code,variant,identitySeed,workId) {
     }
   }
   const core=body.mesh();
+  if(workId===islandId&&code==='palm')core.userData.motion='palm-wood';
+  if(workId===islandId&&code==='plane'){
+    core.userData.motion='banking';
+    bankPlane(core,0);
+  }
   if(workId===armourId)core.userData.motion='cuirass-plate';
   if(skullFrames[workId]&&code==='skull')core.userData.anatomicalSlot=true;
   if(workId===mapId&&code==='compass')core.userData.motion='bezel';
@@ -791,7 +801,6 @@ const photoVariants = {
   'wix-upload-2025-041': {moth:'ornamental'},
   'wix-upload-2026-071': {cat:'cocotte'},
   'wix-upload-2025-001': {cat:'black',rose:'blackwork',blossom:'blackwork'},
-  'wix-upload-2025-002': {sunflower:'blackwork',flower:'blackwork'},
   'wix-upload-2025-003': {helmet:'bronze'},
   'wix-upload-2025-004': {eye:'blackwork'},
   'wix-upload-2025-005': {raptor:'blackwork'},
@@ -799,7 +808,6 @@ const photoVariants = {
   'wix-upload-2025-008': {rose:'blackwork',hand:'blackwork',insect:'blackwork'},
   'wix-upload-2025-009': {tribal:'blackwork'},
   'wix-upload-2025-010': {geometry:'blackwork'},
-  'wix-upload-2025-011': {palm:'blackwork',plane:'blackwork',flower:'blackwork'},
   'wix-upload-2025-012': {anglerfish:'blackwork',sailboat:'blackwork'},
   'wix-upload-2025-013': {anglerfish:'blackwork'},
   'wix-upload-2025-017': {seahorse:'tropical',fish:'tropical'},
@@ -821,9 +829,7 @@ const compositions = {
   'wix-upload-2024-015': {rose:[.15,0,0,.91],butterfly:[-.637,2.453,.36,.343]},
   'wix-upload-2025-028': {bird:[.693,2.31,.11,.35]},
   'wix-upload-2025-001': {rose:[-.96,0,.32,.54],blossom:[.87,0,-.26,.43]},
-  'wix-upload-2025-002': {flower:[-.85,0,.31,.64]},
   'wix-upload-2025-008': {rose:[-.157,0,0,.626],hand:[.093,1.477,.113,.616],insect:[.669,2.566,.136,.31]},
-  'wix-upload-2025-011': {plane:[.95,1.72,-.27,.36],flower:[-.88,0,.38,.48]},
   'wix-upload-2025-012': {sailboat:[-.92,0,.45,.52]},
   'wix-upload-2025-015': {flower:[-.98,0,.45,.56]},
   'wix-upload-2026-039': {bird:[.08,1.46,-.14,.75],face:[0,.80,0,.54],turtle:[-.10,0,.22,.49]},
@@ -932,6 +938,7 @@ export function createMotif(work){
     const yaw=framed||bouquet||backdrop?0:.2*(i%2?-1:1);
     pivot.rotation.y=yaw;
     const motion=backdrop?'landscape':(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
+    if(botanicalStudies.has(work.id))animated.push({object:pivot,motion:'floral-wind',phase:(seed%997)*.016});
     if(!backdrop)animated.push({object:pivot,motion,baseY:hover,baseYaw:yaw,phase:(seed%997)*.016+(framed||bouquet?0:i)});
     for(const mesh of piece.children){
       if(mesh.userData.motion&&!stationaryParts.has(mesh.userData.motion)) animated.push({object:mesh,motion:mesh.userData.motion,side:mesh.userData.side,phase:(seed%997)*.016+(code==='rope'?0:i),restPhase:(seed%997)*.016+i*1.7,code,baseX:mesh.position.x,baseY:mesh.position.y});
@@ -979,6 +986,17 @@ export function animateMotif(group,time,visitorPosition){
     }
     switch(p.motion){
       case 'belt-ridges': turnBelt(obj,time);break;
+      case 'floral-wind':
+        obj.rotation.z=.021*Math.sin(t*.932)+.009*Math.sin(t*1.638);
+        obj.rotation.y=.056*Math.sin(t*.713);
+        break;
+      case 'dragonfly-wing': danceWings(obj,p.side,t);break;
+      case 'palm-crown':
+        obj.rotation.x=.052*Math.sin(t*1.072+p.side*.263);
+        obj.rotation.z=.063*Math.cos(t*.917+p.side*.572)+.019*Math.sin(t*2.113);
+        break;
+      case 'banking': bankPlane(obj,t);break;
+      case 'island-tide': obj.position.y=.012+.019*Math.sin(t*1.462);obj.position.z=.021*Math.sin(t*1.462);break;
       case 'yoke': case 'pan': animateScales(obj,p.side,t);break;
       case 'pincer': obj.rotation.z=.116*Math.sin(t*1.348+.731*p.side)-.021;break;
       case 'sting': obj.rotation.z=.113*Math.sin(t*1.56)+.033*Math.sin(t*3.266);break;
