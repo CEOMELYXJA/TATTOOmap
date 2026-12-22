@@ -3,6 +3,8 @@ import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
 import { voyageClock, crew } from './voyage-clock.js?v=2';
+import { talisman, animateScales } from './winged-lotus.js?v=1';
+import { scorpionGarden } from './scorpion-garden.js?v=1';
 import { armour, rigCrest } from './bronze-guard.js?v=1';
 import { buildTape, ribbon } from './tape-relief.js?v=1';
 import { rigFlex, flex } from './relief-motion.js?v=1';
@@ -16,7 +18,7 @@ import { skullTrio, swirlingFire } from './skull-trio.js?v=1';
 import { buildReaper, rigRobe } from './hooded-reaper.js?v=1';
 import { jackalMask } from './jackal-mask.js?v=1';
 import { buildMoose, rigMoose, poseMoose } from './boreal-moose.js?v=1';
-import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=1';
+import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=2';
 import { mapSurface, markSurface, swimScales } from './keratin.js?v=1';
 import { buildSilverback, poseApe, rigApe } from './silverback.js?v=1';
 import { serpent } from './serpents.js?v=1';
@@ -34,14 +36,14 @@ import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-26';
 import { mapArms } from './cephalopod.js?v=1';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-14';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-15';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=17';
+import { flowStreams, textureMotif } from './ink-textures.js?v=18';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -578,12 +580,13 @@ export const supportedModels = Object.freeze((
 const truckId='wix-upload-2024-039',mooseId='wix-upload-2024-047';
 const trioId='wix-upload-2026-065';
 const memoryId='wix-upload-2024-022';
+const scorpionId='wix-upload-2024-032',talismanId='wix-upload-2026-077';
 const tapeId='wix-upload-2025-007',armourId='wix-upload-2025-003';
 const motorId='wix-upload-2024-021',voyageId='wix-upload-2024-003';
 const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
-const dioramas=new Set([tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
+const dioramas=new Set([scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
-const stationaryParts=new Set(['cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const stationaryParts=new Set(['quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -597,7 +600,11 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
-  if(workId===armourId)armour(body,part);
+  if(workId===talismanId){
+    talisman(body,part,code);
+    root.scale.setScalar(.837);
+  }else if(workId===scorpionId)scorpionGarden(body,part,code);
+  else if(workId===armourId)armour(body,part);
   else if(workId===tapeId){
     buildTape(body,part);
     root.scale.setScalar(.784);
@@ -828,7 +835,6 @@ const compositions = {
   'wix-upload-2026-068': {paw:[-.96,0,.40,.29]},
   'wix-upload-2026-070': {butterfly:[-.91,1.64,-.12,.34],rose:[1.23,0,.42,.46],face:[.65,1.36,-.31,.55]},
   'wix-upload-2026-075': {symbols:[.49,.39,-.07,.41]},
-  'wix-upload-2026-077': {moon:[0,1.90,-.17,.48],scales:[0,.09,.30,.46]},
   'wix-upload-2026-078': {flower:[-.70,.25,.25,.63]}
 };
 
@@ -973,6 +979,9 @@ export function animateMotif(group,time,visitorPosition){
     }
     switch(p.motion){
       case 'belt-ridges': turnBelt(obj,time);break;
+      case 'yoke': case 'pan': animateScales(obj,p.side,t);break;
+      case 'pincer': obj.rotation.z=.116*Math.sin(t*1.348+.731*p.side)-.021;break;
+      case 'sting': obj.rotation.z=.113*Math.sin(t*1.56)+.033*Math.sin(t*3.266);break;
       case 'horsehair': flex(obj,.683*Math.sin(1.583*t)+.303*Math.sin(t*3.074));break;
       case 'shield-wall':
         obj.rotation.y=.029*Math.sin(t*.803);

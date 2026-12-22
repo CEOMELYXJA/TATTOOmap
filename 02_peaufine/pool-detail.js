@@ -5,7 +5,8 @@ import * as THREE from 'three';
 const wet=new Set(['fish','seahorse','betta','anglerfish','swordfish','lotus']);
 const pools=new Map(),tau=Math.PI*2,clock={value:0};
 const color=hex=>new THREE.Color(hex);
-export const hasPool=work=>work.models.some(code=>wet.has(code));
+// The winged lotus hangs from a chain with the scales. It has no waterline.
+export const hasPool=work=>work.id!=='wix-upload-2026-077'&&work.models.some(code=>wet.has(code));
 export function ripplePools(time){clock.value=time;}
 function pattern(work){
   let v=0;for(const c of work.id)v=(v*31+c.charCodeAt(0))>>>0;

@@ -19,11 +19,15 @@ assign('nacre','seahorse fish betta swordfish anglerfish dragon snake turtle jel
 assign('ivory','skull reaper');
 assign('chased','compass mechanism scales helmet vehicle plane cassette');
 assign('suede','hand face lips eye greenfigure octopus frog');
-assign('silk','insect butterfly moth scorpion heart');
+assign('silk','insect butterfly moth heart');
+assign('chitin','scorpion');
 assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'chain-stones':'opal',cabochons:'opal',starlight:'opal',quills:'barbs',
+  'infinity-ribbon':'watered',pan:'chased',yoke:'chased',
+  'time-ink':'parchment','leaf-ribs':'veins','garden-wings':'silk',
   'cuirass-plate':'hammered','bronze-inlay':'chased',horsehair:'barbs',cuirass:'twill','shield-wall':'hammered',
   'ink-tiles':'graphite','ink-flecks':'stipple','cassette-label':'parchment','loose-tape':'watered',spool:'turned',
   'belt-base':'rubber','belt-ridges':'rubber','scoop-teeth':'ivory','scoop-tongue':'suede',
@@ -42,6 +46,15 @@ const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Micropits in the shell and the banded inclusions of the hanging cabochons.
+  chitin:(u,v,n)=>{
+    const p=n(u,v,39,31),edge=Math.max(0,Math.cos(44*Math.PI*u+7*n(u,v,5,9)))**4;
+    return -.41*Math.exp(-152*(p-.237)**2)+.399*p+.168*edge+.16*n(u,v,12,13);
+  },
+  opal:(u,v,n)=>{
+    const a=n(u,v,7,12),b=n(u,v,3,4),streak=Math.cos(6*Math.PI*(u+v)+7*b+3*a);
+    return .196*streak+.51*a+.249*b+.13*n(u,v,33,27);
+  },
   // Broken graphite grains on the cassette field and planishing marks on bronze.
   graphite:(u,v,n)=>{
     const grain=n(u,v,61,55),shale=n(u,v,12,14);
@@ -169,6 +182,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(name==='chitin'){mat.metalness=.125;mat.roughness=.43;mat.clearcoat=.336;mat.clearcoatRoughness=.29;}
+  if(name==='opal'){mat.metalness=.082;mat.roughness=.193;mat.clearcoat=.709;mat.iridescence=.414;mat.iridescenceIOR=1.32;}
   if(name==='graphite'){mat.metalness=.035;mat.roughness=.832;mat.clearcoat=0;}
   if(name==='hammered'){mat.metalness=.506;mat.roughness=.39;mat.clearcoat=.154;}
   if(name==='rubber'){mat.metalness=.017;mat.roughness=.807;mat.clearcoat=0;}
