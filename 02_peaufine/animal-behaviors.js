@@ -76,9 +76,9 @@ function blossomFlight(x,z,seed,time,index,out){
     1-ease(weight*26));
 }
 export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
-  // The framed plush and its rainbow form a single animated sculpture.
+  // The bear stays in its heart and the dated scorpion among its petals.
   // Search, streaming and animation must agree on the same location.
-  if(workId==='wix-upload-2026-040')return null;
+  if(workId==='wix-upload-2026-040'||workId==='wix-upload-2024-032')return null;
   if(!roaming.has(code))return null;
   const t=Number.isFinite(time)?Math.max(0,time):0, phase=index*1.7+(Number(seed)||0);
   if(index>0&&winged.has(code)&&floralFlights.has(workId))return blossomFlight(homeX,homeZ,seed,t,index,out);
