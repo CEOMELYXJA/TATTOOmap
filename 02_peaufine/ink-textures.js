@@ -24,6 +24,9 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'eye-frame':'chased','inlaid-lines':'patina','upper-lid':'suede',
+  'map-card':'parchment','globe-paper':'parchment','map-lines':'stipple','dial-paper':'parchment',
+  'map-pointer':'patina','bezel':'patina',
   'temple-inlay':'chased','watch-case':'chased','tooth-bone':'ivory','dial-hour':'chased','dial-minute':'chased',
   'mask-inlay':'chased','striped-cloth':'twill','jackal-eyes':'silk',
   'trailing-robe':'twill','bone-grip':'ivory','crescent-blade':'watered',
@@ -35,6 +38,19 @@ const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Long pressed paper fibres, darker foxing and worn copper alloy.
+  parchment:(u,v,n)=>{
+    const tide=n(u+.037*n(u,v,7,12),v,4,5);
+    const stain=THREE.MathUtils.smoothstep(n(u,v,17,21)+tide*.45,.214,.466);
+    const thread=n(u+.021*n(u,v,4,12),v,49,8);
+    return .37*tide+.232*thread+.269*n(u,v,7,44)+.334*n(u,v,61,57)-.231*stain;
+  },
+  patina:(u,v,n)=>{
+    const oxide=n(u,v,5,6)+n(u,v,13,16)*.637+n(u,v,28,27)*.306;
+    const bloom=THREE.MathUtils.smoothstep(oxide,.145,.547);
+    const pits=Math.max(0,n(u,v,44,47))**2;
+    return .114+.216*n(u,v,56,51)-.493*bloom-.762*pits;
+  },
   // Herringbone twill and watered steel have different directional grain.
   twill:(u,v,n)=>{
     const bend=Math.abs((u*6)%1-.5);
@@ -130,6 +146,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(name==='parchment'){mat.metalness=.012;mat.roughness=.91;mat.clearcoat=0;}
+  if(name==='patina'){mat.metalness=.49;mat.roughness=.38;}
   if(name==='twill'){mat.sheen=.47;mat.sheenRoughness=.886;mat.roughness=.83;mat.clearcoat=.012;}
   if(name==='watered'){mat.metalness=.571;mat.roughness=.31;mat.clearcoat=.29;}
   if(projection==='river'){mat.roughness=.23;mat.metalness=.085;}
@@ -162,6 +180,12 @@ function finish(base,name,projection,geometry,tide,region) {
           float crest=pow(max(0.,sin(flowPhase+inkDetail*4.)),5.);
           outgoingLight+=vec3(.095,.168,.16)*crest;
           #include <opaque_fragment>`);
+    }
+    if(projection==='patina'){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+        float tarnish=smoothstep(.089,.417,-inkDetail);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.049,.142,.112),.714*tarnish);
+        #include <roughnessmap_fragment>`);
     }
     if(projection==='paint'){
       shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
@@ -200,7 +224,7 @@ export function textureMotif(code,pivot,piece) {
     if(!mesh.isMesh)return;
     fitFace(mesh,code,pivot.parent?.userData.workId);
     const motion=mesh.userData.motion;
-    const projection=motion==='moose-rack'?'antler':code==='vehicle'&&!motion?'paint':
+    const projection=accentsByPart[motion]==='patina'?'patina':motion==='moose-rack'?'antler':code==='vehicle'&&!motion?'paint':
       motion==='current'?'river':mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
       mesh.geometry.attributes.uv?'uv':'local';
     const tide=mesh.geometry.attributes.tidalArm?'octopus':code==='jellyfish'?'jellyfish':'';
