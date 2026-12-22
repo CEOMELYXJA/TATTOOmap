@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-118';
+import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-119';
 import { animalMotionSeed, animalRoamPose } from './animal-behaviors.js?v=animals-14';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=gait-1';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=gait-1';

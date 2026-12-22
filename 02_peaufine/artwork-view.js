@@ -16,6 +16,8 @@ const subjects={
 };
 const companions=new Set(['cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);
 const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Corbeau|Oiseau',
+  'wix-upload-2025-007':'Cassette|Ruban|Musique|Mike Herrera|Alvéoles|Superman',
+  'wix-upload-2025-003':'Casque|Guerrier|Spartiate|Bouclier|Armure|Hoplite',
   'wix-upload-2024-003':'Boussole|Compas|Horloge|Montre|Canot|Voyageurs|Engrenages|Lune|Forêt',
   'wix-upload-2024-021':'Mécanique|Moteur|Mopar|Poulies|Courroie|V8',
   'wix-upload-2024-018':'Boussole|Compas|Globe|Carte|Cadran|Œil|Horloge',

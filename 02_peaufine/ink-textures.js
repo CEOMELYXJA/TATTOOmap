@@ -24,6 +24,8 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'cuirass-plate':'hammered','bronze-inlay':'chased',horsehair:'barbs',cuirass:'twill','shield-wall':'hammered',
+  'ink-tiles':'graphite','ink-flecks':'stipple','cassette-label':'parchment','loose-tape':'watered',spool:'turned',
   'belt-base':'rubber','belt-ridges':'rubber','scoop-teeth':'ivory','scoop-tongue':'suede',
   treetops:'veins',voyageurs:'twill',pulley:'turned','polished-alloy':'turned',clockwork:'chased',
   'eye-frame':'chased','inlaid-lines':'patina','upper-lid':'suede',
@@ -40,6 +42,15 @@ const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Broken graphite grains on the cassette field and planishing marks on bronze.
+  graphite:(u,v,n)=>{
+    const grain=n(u,v,61,55),shale=n(u,v,12,14);
+    return .55*grain+.3*shale-.23*Math.max(0,Math.sin(2*Math.PI*(41*u+37*v)+12*shale))**6;
+  },
+  hammered:(u,v,n)=>{
+    const dents=Math.abs(n(u,v,17,15)),wear=n(u,v,6,7);
+    return -.37+1.271*dents+.266*wear+.32*n(u,v,58,56)+.243*Math.exp(-173*(dents-.178)**2);
+  },
   // Soft dusty rubber between the tread ribs, fine turning lines on the aluminium.
   rubber:(u,v,n)=>{
     const pore=n(u,v,57,53),rub=n(u,v+.038*n(u,v,5,7),13,41);
@@ -158,6 +169,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(name==='graphite'){mat.metalness=.035;mat.roughness=.832;mat.clearcoat=0;}
+  if(name==='hammered'){mat.metalness=.506;mat.roughness=.39;mat.clearcoat=.154;}
   if(name==='rubber'){mat.metalness=.017;mat.roughness=.807;mat.clearcoat=0;}
   if(name==='turned'){mat.metalness=.642;mat.roughness=.28;mat.clearcoat=.221;}
   if(name==='parchment'){mat.metalness=.012;mat.roughness=.91;mat.clearcoat=0;}

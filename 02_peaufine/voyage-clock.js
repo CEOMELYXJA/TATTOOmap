@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { Relief, fullMoon, pine } from './woodland-relief.js?v=2';
 import { hue, line, tau } from './sculpting.js?v=1';
 import { bezel, casing, compass, numerals, needle } from './brass-instruments.js?v=1';
@@ -135,7 +134,7 @@ function birchCanoe(part){
   s.finish(part('canoe',0,zero,'rope'));
 }
 
-function crew(beat){
+export function crew(beat){
   const s=new Relief();
   for(let j=0;j<5;j++){
     const t=-.606+j*.304,side=j%2?-1:1,steering=j===4;
@@ -203,22 +202,4 @@ export function voyageClock(b,part,code){
   birchCanoe(part);
   crew(0).finish(part('voyageurs',0,zero,'rope'));
   s.finish(b);
-}
-
-export function rigCrew(mesh){
-  const g=mesh.geometry,p=g.attributes.position.array;
-  g.morphTargetsRelative=true;
-  g.morphAttributes.position=[-1,1].map(sign=>{
-    const d=new Float32Array(crew(sign).positions);
-    for(let k=0;k<d.length;k++)d[k]-=p[k];
-    return new THREE.BufferAttribute(d,3);
-  });
-  g.computeBoundingSphere();
-  mesh.updateMorphTargets();
-}
-
-export function paddleStroke(mesh,time){
-  const beat=Math.sin(time*2.106);
-  mesh.morphTargetInfluences[0]=Math.max(0,-beat);
-  mesh.morphTargetInfluences[1]=Math.max(0,beat);
 }
