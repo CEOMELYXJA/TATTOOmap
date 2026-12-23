@@ -3,6 +3,7 @@ import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
 import { voyageClock, crew } from './voyage-clock.js?v=2';
+import { fineSigns, arrowsId, raisedSign } from './sign-relief.js?v=1';
 import { sleeveDesigns, sleeve } from './ink-cuffs.js?v=1';
 import { etchedDesigns, etchedPiece } from './etched-jewels.js?v=1';
 import { fineFlowers, lineDesigns, smokeShape } from './flower-lines.js?v=1';
@@ -50,7 +51,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=23';
+import { flowStreams, textureMotif } from './ink-textures.js?v=24';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -591,7 +592,7 @@ const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
 const floralScenes=new Set([...botanicalStudies,...Object.keys(lineDesigns),...Object.keys(wristDesigns)]);
 const dioramas=new Set([...sleeveDesigns,...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
-const stationaryParts=new Set(['obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const stationaryParts=new Set(['inlaid-silver','silk-rims','obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -605,7 +606,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
-  if(sleeveDesigns.has(workId))sleeve(body,part,workId);
+  if(fineSigns.has(workId))raisedSign(body,part,workId,code);
+  else if(sleeveDesigns.has(workId))sleeve(body,part,workId);
   else if(etchedDesigns.has(workId))etchedPiece(body,part,code,workId);
   else if(lineDesigns[workId])fineFlowers(body,part,lineDesigns[workId]);
   else if(wristDesigns[workId])drawBouquet(body,part,wristDesigns[workId]);
@@ -689,8 +691,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
   const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
-  if (!sceneWork&&!handCarved.has(code)&&!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
-  if(!sceneWork&&!swimmers.has(code)&&!handCarved.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  if (!sceneWork&&!fineSigns.has(workId)&&!handCarved.has(code)&&!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
+  if(!sceneWork&&!fineSigns.has(workId)&&!swimmers.has(code)&&!handCarved.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   const greyLion=code==='lion'&&variant==='crowned';
@@ -705,7 +707,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   const core=body.mesh();
   if(workId==='wix-upload-2025-002'&&code==='sunflower')core.userData.sunflowerSlot=true;
-  if(sleeveDesigns.has(workId)||etchedDesigns.has(workId))core.userData.motion='obsidian-lines';
+  if(sleeveDesigns.has(workId)||etchedDesigns.has(workId)||fineSigns.has(workId)&&code!=='web')core.userData.motion='obsidian-lines';
   if(workId===islandId&&code==='palm')core.userData.motion='palm-wood';
   if(workId===islandId&&code==='plane'){
     core.userData.motion='banking';
@@ -739,6 +741,11 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // These portraits span two material batches in the same modelling space.
   // Normalizing their bounds independently would split the face from its frame.
+  if(workId===arrowsId){
+    root.scale.setScalar(1.57);
+    root.position.y=-.182;
+    return root;
+  }
   if(workId==='wix-upload-2024-029'&&code==='octopus'){
     root.scale.setScalar(.84);
     root.position.y=.61;
@@ -855,7 +862,7 @@ const compositions = {
   'wix-upload-2024-029': {skull:[.127,.463,.255,.24]},
   'wix-upload-2026-068': {paw:[-.96,0,.40,.29]},
   'wix-upload-2026-070': {butterfly:[-.91,1.64,-.12,.34],rose:[1.23,0,.42,.46],face:[.65,1.36,-.31,.55]},
-  'wix-upload-2026-075': {symbols:[.49,.39,-.07,.41]},
+  [arrowsId]: {symbols:[0,0,0,1]},
   'wix-upload-2026-078': {flower:[-.70,.25,.25,.63]}
 };
 
@@ -867,7 +874,7 @@ function planFor(work){
     const variant=variantFor(code,work,seed);
     // Retain work-specific sculptures where the builder uses the artwork's
     // identity; otherwise reuse geometry for smoother navigation.
-    const individual=dioramas.has(work.id) || work.id===mooseId || code==='snake' || code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='rope' || code==='octopus' || code==='mechanism' || flora.has(code);
+    const individual=fineSigns.has(work.id) || dioramas.has(work.id) || work.id===mooseId || code==='snake' || code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='rope' || code==='octopus' || code==='mechanism' || flora.has(code);
     const identity=String(work.id || work.title)+':'+code+':'+i;
     const identitySeed=individual?hash(identity):0;
     const key=code+':'+variant+(individual?':'+identity:'');
@@ -927,7 +934,7 @@ export function createMotif(work){
   const models=work.models;
   group.userData.workId=work.id;
   const portrait=portraitFrames[work.id],sceneWork=dioramas.has(work.id);
-  const framed=!!portrait||work.id==='wix-upload-2026-040'||work.id==='wix-upload-2024-008';
+  const framed=!!portrait||work.id===arrowsId||work.id==='wix-upload-2026-040'||work.id==='wix-upload-2024-008';
   const bouquet=['wix-upload-2025-008','wix-upload-2024-015','wix-upload-2025-028'].includes(work.id);
   if(!Array.isArray(models)||!models.length) throw new Error('Cette œuvre demande au moins un motif.');
   const recipes=planFor(work);
