@@ -3,6 +3,7 @@ import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
 import { voyageClock, crew } from './voyage-clock.js?v=2';
+import { sleeveDesigns, sleeve } from './ink-cuffs.js?v=1';
 import { etchedDesigns, etchedPiece } from './etched-jewels.js?v=1';
 import { fineFlowers, lineDesigns, smokeShape } from './flower-lines.js?v=1';
 import { wristDesigns, drawBouquet } from './wrist-bouquets.js?v=1';
@@ -591,7 +592,7 @@ const tapeId='wix-upload-2025-007',armourId='wix-upload-2025-003';
 const motorId='wix-upload-2024-021',voyageId='wix-upload-2024-003';
 const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
 const floralScenes=new Set([...botanicalStudies,...Object.keys(lineDesigns),...Object.keys(wristDesigns)]);
-const dioramas=new Set([...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
+const dioramas=new Set([...sleeveDesigns,...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
 const stationaryParts=new Set(['obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
@@ -607,7 +608,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
-  if(etchedDesigns.has(workId))etchedPiece(body,part,code,workId);
+  if(sleeveDesigns.has(workId))sleeve(body,part,workId);
+  else if(etchedDesigns.has(workId))etchedPiece(body,part,code,workId);
   else if(lineDesigns[workId])fineFlowers(body,part,lineDesigns[workId]);
   else if(wristDesigns[workId])drawBouquet(body,part,wristDesigns[workId]);
   else if(botanicalStudies.has(workId))study(body,part,code,workId);
@@ -704,7 +706,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   const core=body.mesh();
   if(workId==='wix-upload-2025-002'&&code==='sunflower')core.userData.sunflowerSlot=true;
-  if(etchedDesigns.has(workId))core.userData.motion='obsidian-lines';
+  if(sleeveDesigns.has(workId)||etchedDesigns.has(workId))core.userData.motion='obsidian-lines';
   if(workId===islandId&&code==='palm')core.userData.motion='palm-wood';
   if(workId===islandId&&code==='plane'){
     core.userData.motion='banking';
@@ -948,6 +950,8 @@ export function createMotif(work){
     const yaw=framed||bouquet||backdrop?0:.2*(i%2?-1:1);
     pivot.rotation.y=yaw;
     const motion=backdrop?'landscape':(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
+    if(sleeveDesigns.has(work.id))animated.push({object:pivot,motion:'turn-cuff',phase:(seed%997)*.016,
+      side:code==='geometry'?.356:.112});
     if(floralScenes.has(work.id))animated.push({object:pivot,motion:'floral-wind',phase:(seed%997)*.016});
     if(!backdrop)animated.push({object:pivot,motion,baseY:hover,baseYaw:yaw,phase:(seed%997)*.016+(framed||bouquet?0:i)});
     for(const mesh of piece.children){
@@ -1008,6 +1012,7 @@ export function animateMotif(group,time,visitorPosition){
       case 'banking': bankPlane(obj,t);break;
       case 'island-tide': obj.position.y=.012+.019*Math.sin(t*1.462);obj.position.z=.021*Math.sin(t*1.462);break;
       case 'yoke': case 'pan': animateScales(obj,p.side,t);break;
+      case 'turn-cuff': obj.rotation.y=p.side*Math.sin(.393*t);break;
       case 'mandala-heart': obj.rotation.z=p.side*(.064*Math.sin(t*.409)+.026*Math.sin(t*.918));break;
       case 'pendant-fall': obj.rotation.z=.073*Math.sin(1.451*t)+.016*Math.sin(2.478*t);break;
       case 'pincer': obj.rotation.z=.116*Math.sin(t*1.348+.731*p.side)-.021;break;
