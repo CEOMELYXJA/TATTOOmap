@@ -16,6 +16,10 @@ const subjects={
 };
 const companions=new Set(['cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);
 const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Corbeau|Oiseau',
+  'wix-upload-2025-016':'Tige sinueuse|Volutes|Fumée|Fleurs',
+  'wix-upload-2025-032':'Rameau de fleurs|Cheville|Marguerites',
+  'wix-upload-2026-066':'Branche en lignes fines|Bélier|Lavande|Fleurs|Étoiles',
+  'wix-upload-2026-079':'Branche fleurie|Bourgeons|Épaule|Clavicule',
   'wix-upload-2024-017':'Duo floral|Fleurs|Étamines',
   'wix-upload-2024-023':'Bouquet|Fleurs|Rose|Pivoine|Baies',
   'wix-upload-2024-024':'Branche de poignet|Fleurs|Étoiles',
