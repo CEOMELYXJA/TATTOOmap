@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
+import { brig, sails } from './square-rigger.js?v=1';
 import { voyageClock, crew } from './voyage-clock.js?v=2';
 import { fineSigns, arrowsId, raisedSign } from './sign-relief.js?v=1';
 import { sleeveDesigns, sleeve } from './ink-cuffs.js?v=1';
@@ -25,12 +26,12 @@ import { skullTrio, swirlingFire } from './skull-trio.js?v=1';
 import { buildReaper, rigRobe } from './hooded-reaper.js?v=1';
 import { jackalMask } from './jackal-mask.js?v=1';
 import { buildMoose, rigMoose, poseMoose } from './boreal-moose.js?v=1';
-import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=2';
+import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=3';
 import { mapSurface, markSurface, swimScales } from './keratin.js?v=1';
 import { buildSilverback, poseApe, rigApe } from './silverback.js?v=1';
 import { serpent } from './serpents.js?v=1';
-import { lionHead, rigLionLids, blinkLion } from './lion-portrait.js?v=2';
-import { lionessId, wireId, lionessFace, lionessFlowers, climbingRose, forearmWire } from './animal-bouquets.js?v=1';
+import { lionHead, rigLionLids, blinkLion, maneLocks, lionCoat, lionPaw, tailBrush, rigPaw, plantPaw } from './lion-portrait.js?v=3';
+import { lionessId, wireId, lionessFace, lionessFlowers, climbingRose, forearmWire } from './animal-bouquets.js?v=2';
 import { eagleCrest, birdFace } from './avian-relief.js?v=1';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { makeHourglass } from './hourglass.js?v=1';
@@ -38,13 +39,13 @@ import { mapPetals, petalFinish } from './petal-light.js?v=2';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-14';
 import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { buildInsectSculpture } from './insect-sculptures.js?v=13';
-import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=2';
-import { addTurtleShellAndFlippers } from './marine-sculpture.js?v=5';
-import { buildMarineFish, towline } from './marine-relief.js?v=2';
+import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=3';
+import { addTurtleShellAndFlippers } from './marine-sculpture.js?v=6';
+import { buildMarineFish, towline, finWeights } from './marine-relief.js?v=3';
 import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
-import { build2024 } from './motifs-2024.js?v=organic-27';
-import { mapArms } from './cephalopod.js?v=2';
+import { build2024 } from './motifs-2024.js?v=organic-28';
+import { mapArms } from './cephalopod.js?v=3';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-15';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
@@ -52,7 +53,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=26';
+import { flowStreams, textureMotif } from './ink-textures.js?v=27';
 import { moveTides } from './tide-skin.js?v=2';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -126,6 +127,7 @@ class Batch {
     if (!this.positions.length) return null;
     const geometry=packGeometry(this);
     mapSurface(geometry,this.spans);
+    finWeights(geometry,this.spans);
     mapArms(geometry,this.spans);
     if(this.spans.some(span=>span.petal)){
       mapPetals(geometry,this.spans);
@@ -232,15 +234,26 @@ function feline(b,part,code,variant) {
   const body = stripes ? (variant==='blackwork' ? '#8c8984' : '#ce8035') : kitten ? (variant==='black' ? '#35323c' : variant==='sleepy' || variant==='cocotte' ? '#898783' : '#9d806a') : mane && variant==='crowned' ? '#89827c' : '#bd965d';
   const headY = 1.99, hx = .91;
   addOrganicBody(code,variant,b);
+  const grey=mane&&variant==='crowned';
+  if(mane||cub)lionCoat(b,cub,grey);
   for (const s of [-1,1]) {
     for (const [x,back] of [[-.69,true],[.59,false]]) {
       const limb=part(back?'leg-back':'leg-front',(back?-1:1)*s,[x,1.12,s*(back?.28:.26)]);
       animatedLeg(limb,back,body);
+      if(mane||cub)lionPaw(limb,back,cub,grey);
     }
   }
-  b.path([[-.9,1.41,0],[-1.29,1.4,-.05],[-1.56,.91,.04],[-1.89,1.0,.12],[-1.96,1.31,.15]],.094,body);
-  if (mane || stripes || cub) b.ball([-1.96,1.31,.15],[.12,.19,.12],mane?'#7e4a2d':ink);
-  if (mane) addOrganicMane(b,variant);
+  if(mane||cub){
+    tailBrush(0,cub,grey).finish(part('lion-tail',1,[0,0,0]));
+  }else{
+    b.path([[-.9,1.41,0],[-1.29,1.4,-.05],[-1.56,.91,.04],[-1.89,1.0,.12],[-1.96,1.31,.15]],.094,body);
+    if(stripes)b.ball([-1.96,1.31,.15],[.12,.19,.12],ink);
+  }
+  if(mane){
+    const root=b.spans.length;
+    addOrganicMane(b,variant);
+    maneLocks(b,root,variant);
+  }
   if(mane||cub)lionHead(b,part,cub,variant);
   if (kitten && variant==='sleepy') {
     for(const z of [-.31,.31]) for(let k=0;k<3;k++) b.path([[-.45+k*.24,1.68,z],[-.32+k*.24,1.52,z*1.1],[-.42+k*.24,1.38,z*1.1]],.025,ink);
@@ -249,7 +262,7 @@ function feline(b,part,code,variant) {
     const z=s*.27;
     if(kitten) {
       petEar(b,[hx-.12,2.32,z],[.15,.25,.105],body,variant==='black'?'#6d575c':'#b88b8c',s);
-    } else {
+    } else if(!mane&&!cub) {
       b.ball([hx-.17,2.31,z],[.14,.18,.11],ink);
       b.ball([hx-.14,2.32,z+s*.07],[.096,.12,.055],body);
     }
@@ -592,8 +605,8 @@ const motorId='wix-upload-2024-021',voyageId='wix-upload-2024-003';
 const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
 const floralScenes=new Set([...botanicalStudies,...Object.keys(lineDesigns),...Object.keys(wristDesigns)]);
 const dioramas=new Set([lionessId,wireId,...sleeveDesigns,...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
-const handCarved=new Set(['anubis','elk','reaper']);
-const stationaryParts=new Set(['medusa-glass','octopus-iris','inlaid-silver','silk-rims','obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const handCarved=new Set(['sailboat','anubis','elk','reaper']);
+const stationaryParts=new Set(['planked-hull','tarred-lines','medusa-glass','octopus-iris','inlaid-silver','silk-rims','obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -619,6 +632,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     else climbingRose(body,part);
     root.scale.setScalar(.924);root.position.y=.214;
   }else if(fineSigns.has(workId))raisedSign(body,part,workId,code);
+  else if(code==='sailboat')brig(body,part);
   else if(sleeveDesigns.has(workId))sleeve(body,part,workId);
   else if(etchedDesigns.has(workId))etchedPiece(body,part,code,workId);
   else if(lineDesigns[workId])fineFlowers(body,part,lineDesigns[workId]);
@@ -709,7 +723,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   // the default bright colours used by the garden variants.
   const greyLion=code==='lion'&&variant==='crowned';
   if (variant === 'blackwork' || floralDesign.blackwork || greyLion || workId===lionessId) {
-    const neutral=greyLion?parts.filter(({motion})=>motion.startsWith('leg-')):parts;
+    const neutral=greyLion?parts.filter(({motion})=>motion.startsWith('leg-')||motion==='lion-tail'):parts;
     for (const batch of [body, ...neutral.map(part => part.batch)]) {
       for (let i=0; i<batch.colors.length; i+=3) {
         const value = batch.colors[i]*.2126 + batch.colors[i+1]*.7152 + batch.colors[i+2]*.0722;
@@ -725,6 +739,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     core.userData.motion='banking';
     bankPlane(core,0);
   }
+  if(code==='sailboat')core.userData.motion='planked-hull';
   if(workId===armourId)core.userData.motion='cuirass-plate';
   if(workId===lionessId&&code==='lioness')core.userData.motion='lioness-face';
   if(workId===wireId&&code==='symbols')core.userData.motion='inlaid-silver';
@@ -741,15 +756,18 @@ function makeTemplate(code,variant,identitySeed,workId) {
     if(motion==='horsehair')rigCrest(mesh);
     if(motion==='voyageurs')rigFlex(mesh,crew);
     if(motion==='smoke')rigFlex(mesh,smokeShape);
+    if(motion==='reefed-sail')rigFlex(mesh,sails);
     if(motion==='loose-tape')rigFlex(mesh,ribbon);
     if(motion==='belt-ridges')rigBelt(mesh);
     if(motion==='upper-lid')rigLid(mesh);
+    if((code==='lion'||code==='cub')&&motion.startsWith('leg-'))rigPaw(mesh,motion==='leg-back');
+    if(motion==='lion-tail')rigFlex(mesh,sign=>tailBrush(sign,code==='cub',greyLion));
     if(motion==='lion-lids')rigLionLids(mesh,code==='cub',greyLion||code==='lioness',code==='lioness');
     if(motion==='trailing-robe')rigRobe(mesh);
     if(motion.startsWith('moose-'))rigMoose(mesh,motion);
     if(motion.startsWith('ape-'))rigApe(mesh,motion);
     mesh.position.set(...pos); mesh.userData={motion,side};
-    // Parent all three finishes to the moving head, including sit transitions.
+    // Lion details share the body's height during sit transitions.
     if(motion.startsWith('lion-'))core.add(mesh);
     else root.add(mesh);
   }
@@ -866,14 +884,14 @@ const compositions = {
   'wix-upload-2025-028': {bird:[.693,2.31,.11,.35]},
   'wix-upload-2025-001': {rose:[-.96,0,.32,.54],blossom:[.87,0,-.26,.43]},
   'wix-upload-2025-008': {rose:[-.157,0,0,.626],hand:[.093,1.477,.113,.616],insect:[.669,2.566,.136,.31]},
-  'wix-upload-2025-012': {sailboat:[-.92,0,.45,.52]},
+  'wix-upload-2025-012': {sailboat:[-.421,.018,.326,.60]},
   'wix-upload-2025-015': {flower:[-.98,0,.45,.56]},
   'wix-upload-2026-039': {bird:[.08,1.46,-.14,.75],face:[0,.80,0,.54],turtle:[-.10,0,.22,.49]},
   'wix-upload-2026-040': {bear:[0,.57,.24,.60],heart:[0,0,-.31,1.13]},
   'wix-upload-2026-064': {snake:[-1.05,0,.35,.59],butterfly:[.93,1.67,-.03,.34],flower:[1.03,0,.52,.49]},
   'wix-upload-2026-067': {lips:[0,0,0,1]},
   'wix-upload-2025-035': {rope:[0,0,0,1]},
-  'wix-upload-2024-029': {skull:[.127,.463,.255,.24]},
+  'wix-upload-2024-029': {skull:[-.047,.388,.289,.307]},
   'wix-upload-2026-068': {paw:[-.96,0,.40,.29]},
   'wix-upload-2026-070': {butterfly:[-.91,1.64,-.12,.34],rose:[1.23,0,.42,.46],face:[.65,1.36,-.31,.55]},
   [arrowsId]: {symbols:[0,0,0,1]},
@@ -973,7 +991,7 @@ export function createMotif(work){
     const backdrop=sceneWork||work.id===mooseId&&code==='forest';
     const yaw=framed||bouquet||backdrop?0:.2*(i%2?-1:1);
     pivot.rotation.y=yaw;
-    const motion=backdrop?'landscape':(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
+    const motion=code==='sailboat'?'moored':backdrop?'landscape':(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
     if(sleeveDesigns.has(work.id))animated.push({object:pivot,motion:'turn-cuff',phase:(seed%997)*.016,
       side:code==='geometry'?.356:.112});
     if(floralScenes.has(work.id))animated.push({object:pivot,motion:'floral-wind',phase:(seed%997)*.016});
@@ -982,7 +1000,7 @@ export function createMotif(work){
       if(mesh.userData.motion&&!stationaryParts.has(mesh.userData.motion)) animated.push({object:mesh,motion:mesh.userData.motion,side:mesh.userData.side,phase:(seed%997)*.016+(code==='rope'?0:i),restPhase:(seed%997)*.016+i*1.7,code,baseX:mesh.position.x,baseY:mesh.position.y});
     }
   });
-  if(hasPool(work))group.add(poolAtHome(work));
+  if(hasPool(work))group.add(poolAtHome(work,group));
   const primaryBounds=new THREE.Box3().setFromObject(portrait||bouquet||sceneWork?group:group.children[0]);
   group.userData.motionSeed=(seed%997)*.016;
   // The animated pivot already includes any flight height. Keep the aim
@@ -1059,6 +1077,13 @@ export function animateMotif(group,time,visitorPosition){
         obj.position.y=p.baseY+.013*Math.sin(t*1.64);
         break;
       case 'smoke': flex(obj,.793*Math.sin(t*1.196)+.2*Math.cos(t*1.932));break;
+      case 'moored':
+        obj.position.y=p.baseY+.014*Math.sin(t*1.26);
+        obj.rotation.z=.021*Math.sin(t*1.26+.7);
+        obj.rotation.x=.039*Math.sin(t*.93);
+        obj.rotation.y=p.baseYaw+.059*Math.sin(.576*t);
+        break;
+      case 'reefed-sail': flex(obj,.716*Math.sin(t*1.26+.28)+.271*Math.sin(t*2.74));break;
       case 'loose-tape': flex(obj,Math.sin(t*1.623)*.785+.215*Math.sin(2.41*t));break;
       case 'spool': case 'pulley': case 'clockwork': obj.rotation.z=time*p.side;break;
       case 'map-pointer': obj.rotation.z=1.361+.091*Math.sin(.95*t)+.023*Math.sin(2.043*t);break;
@@ -1079,8 +1104,10 @@ export function animateMotif(group,time,visitorPosition){
         const run=motion?.run ?? animalRun(p.code,time,p.restPhase);
         const step=motion?.step ?? animalStep(time,p.restPhase,run);
         const swing=p.side*Math.cos(step);
-        obj.position.y=p.baseY-.29*rest+Math.max(0,swing)*(.048+.073*run)*(1-rest);
-        obj.rotation.z=(p.motion==='leg-back'?-.83:.77)*rest+p.side*Math.sin(step)*(.28+run*.17)*(1-rest);
+        const lift=Math.max(0,swing)*(.048+.073*run)*(1-rest),back=p.motion==='leg-back';
+        obj.rotation.z=(back?-.83:.77)*rest+p.side*Math.sin(step)*(.28+run*.17)*(1-rest);
+        if(p.code==='lion'||p.code==='cub')plantPaw(obj,back,p.baseY,lift);
+        else obj.position.y=p.baseY-.29*rest+lift;
         break;
       }
       case 'lioness-face':
@@ -1091,7 +1118,13 @@ export function animateMotif(group,time,visitorPosition){
         while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;
         obj.position.y=-.29*(pivot.userData.locomotion?.rest ?? animalRest(p.code,time,p.restPhase));
         if(p.code==='lion'||p.code==='cub'){
-          for(const child of obj.children)if(child.userData.motion==='lion-lids')blinkLion(child,t);
+          for(const child of obj.children){
+            if(child.userData.motion==='lion-lids')blinkLion(child,t);
+            if(child.userData.motion==='lion-tail'){
+              const tempo=p.code==='cub'?1.827:1.28;
+              flex(child,.695*Math.sin(tempo*t)+.294*Math.sin(2.52*t+.637));
+            }
+          }
         }
         break;
       }

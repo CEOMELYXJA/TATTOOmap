@@ -157,10 +157,88 @@ function build(seed){
   g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();
   return g;
 }
-export function poolAtHome(work){
+
+// The one anchored vessel needs its own footprint. Convert the water
+// surface and the mirrored eye into ship coordinates using the actual
+// model transforms. The remaining basins keep their original material.
+let harbour;
+const intoShip={value:new THREE.Matrix4()},reflectedEye={value:new THREE.Vector3()};
+function harbourMaterial(){
+  if(harbour)return harbour;
+  const water=finish();
+  harbour=water.clone();
+  harbour.customProgramCacheKey=()=>'pool-brig-1';
+  harbour.onBeforeCompile=(shader,renderer)=>{
+    water.onBeforeCompile(shader,renderer);
+    shader.uniforms.intoShip=intoShip;
+    shader.uniforms.reflectedEye=reflectedEye;
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        uniform mat4 intoShip;
+        uniform vec3 reflectedEye;
+
+        // Rough water breaks the reflection into shifting panels of light.
+        // Intersect the reflected sightline with each rig's own yard plane.
+        float reflectedRig(vec3 p,vec3 ray,float mast,float height,vec2 yard,float ripple){
+          vec2 across=vec2(-yard.y,yard.x);
+          float d=dot(ray.xz,across);
+          if(abs(d)<.002)return 0.;
+          float t=-dot(p.xz-vec2(mast,0.),across)/d;
+          if(t<0.)return 0.;
+          vec3 hit=p+ray*t;
+          float v=(hit.y-.755)/(height-.755);
+          if(v<0.||v>1.)return 0.;
+          float beam=abs(dot(hit.xz-vec2(mast,0.),yard)+.05*v+.035*ripple);
+          float row=fract(4.*v);
+          float w=(.51-.27*v)*(1.-.134*row);
+          float cloth=(1.-smoothstep(w-.04,w+.03,beam))*smoothstep(.04,.16,row)*(1.-smoothstep(.86,.975,row));
+          return cloth*(.49+.34*row+.17*ripple);
+        }`)
+      .replace('#include <opaque_fragment>',`
+        if(vPool.z>.93){
+          vec3 hullPoint=(intoShip*vec4(vPool.x,.092,vPool.y,1.)).xyz;
+          vec3 ray=hullPoint-reflectedEye;
+          float along=hullPoint.x;
+          float sweepHull=abs(along+.055);
+          float beam=.215*(1.-.82*smoothstep(.18,1.13,sweepHull));
+          float shift=abs(hullPoint.z)-beam;
+          float endFade=1.-smoothstep(.86,1.123,sweepHull);
+          float shade=endFade*(1.-smoothstep(.0,.34,shift));
+          float undulation=sin(26.*along+44.*hullPoint.z+poolTime*1.76);
+          float wave=shift+.022*undulation+.012*sin(15.*along-poolTime*2.);
+          float ring=1.-smoothstep(.005,.033,abs(wave-.061));
+          ring+=.54*(1.-smoothstep(.004,.024,abs(wave-.161-.032*sin(along*7.-poolTime))));
+          float ripple=sin(87.*vPool.y+13.*vPool.x+undulation+poolTime*2.4);
+          vec3 displaced=hullPoint+vec3(.03*ripple,0.,.022*undulation);
+          float sails=reflectedRig(displaced,ray,-.497,2.371,vec2(.913,.409),ripple);
+          sails=max(sails,reflectedRig(displaced,ray,.467,2.174,vec2(.871,.492),ripple));
+          outgoingLight*=1.-.56*shade;
+          outgoingLight+=vec3(.115,.149,.142)*ring*endFade*(.52+.41*undulation);
+          outgoingLight+=vec3(.094,.109,.111)*sails*(1.-shade)*(.73+.23*ripple);
+        }
+        #include <opaque_fragment>`);
+  };
+  return harbour;
+}
+
+function mooring(mesh,ship){
+  mesh.material=harbourMaterial();
+  const inverseWater=new THREE.Matrix4();
+  mesh.onBeforeRender=(renderer,scene,camera)=>{
+    intoShip.value.copy(ship.matrixWorld).invert().multiply(mesh.matrixWorld);
+    inverseWater.copy(mesh.matrixWorld).invert();
+    const eye=reflectedEye.value.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverseWater);
+    eye.y=.184-eye.y;
+    eye.applyMatrix4(intoShip.value);
+  };
+}
+
+export function poolAtHome(work,group){
   const seed=pattern(work);
   if(!pools.has(seed))pools.set(seed,build(seed));
   const mesh=new THREE.Mesh(pools.get(seed),finish());
   mesh.name='Rive et nénuphars';
+  const vessel=group?.children.find(o=>o.userData.animalCode==='sailboat')?.children[0];
+  if(vessel)mooring(mesh,vessel);
   return mesh;
 }

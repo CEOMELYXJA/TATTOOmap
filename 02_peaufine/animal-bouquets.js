@@ -1,7 +1,7 @@
 import { Relief } from './woodland-relief.js?v=2';
 import { line, tau } from './sculpting.js?v=1';
 import { Spray } from './floral-spray.js?v=1';
-import { lionessEyes } from './lion-portrait.js?v=2';
+import { lionessEyes } from './lion-portrait.js?v=3';
 
 export const lionessId='wix-upload-2024-046',wireId='wix-upload-2024-040';
 const night='#27262b',dark='#46444a',mid='#727178',grey='#a6a4a0',bone='#dbd9d2',white='#eeeae4';

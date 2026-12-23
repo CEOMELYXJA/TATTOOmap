@@ -8,13 +8,13 @@ const subjects={
   turtle:'Tortue',snake:'Serpent',frog:'Grenouille',scorpion:'Scorpion',
   bird:'Oiseau|Oiseaux',owl:'Hibou|Chouette',raptor:'Rapace|Aigle',dragon:'Dragon',
   butterfly:'Papillon',moth:'Papillon de nuit|Phalène',insect:'Abeille|Insecte',
-  seahorse:'Hippocampe',fish:'Poisson',anglerfish:'Poisson abyssal|Baudroie',
+  sailboat:'Voilier|Bateau|Brigantin|Navire',seahorse:'Hippocampe',fish:'Poisson',anglerfish:'Poisson abyssal|Baudroie',
   betta:'Betta|Poisson combattant',swordfish:'Espadon',octopus:'Poulpe|Pieuvre',
   jellyfish:'Méduse',rose:'Rose',flower:'Fleur',forest:'Forêt',sunflower:'Tournesol',
   anubis:'Anubis|Chacal|Égypte|Masque',reaper:'Faucheuse|La Faucheuse|Faux|Capuche',
   skull:'Crâne',palm:'Palmier',heart:'Cœur|Coeur'
 };
-const companions=new Set(['cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);
+const companions=new Set(['sailboat','cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);
 const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Corbeau|Oiseau',
   'wix-upload-2024-046':'Lionne et fleurs|Lionne|Félin|Portrait fleuri',
   'wix-upload-2024-040':'Rose et serpent|Rose|Fil barbelé|Barbelés',

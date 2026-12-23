@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Relief } from './woodland-relief.js?v=2';
 
 // Wix 2026-074. The blue head and rose-striped veil share a continuous
 // swimming wave. Tail lobes use overlapping, curled surfaces, not cards.
@@ -19,8 +20,9 @@ function patch(b,rows,cols,point,paint){
   g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
   g.setIndex(faces);g.computeVertexNormals();
   const offset=b.colors.length;
+  g.userData.constantTint=true;
   b.add(g,origin,unit,ink);
-  for(let i=0;i<faces.length;i++)colors[faces[i]].toArray(b.colors,offset+3*i);
+  for(let i=0;i<colors.length;i++)colors[i].toArray(b.colors,offset+3*i);
 }
 
 function body(t,a,raise=0){
@@ -33,34 +35,54 @@ function body(t,a,raise=0){
 function veil(b,index,side=0){
   const fin=side!==0;
   const offset=fin?index*1.07:.62*index;
-  const start=fin?.15:-.22;
-  const width=fin?.40:1.78,pieces=fin?3:9;
+  const start=fin?.15:-.235;
+  const width=fin?.42:1.78,pieces=fin?3:9;
   const wave=(t,v)=>{
-    const lane=(index+v)/pieces;
-    const angle=(fin?.32:-.54)+lane*width+.125*Math.sin(5*t+offset)*t;
-    const reach=(fin?.72:1.07)*(1+.078*Math.cos(index*2.7)+.05*Math.sin(v*Math.PI));
+    const u=v-.5,tip=THREE.MathUtils.smoothstep(t,.71,1);
+    const fringe=.71*Math.sin(5.1*index+5.61*v)+.29*Math.sin(13.07*v+offset);
+    const breadth=(fin?.97:1.23)+.204*Math.sin(t*Math.PI)-.529*tip;
+    const lane=(index+.5+u*breadth)/pieces;
+    const angle=(fin?.32:-.54)+lane*width+.119*Math.sin(5*t+offset)*t
+      +.049*tip*Math.cos(offset+2.9*v);
+    const round=Math.sin(v*Math.PI);
+    const reach=(fin?.742:1.084)*(1+.092*Math.cos(index*2.7)+.094*tip*round+.029*tip*fringe);
     const length=t*reach;
-    const fold=Math.sin(v*Math.PI)*Math.sin(t*Math.PI);
+    const fold=round*Math.sin(t*Math.PI),pleat=Math.cos(Math.PI*(v*6+.36*Math.sin(7*t+offset)));
     const x=start-length*Math.cos(angle)-.06*t*Math.sin(t*7+offset);
-    const y=(fin?1.18:1.05)-length*Math.sin(angle)-.16*t*t+.03*Math.cos(v*4+index)*t;
-    const z=side*(.108+.27*t)+(.048+.13*t)*Math.sin(t*6.4+offset)*t+.072*fold;
+    const y=(fin?1.18:1.05)-length*Math.sin(angle)-.16*t*t+.027*Math.cos(v*4+index)*t;
+    const z=side*(.108+.27*t)+(.048+.135*t)*Math.sin(t*6.4+offset)*t+.062*fold
+      +.037*tip*fringe+.014*pleat*t+.022*u*t*t;
     return [x,y,z];
   };
   const base=new THREE.Color(palette[(index+(fin?1:0))%palette.length]);
-  const rim=new THREE.Color('#e9ccdb'),vein=new THREE.Color('#453c63');
-  patch(b,24,8,wave,(t,v)=>{
-    const pigment=base.clone().lerp(rim,.10+.29*t*t+.1*Math.sin(Math.PI*v));
-    const line=.57*(Math.abs(2*v-1)**5)+.28*Math.exp(-((v-.36)**2)*260);
-    return pigment.lerp(vein,line).multiplyScalar(.86+.14*Math.sin(7*t+offset));
+  const rim=new THREE.Color('#f4d4de'),vein=new THREE.Color('#403669');
+  const rows=fin?22:30,cols=fin?10:16;
+  patch(b,rows,cols,wave,(t,v)=>{
+    const fringe=THREE.MathUtils.smoothstep(t,.77,1);
+    const pigment=base.clone().lerp(rim,.067+.415*fringe+.1*Math.sin(Math.PI*v));
+    const line=.57*(Math.abs(2*v-1)**5)+.34*Math.exp(-((v-.39)**2)*260);
+    const fibre=Math.cos(v*tau*4+.74*Math.sin(t*7.11+index));
+    return pigment.lerp(vein,line).multiplyScalar(.83+.14*Math.sin(7*t+offset)+.137*fibre);
   });
-  const edge=[];
-  for(let j=0;j<=10;j++)edge.push(wave(j/10,.025));
-  b.path(edge,.005,ink);
+  const lace=new Relief();
+  // The pale rays fork on the fold and follow both curled lip and tip.
+  const trace=(count,at,tone)=>{
+    const points=Array.from({length:count+1},(_,i)=>at(i/count));
+    lace.branch(points,tone,count,5);
+  };
+  trace(rows,t=>[...wave(t,.022),.0057-.0042*t],ink);
+  trace(rows,t=>[...wave(t,.975),.0035-.0026*t],'#60527b');
+  trace(cols,t=>[...wave(1,t),.0026],'#f3cbe0');
+  for(const d of [-1,1]){
+    trace(rows,t=>[...wave(t,.48+d*(.08+.31*t**1.5)),.0029-.0017*t],d<0?'#484164':'#d9cee1');
+    if(!fin)trace(18,t=>[...wave(.37+.63*t,.48+d*(.151+.048*t)),.0026-.0018*t],'#f1c7dc');
+  }
   if(!fin&&(index===0||index===3||index===7)){
     const [x,y,z]=wave(1,.12),s=index===0?1:-1;
-    b.path([[x,y,z],[x-.073,y+.063*s,z+.015],[x-.164,y+.044*s,z+.043],
-      [x-.178,y-.044*s,z+.061],[x-.113,y-.069*s,z+.071],[x-.108,y-.031*s,z+.071]],.007,ink);
+    lace.branch([[x,y,z,.005],[x-.073,y+.063*s,z+.015,.005],[x-.164,y+.044*s,z+.043,.004],
+      [x-.178,y-.044*s,z+.061,.003],[x-.113,y-.069*s,z+.071,.002],[x-.108,y-.031*s,z+.071,.0005]],ink,19,5);
   }
+  lace.finish(b);
 }
 
 export function buildVeilBetta(b){
@@ -90,10 +112,28 @@ export function buildVeilBetta(b){
     for(let i=0;i<3;i++)veil(b,i,s);
   }
   for(let i=0;i<9;i++)veil(b,i);
+  // A pleated dorsal web joins the five coloured spines to the back.
+  const plume=(t,u)=>{
+    const p=body(.584-.405*u,0,-.013),a=Math.PI*u;
+    const crest=.047*Math.sin(a*1.24)+.023*Math.cos(8*a)+.017*Math.sin(13*a);
+    const x=.114-.489*u-.12*t*Math.sin(a);
+    const y=1.587+.036*u+crest;
+    return [p[0]*(1-t)+x*t,p[1]*(1-t)+y*t+.063*t*(1-t),
+      .078*t*Math.sin(5*u+3.9*t)+.016*Math.sin(8*a)*t];
+  };
+  const plumeDark=new THREE.Color('#604976'),plumeLight=new THREE.Color('#f1b1c6');
+  patch(b,17,32,plume,(t,u)=>plumeDark.clone().lerp(plumeLight,
+    .28+.18*Math.sin(8*Math.PI*u)+.41*t**3));
+  const crest=new Relief();
   for(let i=0;i<5;i++){
-    b.path([[.23,1.504,0],[.135-i*.015,1.616-i*.018,.022],[-.018-i*.036,1.603-i*.024,.041],
-      [-.094-i*.034,1.664-i*.015,.072]],.011,i%2?ink:'#a382a7');
+    const spine=[];
+    for(let j=0;j<=17;j++){
+      const t=j/17;
+      spine.push([...plume(t,i/4),.007-.005*t]);
+    }
+    crest.branch(spine,i%2?ink:'#ac7996',17,5);
   }
+  crest.finish(b);
   for(let j=first+1;j<b.positions.length;j+=3)b.positions[j]+=.52;
 }
 

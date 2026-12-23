@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Relief } from './woodland-relief.js?v=2';
 
 // Curved double-sided membranes, built as actual geometry and shared between
 // works; fins stay in the fish's existing articulated tail/body batches.
@@ -96,19 +97,25 @@ function turtleShell() {
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return turtleCache.shell=g;
 }
+// The limb and its mosaic use the same surface. Each scale stays attached
+// as its parent paddle turns about the shoulder.
+function paddlePoint(t,u,side,front,lift=0,arc=Math.sqrt(Math.max(0,1-u*u))) {
+  const width=(front?.135:.11)*Math.pow(1-t,.55)+.106*Math.sin(Math.PI*t)+.001;
+  const depth=(.098-.047*t)*Math.pow(1-t,.63)+.001;
+  return [(front?.15:-.12)*t-(front?.59:.185)*t*t+u*width,
+    .067*Math.sin(t*Math.PI*1.31)-.025*t+depth*arc-.032*u*t+lift,
+    side*((front?.82:.52)*t+u*.061*t)];
+}
+
 function flipper(side,front) {
   const key=(front?'fore':'hind')+side;
   if(turtleCache[key])return turtleCache[key];
   const p=[],uv=[],idx=[],rows=32,n=24;
   for(let i=0;i<=rows;i++){
     const t=i/rows;
-    const width=(front?.135:.11)*Math.pow(1-t,.55)+.106*Math.sin(Math.PI*t)+.001;
-    const depth=(.098-.047*t)*Math.pow(1-t,.63)+.001;
     for(let j=0;j<n;j++){
       const a=j*Math.PI*2/n,u=Math.cos(a);
-      p.push((front?.15:-.12)*t-(front?.59:.185)*t*t+u*width,
-        .067*Math.sin(t*Math.PI*1.31)-.025*t+side*depth*Math.sin(a)-.032*u*t,
-        side*((front?.82:.52)*t+u*.061*t));
+      p.push(...paddlePoint(t,u,side,front,0,side*Math.sin(a)));
       uv.push(t,(u+1)*.5);
       if(i===rows)continue;
       const k=i*n+j,l=i*n+(j+1)%n;
@@ -159,23 +166,34 @@ function addTurtleHead(body){
     const k=first+i*3;body.colors[k]=c.r;body.colors[k+1]=c.g;body.colors[k+2]=c.b;
   }
   body.add(turtleBeak(),[0,0,0],[1,1,1],'#778865');
+  const inlay=new Relief();
+  crownMosaic(inlay);
   for(const side of [-1,1]){
-    body.ball([.90,.53,side*.174],[.052,.048,.025],'#718c65');
-    body.ball([.91,.535,side*.196],[.033,.035,.014],'#9d9a78');
-    body.ball([.922,.536,side*.209],[.021,.023,.009],'#282a27');
-    body.ball([.929,.545,side*.217],[.006,.006,.003],'#f5edd8');
-    body.path([[.865,.564,side*.174],[.90,.577,side*.177],[.938,.56,side*.164]],.004,'#566f51');
-    // The nostrils sit on the upper beak, with a fine closing line below.
-    body.ball([1.115,.482,side*.060],[.012,.008,.011],'#464a3d');
-    body.path([[1.12,.403,0],[1.113,.395,side*.064],[1.075,.40,side*.115]],.0045,'#626854');
-    // Short irregular plates follow the cheek and never obscure the eyes.
-    for(let k=0;k<3;k++){
-      const x=.79+k*.085;
-      body.path([[x,.427,side*.183],[x+.025,.445,side*.187],[x+.06,.431,side*.170]],.004,'#68765b');
+    // The cornea sits inside a fleshy eyelid. Keep the pupil dark, with a
+    // warm iris and two small reflections of the sky.
+    body.ball([.900,.519,side*.156],[.070,.062,.045],'#596447');
+    body.ball([.912,.522,side*.188],[.046,.045,.024],'#292930');
+    body.ball([.918,.524,side*.200],[.036,.037,.017],'#c08c48');
+    body.ball([.924,.526,side*.209],[.027,.030,.014],'#191d24');
+    body.ball([.931,.540,side*.221],[.008,.008,.004],'#f8edcb');
+    body.ball([.910,.516,side*.222],[.003,.003,.002],'#a1bcc0');
+    for(const up of [-1,1]){
+      const lid=[];
+      for(let j=0;j<=12;j++){
+        const a=Math.PI*j/12,lift=Math.sin(a);
+        lid.push([.912+.049*Math.cos(a),.521+up*.043*lift,
+          side*(.181+.011*lift-.008*Math.cos(a)),.003+(up>0?.009:.004)*lift]);
+      }
+      inlay.branch(lid,up>0?'#686841':'#b8ab71',12,6);
     }
+    body.ball([1.115,.482,side*.060],[.012,.008,.011],'#323530');
+    // Join the curved beak to the jaw, tracking the cheek in profile.
+    inlay.branch([[1.176,.403,0,.002],[1.159,.398,side*.050,.004],
+      [1.114,.401,side*.089,.005],[1.072,.403,side*.109,.005],
+      [1.035,.406,side*.121,.004],[.981,.42,side*.148,.002]],'#453b2e',20,5);
   }
+  inlay.finish(body);
 }
-
 // Scutes follow hand-placed, asymmetrical sites on the shell. Their boundaries
 // are clipped to the outline, then projected onto the same 3D dome.
 const scuteSites=[[-.60,0],[-.28,.01],[.05,-.01],[.38,.01],[.65,0],
@@ -193,6 +211,82 @@ function clipScute(poly,site,other) {
     }
   }
   return result;
+}
+// Distances here are measured along the skin. Clip every plate to its
+// neighbours before wrapping the recessed lip and polished centre onto it.
+function mosaic(s,sites,outline,project,reverse=false) {
+  const reed=new THREE.Color('#859062'),umber=new THREE.Color('#484535');
+  const kelp=new THREE.Color('#364b42'),edge=new THREE.Color('#c8ac68');
+  for(let i=0;i<sites.length;i++){
+    const c=sites[i];
+    let poly=outline;
+    for(let j=0;j<sites.length;j++)if(j!==i)poly=clipScute(poly,c,sites[j]);
+    if(poly.length<3)continue;
+    if(reverse)poly=poly.slice().reverse();
+    const hue=.5+.5*Math.sin(c[1]*57+i*8.2);
+    const dye=kelp.clone().lerp(umber,.67*hue).lerp(reed,.13+.44*hue*hue);
+    const path=[];
+    for(let j=0;j<poly.length;j++){
+      const a=poly[j],b=poly[(j+1)%poly.length];
+      path.push(a,[(a[0]+b[0])*.5,(a[1]+b[1])*.5]);
+    }
+    const m=path.length,mid=s.positions.length/3;
+    s.point(...project(...c,.012),dye,1.12+.17*hue);
+    for(const [f,h,tint] of [[.69,.009,dye],[.84,.006,umber],[.94,.002,edge]]){
+      const start=s.positions.length/3;
+      for(let j=0;j<m;j++){
+        const u=c[0]+(path[j][0]-c[0])*f,v=c[1]+(path[j][1]-c[1])*f;
+        s.point(...project(u,v,h),tint,.81+.14*Math.cos(u*39+v*28+i));
+        const k=start+j,l=start+(j+1)%m;
+        if(start===mid+1)s.indices.push(mid,l,k);
+        else s.indices.push(k-m,l-m,l,k-m,l,k);
+      }
+    }
+  }
+}
+function paddleMosaic(batch,side,front) {
+  const s=new Relief(),sites=[],w=front?.208:.268,n=front?9:7;
+  for(let j=0;j<n;j++){
+    const m=(j>n-3?3:4)+j%2;
+    for(let k=0;k<m;k++){
+      const t=.039+.951*(j+.5+.15*Math.sin(k*9+j*2.4))/n;
+      const u=-1+2*(k+.5+.145*Math.sin(j*13.8+k*8.2))/m;
+      sites.push([t,u*w]);
+    }
+  }
+  mosaic(s,sites,[[.039,-w],[.990,-w],[.990,w],[.039,w]],
+    (t,u,h)=>paddlePoint(t,.92*u/w,side,front,h*Math.min(1-.46*t,19*(1-t))),side>0);
+  // Thin horn-coloured leading edges run from the elbow to the tip.
+  for(const d of [-1,1]){
+    const border=[];
+    for(let j=0;j<=26;j++){
+      const t=.165+.815*j/26;
+      border.push([...paddlePoint(t,.967*d,side,front),(.009-.007*t)*(d>0?1:.61)]);
+    }
+    s.branch(border,d>0?'#d1b57d':'#524e36',26,5);
+  }
+  s.finish(batch);
+}
+function crownMosaic(s) {
+  const sites=[];
+  for(let j=0;j<5;j++){
+    const n=5+j%2;
+    for(let k=0;k<n;k++)sites.push([-.47+.26*(j+.5)+.026*Math.sin(4*k+j),-.71+1.42*(k+.5)/n]);
+  }
+  const skin=(x,a,h)=>{
+    const r=Math.sqrt(1-x*x),nose=Math.max(0,x);
+    return [.82+.30*x,.44+(.18+h)*r*Math.cos(a)-.015*nose*nose,
+      (.195+h)*r*Math.sin(a)*(1-.20*nose)];
+  };
+  mosaic(s,sites,[[-.47,-.71],[.83,-.71],[.83,.71],[-.47,.71]],skin);
+  for(const side of [-1,1]){
+    const cheek=[];
+    for(let i=0;i<5;i++)for(let j=0;j<3;j++){
+      cheek.push([-.35+.216*i+.023*Math.cos(j*7+i),.57+.211*j+.043*Math.sin(i*3+j)]);
+    }
+    mosaic(s,cheek,[[-.46,.46],[.63,.46],[.63,1.104],[-.46,1.104]],
+      (x,a,h)=>skin(x,side*a/.65,h*.74),side<0);
+  }
 }
 function scuteBorders() {
   const outline=Array.from({length:48},(_,k)=>[.945*Math.cos(k*Math.PI/24),.945*Math.sin(k*Math.PI/24)]);
@@ -289,10 +383,51 @@ function colorShell(body,geo) {
     const j=first+i*3;body.colors[j]=shade.r;body.colors[j+1]=shade.g;body.colors[j+2]=shade.b;
   }
 }
+function addShellGrowth(body) {
+  const s=new Relief(),walnut=new THREE.Color('#72412d');
+  const honey=new THREE.Color('#e7ae63'),sienna=new THREE.Color('#a76d45');
+  for(let i=0;i<scutes.length;i++){
+    const poly=scutes[i],c=scuteSites[i],rim=[];
+    for(let j=0;j<poly.length;j++){
+      const a=poly[j],b=poly[(j+1)%poly.length];
+      const n=Math.max(1,Math.ceil(14*Math.hypot(b[0]-a[0],b[1]-a[1])));
+      for(let k=0;k<n;k++)rim.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);
+    }
+    // Growth bands are nested inside each irregular scute. An asymmetric
+    // bevel catches a line of sunlight along one side of each groove.
+    for(const band of (touchDetail?[.45,.79]:[.32,.56,.80])){
+      s.rows(3,rim.length,(v,u,a)=>{
+        const p=rim[Math.round(u*rim.length)],j=Math.round(3*v);
+        const f=band+.015*Math.sin(5*a+i)+.022*Math.cos(2*a-i)+.086*(v-.5);
+        const q=shellPoint(.69*(c[0]+(p[0]-c[0])*f),.52*(c[1]+(p[1]-c[1])*f));
+        q[1]+=.006+.012*Math.cos(f*Math.PI*.5)+[.0004,.002,.004,.0003][j];
+        const glint=.5+.5*Math.cos(4*a+i+band*6);
+        s.point(...q,j===1?walnut:j===2?honey:sienna,.68+.34*glint);
+      });
+    }
+  }
+  // Short marginal shields break up the edge of the dome, extending over
+  // the two continuous lips of the shell in a shallow scallop.
+  const n=24;
+  for(let i=0;i<n;i++){
+    const shade=walnut.clone().lerp(sienna,.42+.25*Math.sin(i*2.56));
+    s.rows(6,8,(t,u)=>{
+      const a=(i+.5+(u-.5)*(.929+.049*Math.sin(Math.PI*t))+.12*t)*Math.PI*2/n;
+      const lat=.332-.311*t+.026*Math.sin(u*Math.PI)*(1-2*t);
+      const bulge=Math.sin(Math.PI*u)*Math.sin(Math.PI*t);
+      const r=Math.cos(lat)+.01+.022*bulge+.035*t*t;
+      const y=.43+.343*Math.sin(lat)+.005*bulge;
+      const stripe=.25+.24*Math.cos(13*t-4*u)+.15*Math.sin(18*u+i);
+      const c=shade.clone().lerp(honey,.73*stripe+.28*t*t);
+      s.point(.69*r*Math.cos(a),y,.52*r*Math.sin(a),c,.71+.30*bulge);
+    },true);
+  }
+  s.finish(body);
+}
 function addPatternedFlipper(batch,side,front) {
   const g=flipper(side,front),first=batch.colors.length;
   batch.add(g,[0,0,0],[1,1,1],'#82906c');
-  const uv=g.attributes.uv,base=new THREE.Color('#60705a'),dark=new THREE.Color('#3f493e');
+  const uv=g.attributes.uv,base=new THREE.Color('#a89b64'),dark=new THREE.Color('#6f754b');
   const light=new THREE.Color('#d4b877'),shade=new THREE.Color();
   for(let i=0;i<uv.count;i++){
     const t=uv.getX(i),u=uv.getY(i);
@@ -302,7 +437,8 @@ function addPatternedFlipper(batch,side,front) {
       .lerp(dark,THREE.MathUtils.smoothstep(mark,-.18,.33)*.82*(1-edge));
     const j=first+i*3;batch.colors[j]=shade.r;batch.colors[j+1]=shade.g;batch.colors[j+2]=shade.b;
   }
-  batch.spans[0].surface='shell';
+  paddleMosaic(batch,side,front);
+  for(const span of batch.spans)span.surface='shell';
 }
 
 export function addTurtleShellAndFlippers(body,part) {
@@ -327,6 +463,7 @@ export function addTurtleShellAndFlippers(body,part) {
   const shellStart=body.spans.length;
   colorShell(body,turtleShell());
   addScuteRelief(body);
+  addShellGrowth(body);
   for(let k=shellStart;k<body.spans.length;k++)body.spans[k].surface='shell';
   body.add(shellSeams,[0,0,0],[1,1,1],'#3e302e');
   for(const [height,radius,color] of [[.446,.035,'#483a2d'],[.419,.022,'#d5a761']]){
