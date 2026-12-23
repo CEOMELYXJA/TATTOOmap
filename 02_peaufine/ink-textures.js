@@ -25,6 +25,7 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  smoke:'graphite',
   'palm-wood':'coir','island-sand':'sand',
   'flower-ink':'stipple','seed-head':'stipple','spring-bark':'cedar',trumpet:'veins',darner:'chitin','dragonfly-wing':'silk',
   'palm-crown':'veins',banking:'enamel','flight-path':'stipple',driftwood:'cedar','island-tide':'nacre',
@@ -207,6 +208,7 @@ function finish(base,name,projection,geometry,tide,region) {
   if(name==='patina'){mat.metalness=.49;mat.roughness=.38;}
   if(name==='twill'){mat.sheen=.47;mat.sheenRoughness=.886;mat.roughness=.83;mat.clearcoat=.012;}
   if(name==='watered'){mat.metalness=.571;mat.roughness=.31;mat.clearcoat=.29;}
+  if(projection==='mist'){mat.transparent=true;mat.depthWrite=false;mat.opacity=.727;mat.roughness=.754;}
   if(projection==='river'){mat.roughness=.23;mat.metalness=.085;}
   if(projection==='paint'){mat.roughness=.34;mat.metalness=.29;mat.clearcoat=.36;}
   mat.onBeforeCompile=function(shader,renderer){
@@ -281,7 +283,7 @@ export function textureMotif(code,pivot,piece) {
     if(!mesh.isMesh)return;
     fitFace(mesh,code,pivot.parent?.userData.workId);
     const motion=mesh.userData.motion;
-    const projection=accentsByPart[motion]==='patina'?'patina':motion==='moose-rack'?'antler':code==='vehicle'&&!motion?'paint':
+    const projection=motion==='smoke'?'mist':accentsByPart[motion]==='patina'?'patina':motion==='moose-rack'?'antler':code==='vehicle'&&!motion?'paint':
       motion==='current'?'river':mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
       mesh.geometry.attributes.uv?'uv':'local';
     const tide=mesh.geometry.attributes.tidalArm?'octopus':code==='jellyfish'?'jellyfish':'';
