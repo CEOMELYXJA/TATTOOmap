@@ -16,6 +16,8 @@ const subjects={
 };
 const companions=new Set(['cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);
 const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Corbeau|Oiseau',
+  'wix-upload-2024-046':'Lionne et fleurs|Lionne|Félin|Portrait fleuri',
+  'wix-upload-2024-040':'Rose et serpent|Rose|Fil barbelé|Barbelés',
   'wix-upload-2026-036':'Symboles des doigts|Doigts|Soleil|Croissant|Lune|Étoile',
   'wix-upload-2024-036':'Tatouages sur les doigts|Doigts|Signes|Chevrons',
   'wix-upload-2026-063':'Toiles d’araignée|Toiles|Araignée|Fils|Coudes',
