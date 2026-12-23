@@ -25,6 +25,7 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'lion-crown':'gilt','lion-eyes':'honey',
   'obsidian-lines':'obsidian','porcelain-lines':'porcelain',
   'pendant-fall':'obsidian','mandala-heart':'obsidian',
   smoke:'graphite',
@@ -52,6 +53,17 @@ const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Fine broken tooling on the raised gold and soft striations beneath
+  // polished amber. The iris spokes themselves are shaped in the eye frame.
+  gilt:(u,v,n)=>{
+    const cuts=2*Math.PI*(u*27+v*8)+1.53*n(u,v,9,4);
+    const scratch=Math.max(0,Math.cos(cuts))**10;
+    return .26*n(u,v,41,13)+.28*n(u,v,9,11)-.19*scratch+.096*n(u,v,39,45);
+  },
+  honey:(u,v,n)=>{
+    const glow=n(u,v,4,6),silk=n(u+.014*glow,v,31,9);
+    return .24*glow+.19*silk+.067*n(u,v,45,31);
+  },
   // Broken flow bands in the polished dark glass and hairline crazing
   // across the lighter porcelain inlays. Both share the original atlas scale.
   obsidian:(u,v,n)=>{
@@ -211,6 +223,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(name==='gilt'){mat.metalness=.613;mat.roughness=.324;mat.clearcoat=.204;}
+  if(name==='honey'){mat.metalness=.015;mat.roughness=.211;mat.clearcoat=.61;mat.clearcoatRoughness=.14;mat.sheen=0;}
   if(name==='obsidian'){mat.metalness=.209;mat.roughness=.242;mat.clearcoat=.637;mat.clearcoatRoughness=.174;}
   if(name==='porcelain'){mat.metalness=.044;mat.roughness=.331;mat.clearcoat=.426;mat.clearcoatRoughness=.207;}
   if(name==='coir'||name==='sand'){mat.metalness=0;mat.roughness=name==='sand'?.918:.833;mat.clearcoat=0;}

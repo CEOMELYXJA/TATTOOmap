@@ -28,6 +28,7 @@ import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=2';
 import { mapSurface, markSurface, swimScales } from './keratin.js?v=1';
 import { buildSilverback, poseApe, rigApe } from './silverback.js?v=1';
 import { serpent } from './serpents.js?v=1';
+import { lionHead, rigLionLids, blinkLion } from './lion-portrait.js?v=1';
 import { eagleCrest, birdFace } from './avian-relief.js?v=1';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { makeHourglass } from './hourglass.js?v=1';
@@ -49,7 +50,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=22';
+import { flowStreams, textureMotif } from './ink-textures.js?v=23';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -238,11 +239,7 @@ function feline(b,part,code,variant) {
   b.path([[-.9,1.41,0],[-1.29,1.4,-.05],[-1.56,.91,.04],[-1.89,1.0,.12],[-1.96,1.31,.15]],.094,body);
   if (mane || stripes || cub) b.ball([-1.96,1.31,.15],[.12,.19,.12],mane?'#7e4a2d':ink);
   if (mane) addOrganicMane(b,variant);
-  // The 2024 source is a crowned lion; the other lion portrait has no crown.
-  if (mane && variant==='crowned') {
-    b.poly([[-.34,0],[-.42,.32],[-.19,.18],[0,.39],[.19,.18],[.42,.32],[.34,0]],.16,[.92,2.36,-.08],'#bfa36b',[0,Math.PI/2,0]);
-    for(const z of [-.27,0,.27]) b.ball([1.03,2.43,z],[.055,.055,.055],'#d6c794');
-  }
+  if(mane||cub)lionHead(b,part,cub,variant);
   if (kitten && variant==='sleepy') {
     for(const z of [-.31,.31]) for(let k=0;k<3;k++) b.path([[-.45+k*.24,1.68,z],[-.32+k*.24,1.52,z*1.1],[-.42+k*.24,1.38,z*1.1]],.025,ink);
   }
@@ -254,6 +251,7 @@ function feline(b,part,code,variant) {
       b.ball([hx-.17,2.31,z],[.14,.18,.11],ink);
       b.ball([hx-.14,2.32,z+s*.07],[.096,.12,.055],body);
     }
+    if(mane||cub)continue;
     if (variant==='sleepy') b.path([[hx+.10,2.06,s*.335],[hx+.20,2.025,s*.36],[hx+.30,2.055,s*.33]],.026,ink);
     else {
       b.ball([hx+.20,2.06,s*.318],[.105,.082,.062],ink);
@@ -269,8 +267,7 @@ function feline(b,part,code,variant) {
         b.path([[hx+.23,2.015,s*.34],[hx+.28,2.008,s*.36],[hx+.32,2.025,s*.34]],.006,body);
       }
     }
-    if(stripes || cub) b.ball([hx+.33,1.9,s*.145],[.19,.15,.18],ivory);
-    if(mane) for(let j=0;j<3;j++) b.ball([1.29,1.89-j*.025,s*(.11+j*.035)],[.008,.007,.007],'#5f5751');
+    if(stripes) b.ball([hx+.33,1.9,s*.145],[.19,.15,.18],ivory);
     if(stripes){
       // Curved tapering bands follow the side of the barrel and flank.
       for(let i=0;i<7;i++){
@@ -291,7 +288,7 @@ function feline(b,part,code,variant) {
       b.path([[1.34,1.91,0],[1.35,1.865,s*.035],[1.32,1.855,s*.09]],.006,'#514548');
     }
   }
-  b.ball([1.34,1.97,0],[.085,.07,.10],ink);
+  if(!mane&&!cub)b.ball([1.34,1.97,0],[.085,.07,.10],ink);
   if(stripes){
     // The source tattoo is a frontal tiger portrait. Define the face in depth,
     // with both eyes, cheek ruffs and dark markings visible from the front.
@@ -696,8 +693,10 @@ function makeTemplate(code,variant,identitySeed,workId) {
   if(!sceneWork&&!swimmers.has(code)&&!handCarved.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
-  if (variant === 'blackwork' || floralDesign.blackwork) {
-    for (const batch of [body, ...parts.map(part => part.batch)]) {
+  const greyLion=code==='lion'&&variant==='crowned';
+  if (variant === 'blackwork' || floralDesign.blackwork || greyLion) {
+    const neutral=greyLion?parts.filter(({motion})=>motion.startsWith('leg-')):parts;
+    for (const batch of [body, ...neutral.map(part => part.batch)]) {
       for (let i=0; i<batch.colors.length; i+=3) {
         const value = batch.colors[i]*.2126 + batch.colors[i+1]*.7152 + batch.colors[i+2]*.0722;
         batch.colors[i] = batch.colors[i+1] = batch.colors[i+2] = value;
@@ -729,10 +728,14 @@ function makeTemplate(code,variant,identitySeed,workId) {
     if(motion==='loose-tape')rigFlex(mesh,ribbon);
     if(motion==='belt-ridges')rigBelt(mesh);
     if(motion==='upper-lid')rigLid(mesh);
+    if(motion==='lion-lids')rigLionLids(mesh,code==='cub',greyLion);
     if(motion==='trailing-robe')rigRobe(mesh);
     if(motion.startsWith('moose-'))rigMoose(mesh,motion);
     if(motion.startsWith('ape-'))rigApe(mesh,motion);
-    mesh.position.set(...pos); mesh.userData={motion,side}; root.add(mesh);
+    mesh.position.set(...pos); mesh.userData={motion,side};
+    // Parent all three finishes to the moving head, including sit transitions.
+    if(motion.startsWith('lion-'))core.add(mesh);
+    else root.add(mesh);
   }
   // These portraits span two material batches in the same modelling space.
   // Normalizing their bounds independently would split the face from its frame.
@@ -1047,7 +1050,15 @@ export function animateMotif(group,time,visitorPosition){
         obj.rotation.z=(p.motion==='leg-back'?-.83:.77)*rest+p.side*Math.sin(step)*(.28+run*.17)*(1-rest);
         break;
       }
-      case 'animal-body': { let pivot=obj;while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;obj.position.y=-.29*(pivot.userData.locomotion?.rest ?? animalRest(p.code,time,p.restPhase));break; }
+      case 'animal-body': {
+        let pivot=obj;
+        while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;
+        obj.position.y=-.29*(pivot.userData.locomotion?.rest ?? animalRest(p.code,time,p.restPhase));
+        if(p.code==='lion'||p.code==='cub'){
+          for(const child of obj.children)if(child.userData.motion==='lion-lids')blinkLion(child,t);
+        }
+        break;
+      }
       case 'veil-betta': swimVeil(time);obj.position.y=.065*Math.sin(t*1.34);break;
       case 'falling-sand': obj.material.uniforms.time.value=time; break;
       case 'fish-body': obj.position.x=.12*Math.sin(t*1.1); obj.position.y=.07*Math.sin(t*1.5); break;
