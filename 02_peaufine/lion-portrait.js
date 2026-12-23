@@ -60,7 +60,12 @@ function crown(b){
 
 // One tangent frame per eye, shared by the iris, both rims and the
 // moving eyelid. The cub has a slightly rounder eye and softer jaw.
-function socket(s,cub){
+function socket(s,cub,portrait){
+  if(portrait){
+    const angle=.247,c=Math.cos(angle),z=Math.sin(angle),k=1.246;
+    const pos=(u,y,d)=>[s*(.259+k*(u*c+d*z)),1.438+k*y,.388+k*(d*c-u*z)];
+    return {pos,turn:[0,-Math.PI/2+s*angle,0],scale:v=>v.map(t=>t*k)};
+  }
   const a=cub?.59:.622,c=Math.cos(a),z=Math.sin(a),k=cub?1.07:1;
   const pos=(u,y,d)=>[1.222+k*(d*c-u*z),2.074+k*y,s*(.229+k*(u*c+d*z))];
   return {pos,turn:[0,-s*a,0],scale:v=>v.map(t=>t*k)};
@@ -72,11 +77,11 @@ function arch(pos,u,angle,depth=.096){
 
 // Three curved poses keep the lid above the cornea throughout a blink.
 // The two lids share one draw batch, including a dark embroidered rim.
-function lids(cub,amount){
+function lids(cub,amount,portrait=false){
   const p=[],ix=[],colors=[],steps=22,rows=8;
   const rim=new THREE.Color('#302828'),skin=new THREE.Color(cub?'#c89a61':'#a67848');
   for(const s of [-1,1]){
-    const base=p.length/3,{pos}=socket(s,cub);
+    const base=p.length/3,{pos}=socket(s,cub,portrait);
     for(let j=0;j<=rows;j++)for(let i=0;i<=steps;i++){
       const u=(i/steps*2-1)*.999;
       const open=.715-.14*u*u,shut=-.665+.05*u*u;
@@ -86,7 +91,7 @@ function lids(cub,amount){
       colors.push(tint.r,tint.g,tint.b);
       if(i===steps||j===rows)continue;
       const a=base+j*(steps+1)+i,b=a+steps+1;
-      if(s>0)ix.push(a,b,a+1,b,b+1,a+1);
+      if(portrait?s<0:s>0)ix.push(a,b,a+1,b,b+1,a+1);
       else ix.push(a,a+1,b,b,a+1,b+1);
     }
   }
@@ -96,8 +101,8 @@ function lids(cub,amount){
   g.setIndex(ix);g.computeVertexNormals();g.userData.constantTint=true;
   return g;
 }
-export function rigLionLids(mesh,cub,grey){
-  const g=mesh.geometry,open=lids(cub,0);
+export function rigLionLids(mesh,cub,grey,portrait=false){
+  const g=mesh.geometry,open=lids(cub,0,portrait);
   const color=open.attributes.color;
   if(g.attributes.position.count!==color.count)throw Error('Inconsistent lion eyelid topology');
   if(grey)for(let i=0;i<color.count;i++){
@@ -105,7 +110,7 @@ export function rigLionLids(mesh,cub,grey){
     color.setXYZ(i,a,a*.95,a*.90);
   }
   g.setAttribute('color',color);
-  const poses=[lids(cub,.5),lids(cub,1)];
+  const poses=[lids(cub,.5,portrait),lids(cub,1,portrait)];
   g.morphTargetsRelative=false;
   for(const channel of ['position','normal'])g.morphAttributes[channel]=poses.map(e=>e.attributes[channel]);
   g.computeBoundingSphere();mesh.updateMorphTargets();
@@ -118,8 +123,8 @@ export function blinkLion(mesh,t){
   mesh.morphTargetInfluences[1]=Math.max(0,2*k-1);
 }
 
-function gaze(b,eye,s,cub,grey){
-  const {pos,turn,scale}=socket(s,cub);
+function gaze(b,eye,s,cub,grey,portrait=false){
+  const {pos,turn,scale}=socket(s,cub,portrait);
   const pad=(u,y,d,size,tone)=>eye.ball(pos(u,y,d),scale(size),tone,turn);
   pad(0,0,0,[.069,.076,.10],'#242125');
   pad(-.009,0,.050,[.024,.063,.061],grey?'#635e56':'#744222');
@@ -142,7 +147,7 @@ function gaze(b,eye,s,cub,grey){
   pad(.018,-.021,.077,[.003,.004,.004],'#ecd6b2');
   const low=Array.from({length:9},(_,j)=>arch(pos,(j/4-1)*.991,-.635,.092));
   b.path(low,.008,'#382d29');
-  b.path(low.map(([x,y,z])=>[x-.013,y-.015,z]),.009,grey?'#c5c0b7':'#e1bf8b');
+  b.path(low.map(([x,y,z])=>portrait?[x,y-.016,z-.012]:[x-.013,y-.015,z]),.009,grey?'#c5c0b7':'#e1bf8b');
   b.path([pos(-.113,.026,.008),pos(-.064,.078,.048),pos(.022,.105,.044),pos(.119,.074,-.021)],.023,grey?'#675f58':'#8b5c35');
   b.path([pos(-.088,-.008,.021),pos(-.095,-.067,.042),pos(-.078,-.119,.047)],.013,'#4a3830');
 }
@@ -199,4 +204,12 @@ export function lionHead(b,part,cub,variant){
     eye.path([[1.39,1.994,s*.086],[1.405,2.009,s*.052],[1.417,1.994,s*.021]],.005,grey?'#766f6b':'#76534a');
   }
   b.path([[1.409,1.957,0],[1.403,1.913,0],[1.393,1.87,0]],.008,dark);
+}
+
+export function lionessEyes(b,part){
+  const eye=part('lion-eyes',0,origin,'eye');
+  const lid=part('lion-lids',0,origin,'lion');
+  lid.add(lids(false,0,true),origin,unit,'#ffffff');
+  for(const s of [-1,1])gaze(b,eye,s,false,true,true);
+  return eye;
 }

@@ -29,7 +29,8 @@ import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=2';
 import { mapSurface, markSurface, swimScales } from './keratin.js?v=1';
 import { buildSilverback, poseApe, rigApe } from './silverback.js?v=1';
 import { serpent } from './serpents.js?v=1';
-import { lionHead, rigLionLids, blinkLion } from './lion-portrait.js?v=1';
+import { lionHead, rigLionLids, blinkLion } from './lion-portrait.js?v=2';
+import { lionessId, wireId, lionessFace, lionessFlowers, climbingRose, forearmWire } from './animal-bouquets.js?v=1';
 import { eagleCrest, birdFace } from './avian-relief.js?v=1';
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { makeHourglass } from './hourglass.js?v=1';
@@ -590,7 +591,7 @@ const tapeId='wix-upload-2025-007',armourId='wix-upload-2025-003';
 const motorId='wix-upload-2024-021',voyageId='wix-upload-2024-003';
 const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
 const floralScenes=new Set([...botanicalStudies,...Object.keys(lineDesigns),...Object.keys(wristDesigns)]);
-const dioramas=new Set([...sleeveDesigns,...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
+const dioramas=new Set([lionessId,wireId,...sleeveDesigns,...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
 const stationaryParts=new Set(['inlaid-silver','silk-rims','obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
@@ -606,7 +607,18 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
-  if(fineSigns.has(workId))raisedSign(body,part,workId,code);
+  if(workId===lionessId){
+    if(code==='lioness'){
+      addOrganicBody(code,variant,body);
+      lionessFace(body,part);
+    }else lionessFlowers(body,part);
+    root.scale.setScalar(1.412);root.position.y=.1;
+  }else if(workId===wireId){
+    if(code==='snake')serpent(body,workId);
+    else if(code==='symbols')forearmWire(body);
+    else climbingRose(body,part);
+    root.scale.setScalar(.924);root.position.y=.214;
+  }else if(fineSigns.has(workId))raisedSign(body,part,workId,code);
   else if(sleeveDesigns.has(workId))sleeve(body,part,workId);
   else if(etchedDesigns.has(workId))etchedPiece(body,part,code,workId);
   else if(lineDesigns[workId])fineFlowers(body,part,lineDesigns[workId]);
@@ -696,7 +708,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   const greyLion=code==='lion'&&variant==='crowned';
-  if (variant === 'blackwork' || floralDesign.blackwork || greyLion) {
+  if (variant === 'blackwork' || floralDesign.blackwork || greyLion || workId===lionessId) {
     const neutral=greyLion?parts.filter(({motion})=>motion.startsWith('leg-')):parts;
     for (const batch of [body, ...neutral.map(part => part.batch)]) {
       for (let i=0; i<batch.colors.length; i+=3) {
@@ -714,6 +726,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
     bankPlane(core,0);
   }
   if(workId===armourId)core.userData.motion='cuirass-plate';
+  if(workId===lionessId&&code==='lioness')core.userData.motion='lioness-face';
+  if(workId===wireId&&code==='symbols')core.userData.motion='inlaid-silver';
   if(skullFrames[workId]&&code==='skull')core.userData.anatomicalSlot=true;
   if(workId===mapId&&code==='compass')core.userData.motion='bezel';
   if(flameRise)core.geometry.setAttribute('flameRise',flameRise);
@@ -730,7 +744,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     if(motion==='loose-tape')rigFlex(mesh,ribbon);
     if(motion==='belt-ridges')rigBelt(mesh);
     if(motion==='upper-lid')rigLid(mesh);
-    if(motion==='lion-lids')rigLionLids(mesh,code==='cub',greyLion);
+    if(motion==='lion-lids')rigLionLids(mesh,code==='cub',greyLion||code==='lioness',code==='lioness');
     if(motion==='trailing-robe')rigRobe(mesh);
     if(motion.startsWith('moose-'))rigMoose(mesh,motion);
     if(motion.startsWith('ape-'))rigApe(mesh,motion);
@@ -984,6 +998,18 @@ export function createMotif(work){
 
 export function animateMotif(group,time,visitorPosition){
   animateAnimal(group,time,visitorPosition);
+  // Each component remains selectable in its own pivot. Their modelling
+  // frames coincide, so one animal supplies the complete moving pose.
+  const workId=group.userData.workId;
+  if(workId===wireId||workId===lionessId){
+    const code=workId===wireId?'snake':'lioness';
+    const leader=group.children.find(p=>p.userData.animalCode===code);
+    if(leader)for(const piece of group.children){
+      if(piece===leader||!piece.userData.animalBase)continue;
+      piece.position.copy(leader.position);
+      piece.quaternion.copy(leader.quaternion);
+    }
+  }
   swimScales(time);
   moveTides(time);
   ripplePools(time);
@@ -1057,6 +1083,9 @@ export function animateMotif(group,time,visitorPosition){
         obj.rotation.z=(p.motion==='leg-back'?-.83:.77)*rest+p.side*Math.sin(step)*(.28+run*.17)*(1-rest);
         break;
       }
+      case 'lioness-face':
+        for(const child of obj.children)if(child.userData.motion==='lion-lids')blinkLion(child,t);
+        break;
       case 'animal-body': {
         let pivot=obj;
         while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;
