@@ -43,8 +43,8 @@ import { addTurtleShellAndFlippers } from './marine-sculpture.js?v=5';
 import { buildMarineFish, towline } from './marine-relief.js?v=2';
 import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
-import { build2024 } from './motifs-2024.js?v=organic-26';
-import { mapArms } from './cephalopod.js?v=1';
+import { build2024 } from './motifs-2024.js?v=organic-27';
+import { mapArms } from './cephalopod.js?v=2';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-15';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
@@ -52,8 +52,8 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=25';
-import { moveTides } from './tide-skin.js?v=1';
+import { flowStreams, textureMotif } from './ink-textures.js?v=26';
+import { moveTides } from './tide-skin.js?v=2';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
 import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=3';
@@ -593,7 +593,7 @@ const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
 const floralScenes=new Set([...botanicalStudies,...Object.keys(lineDesigns),...Object.keys(wristDesigns)]);
 const dioramas=new Set([lionessId,wireId,...sleeveDesigns,...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
-const stationaryParts=new Set(['inlaid-silver','silk-rims','obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const stationaryParts=new Set(['medusa-glass','octopus-iris','inlaid-silver','silk-rims','obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -699,7 +699,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     case 'palm': case 'sunflower': case 'lotus': buildDetailedPlant(body,code,variant,identitySeed,floralDesign); break;
     default:
       if(!supportedModels.includes(code)) throw new Error('Motif 3D inconnu : '+code);
-      if (!build2024(code,body,workId) && !buildSculpture(code,body,identitySeed,workId)) throw new Error('Motif sans représentation : '+code);
+      if (!build2024(code,body,workId,part) && !buildSculpture(code,body,identitySeed,workId)) throw new Error('Motif sans représentation : '+code);
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
   const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
