@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { octopus } from './cephalopod.js?v=2';
+import { octopus } from './cephalopod.js?v=3';
 import { Relief } from './woodland-relief.js?v=2';
 import { line } from './sculpting.js?v=1';
 import { addOrganicBody } from './animal-detail.js?v=organic-14';

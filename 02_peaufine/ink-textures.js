@@ -25,6 +25,7 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  lantern:'honey','planked-hull':'oak','reefed-sail':'canvas','tarred-lines':'linen',
   'octopus-iris':'honey',
   'silk-rims':'spun','inlaid-silver':'argent',
   'lion-crown':'gilt','lion-eyes':'honey',
@@ -54,7 +55,20 @@ const accentsByPart={
 const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
+const tauInk=2*Math.PI;
 const patterns={
+  // Brushed oak and bias-cut linen on the double-masted ship.
+  oak:(u,v,n)=>{
+    const drift=.014*n(u,v,4,8)+.009*Math.sin(tauInk*u*2);
+    const pores=n(u,v+drift,5,57);
+    const ray=Math.sin(30*tauInk*(v+drift)+2.75*n(u,v,6,14));
+    return .27*n(u,v,4,12)+.38*pores+.121*ray-.133*Math.max(0,ray)**7;
+  },
+  canvas:(u,v,n)=>{
+    const cell=n(u,v,16,18);
+    const warp=Math.sin(32*tauInk*u+.9*cell),weft=Math.cos(37*tauInk*v+.74*cell);
+    return .16*warp*weft+.074*warp+.082*weft+.31*n(u,v,9,11)+.115*n(u,v,47,30);
+  },
   spun:(u,v,n)=>{
     const twist=2*Math.PI*(17*u-9*v)+1.63*n(u,v,5,12);
     return .22*Math.cos(twist)*Math.sin(2*Math.PI*(4*u+17*v))+.25*n(u,v,39,5)+.16*n(u,v,13,15);
@@ -228,6 +242,7 @@ function texture(name) {
 // drives pigment, slope and gloss on a face, a bevel or a rounded back.
 // Each row holds repeats per unit, groove depth and retained base grain.
 const impressions={
+  oak:[1.461,.405,.36],canvas:[1.22,.35,.328],
   gilt:[1.59,.29,.77],argent:[1.92,.32,.71],
   hammered:[1.31,.73,.53],watered:[1.61,.35,.62],
   turned:[1.84,.49,.41],rubber:[1.56,.58,.50],
@@ -277,7 +292,8 @@ function finish(base,name,projection,geometry,tide,region) {
   if(/^Whisker|^Pad$|^Nose|^Teeth$|^Tongue$|^Claw$|^Beak$/.test(base?.name||''))return base;
   if(!base || !(base.isMeshStandardMaterial||base.isMeshBasicMaterial)) return base;
   if(!decorated.has(base))decorated.set(base,new Map());
-  const variants=decorated.get(base),key=name+':'+projection+':'+tide+':'+region;
+  const fins=!!geometry.attributes.finRipple;
+  const variants=decorated.get(base),key=name+':'+projection+':'+tide+':'+region+':'+fins;
   if(variants.has(key))return variants.get(key);
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
@@ -285,6 +301,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const recipe=previousKey==='tattoo-triplanar-1'&&(projection==='local'||projection==='patina')?
     impressions[name]:null;
   mat.userData.inkTexture=name;
+  if(name==='oak'){mat.metalness=.027;mat.roughness=.573;mat.clearcoat=.173;}
+  if(name==='canvas'){mat.metalness=.008;mat.roughness=.872;mat.clearcoat=0;mat.sheen=.53;mat.sheenRoughness=.824;}
   if(name==='spun'){mat.metalness=.042;mat.roughness=.351;mat.sheen=.69;mat.sheenRoughness=.58;mat.clearcoat=.18;}
   if(name==='argent'){mat.metalness=.652;mat.roughness=.283;mat.clearcoat=.194;}
   if(name==='gilt'){mat.metalness=.613;mat.roughness=.324;mat.clearcoat=.204;}
@@ -323,6 +341,24 @@ function finish(base,name,projection,geometry,tide,region) {
           diffuseColor.rgb*=1.0+${base.name==='Fur'?'.13':/^Eye_/.test(base.name)?'.02':'.39'}*inkDetail;`)
         .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
           roughnessFactor=clamp(roughnessFactor-.25*inkDetail,.04,1.0);`);
+    }
+    if(fins){
+      shader.uniforms.finClock=streamTime;
+      shader.vertexShader=shader.vertexShader
+        .replace('#include <common>','#include <common>\nuniform float finClock;\nattribute vec2 finRipple;')
+        .replace('#include <begin_vertex>',`#include <begin_vertex>
+          float finPhase=3.64*finClock+.33*sin(1.52*finClock);
+          transformed.z+=dot(finRipple,vec2(sin(finPhase),cos(finPhase)));
+        `);
+    }
+    if(projection==='lure'){
+      shader.uniforms.lureClock=streamTime;
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>','#include <common>\nuniform float lureClock;')
+        .replace('#include <opaque_fragment>',`
+          float pulseLight=.46+.21*sin(lureClock*2.61)+.091*cos(lureClock*5.17);
+          outgoingLight+=diffuseColor.rgb*diffuseColor.rgb*pulseLight;
+          #include <opaque_fragment>`);
     }
     if(projection==='river'){
       // Small moving crests follow the bed down each fall. The river shares
@@ -364,7 +400,7 @@ function finish(base,name,projection,geometry,tide,region) {
     }
   };
   const layerKey=recipe?'pressed':name==='sand'?'sand':base.name==='Fur'?'coat':/^Eye_/.test(base.name)?'eye':'detail';
-  mat.customProgramCacheKey=()=>previousKey+'-ink-v3-'+projection+'-'+layerKey;
+  mat.customProgramCacheKey=()=>previousKey+'-ink-v4-'+projection+'-'+layerKey+(fins?'-fins':'');
   animalFinish(mat,geometry);
   keratinFinish(mat,name,projection);
   tideFinish(mat,tide);
@@ -381,7 +417,7 @@ export function textureMotif(code,pivot,piece) {
     if(!mesh.isMesh)return;
     fitFace(mesh,code,pivot.parent?.userData.workId);
     const motion=mesh.userData.motion;
-    const projection=motion==='smoke'?'mist':accentsByPart[motion]==='patina'?'patina':motion==='moose-rack'?'antler':code==='vehicle'&&!motion?'paint':
+    const projection=motion==='lantern'?'lure':motion==='smoke'?'mist':accentsByPart[motion]==='patina'?'patina':motion==='moose-rack'?'antler':code==='vehicle'&&!motion?'paint':
       motion==='current'?'river':mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
       mesh.geometry.attributes.uv?'uv':'local';
     const tide=mesh.geometry.attributes.tidalArm?'octopus':motion==='medusa-glass'?motion:code==='jellyfish'?'jellyfish':'';
