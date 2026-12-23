@@ -51,7 +51,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=24';
+import { flowStreams, textureMotif } from './ink-textures.js?v=25';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);

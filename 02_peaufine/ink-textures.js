@@ -222,6 +222,55 @@ function texture(name) {
   return map;
 }
 
+// These finishes have their own direction, grooves and edge wear. Lay
+// them into the existing three-axis relief tile so that the same mark
+// drives pigment, slope and gloss on a face, a bevel or a rounded back.
+// Each row holds repeats per unit, groove depth and retained base grain.
+const impressions={
+  gilt:[1.59,.29,.77],argent:[1.92,.32,.71],
+  hammered:[1.31,.73,.53],watered:[1.61,.35,.62],
+  turned:[1.84,.49,.41],rubber:[1.56,.58,.50],
+  twill:[1.82,.59,.36],patina:[1.49,.46,.66]
+};
+const embossed=new WeakMap();
+function pressGrain(base,pattern,recipe){
+  let variants=embossed.get(base);
+  if(!variants)embossed.set(base,variants=new WeakMap());
+  if(variants.has(pattern))return variants.get(pattern);
+  const src=base.image.data,h=pattern.image.data,size=pattern.image.width;
+  const data=new Uint8Array(src.length);
+  const [,depth,keep]=recipe;
+  const byte=x=>Math.min(255,Math.max(0,Math.round(x)));
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=x+y*size,j=i*4;
+    const dx=h[y*size+(x+1)%size]-h[y*size+(x+size-1)%size];
+    const dy=h[x+((y+1)%size)*size]-h[x+((y+size-1)%size)*size];
+    const height=h[i]-128;
+    data[j]=byte(128+keep*(src[j]-128)+depth*dx);
+    data[j+1]=byte(128+keep*(src[j+1]-128)+depth*dy);
+    data[j+2]=byte(128+.61*(src[j+2]-128)+1.1*height);
+    data[j+3]=byte(128+.76*(src[j+3]-128)-.59*height);
+  }
+  const map=new THREE.DataTexture(data,size,size);
+  map.name=pattern.name+'-relief';
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;map.needsUpdate=true;
+  variants.set(pattern,map);return map;
+}
+
+function stamp(shader,pattern,recipe){
+  const base=shader.uniforms.artAtlas?.value,profile=shader.uniforms.artProfile?.value;
+  if(!base?.isDataTexture||!profile?.isVector3||!shader.fragmentShader.includes('vec4 artSample ='))return false;
+  const {width,height,data}=base.image;
+  if(width!==pattern.image.width||width!==height||data.length!==width*height*4)return false;
+  const copy=profile.clone();
+  copy.x=recipe[0];copy.y=.41;
+  shader.uniforms.artAtlas={value:pressGrain(base,pattern,recipe)};
+  shader.uniforms.artProfile={value:copy};
+  return true;
+}
+
 const decorated=new WeakMap();
 function finish(base,name,projection,geometry,tide,region) {
   if(/^Whisker|^Pad$|^Nose|^Teeth$|^Tongue$|^Claw$|^Beak$/.test(base?.name||''))return base;
@@ -231,6 +280,9 @@ function finish(base,name,projection,geometry,tide,region) {
   if(variants.has(key))return variants.get(key);
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
+  // Preserve authored UVs, animated rivers and rig-specific feather/scale maps.
+  const recipe=previousKey==='tattoo-triplanar-1'&&(projection==='local'||projection==='patina')?
+    impressions[name]:null;
   mat.userData.inkTexture=name;
   if(name==='spun'){mat.metalness=.042;mat.roughness=.351;mat.sheen=.69;mat.sheenRoughness=.58;mat.clearcoat=.18;}
   if(name==='argent'){mat.metalness=.652;mat.roughness=.283;mat.clearcoat=.194;}
@@ -255,19 +307,22 @@ function finish(base,name,projection,geometry,tide,region) {
   mat.onBeforeCompile=function(shader,renderer){
     // Retain any pre-existing wing animation and artist-authored PBR maps.
     base.onBeforeCompile.call(this,shader,renderer);
-    shader.uniforms.inkPattern={value:atlas};
-    const uv=name==='sand'?'vec2(position.x,position.z)*1.933':projection==='antler'?'vec2(position.y+position.x*.73,abs(position.z))*.92':
-      projection==='river'?'vec2(position.x*2.25,position.z-position.y)':projection==='uv'?'uv*3.0':'vec2(position.x+.56*position.z,position.y-.43*position.z)*1.48';
-    shader.vertexShader=shader.vertexShader
-      .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvInkCoord='+uv+';');
-    shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;\nuniform sampler2D inkPattern;')
-      .replace('#include <color_fragment>',`#include <color_fragment>
-        float inkDetail=texture2D(inkPattern,vInkCoord).r-.5;
-        diffuseColor.rgb*=1.0+${base.name==='Fur'?'.13':/^Eye_/.test(base.name)?'.02':'.39'}*inkDetail;`)
-      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor-.25*inkDetail,.04,1.0);`);
+    const pressed=recipe&&stamp(shader,atlas,recipe);
+    if(!pressed){
+      shader.uniforms.inkPattern={value:atlas};
+      const uv=name==='sand'?'vec2(position.x,position.z)*1.933':projection==='antler'?'vec2(position.y+position.x*.73,abs(position.z))*.92':
+        projection==='river'?'vec2(position.x*2.25,position.z-position.y)':projection==='uv'?'uv*3.0':'vec2(position.x+.56*position.z,position.y-.43*position.z)*1.48';
+      shader.vertexShader=shader.vertexShader
+        .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvInkCoord='+uv+';');
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;\nuniform sampler2D inkPattern;')
+        .replace('#include <color_fragment>',`#include <color_fragment>
+          float inkDetail=texture2D(inkPattern,vInkCoord).r-.5;
+          diffuseColor.rgb*=1.0+${base.name==='Fur'?'.13':/^Eye_/.test(base.name)?'.02':'.39'}*inkDetail;`)
+        .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+          roughnessFactor=clamp(roughnessFactor-.25*inkDetail,.04,1.0);`);
+    }
     if(projection==='river'){
       // Small moving crests follow the bed down each fall. The river shares
       // one uniform across the two miniatures and has no separate render loop.
@@ -283,7 +338,7 @@ function finish(base,name,projection,geometry,tide,region) {
     }
     if(projection==='patina'){
       shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
-        float tarnish=smoothstep(.089,.417,-inkDetail);
+        float tarnish=smoothstep(.089,.417,${pressed?'(.5-artSample.b)':'-inkDetail'});
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.049,.142,.112),.714*tarnish);
         #include <roughnessmap_fragment>`);
     }
@@ -307,7 +362,8 @@ function finish(base,name,projection,geometry,tide,region) {
           #include <opaque_fragment>`);
     }
   };
-  mat.customProgramCacheKey=()=>previousKey+'-ink-v2-'+projection;
+  const layerKey=recipe?'pressed':name==='sand'?'sand':base.name==='Fur'?'coat':/^Eye_/.test(base.name)?'eye':'detail';
+  mat.customProgramCacheKey=()=>previousKey+'-ink-v3-'+projection+'-'+layerKey;
   animalFinish(mat,geometry);
   keratinFinish(mat,name,projection);
   tideFinish(mat,tide);
