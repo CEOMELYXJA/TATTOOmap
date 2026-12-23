@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Relief } from './woodland-relief.js?v=2';
 
 // The two sleeves share the same anatomy. Each path below describes the
 // centre of one of the eight arms, not a line drawn on top of the sculpture.
@@ -57,7 +58,7 @@ class Surface {
   }
 }
 
-function mantle(b,dark,base,pale,shadow){
+function mantle(b,dark,base,pale,shadow,eyes){
   const profile=curve([[.03,.898,.03],[.24,.964,.224],[.369,1.09,.332],[.421,1.25,.388],
     [.42,1.391,.359],[.408,1.512,.331],[.466,1.736,.368],[.428,1.934,.35],[.317,2.094,.278],[.171,2.16,.151],[.001,2.182,.001]]);
   const shell=new Surface(),p=new THREE.Vector3(),q=p.clone(),c=base.clone();
@@ -78,12 +79,25 @@ function mantle(b,dark,base,pale,shadow){
   shell.finish(b);
   for(const side of [-1,1]){
     const x=.289*side,y=1.401,z=.289;
-    const lid=(dx,dy,dz,w,h,d,col,roll=0)=>b.ball([x+dx*side,y+dy,z+dz],[w,h,d],col,[0,side*.43,roll*side]);
+    const lid=(dx,dy,dz,w,h,d,col,roll=0,target=b)=>target.ball([x+dx*side,y+dy,z+dz],[w,h,d],col,[0,side*.43,roll*side]);
     lid(-.013,0,-.022,.178,.158,.121,base,-.22);
-    lid(.011,.012,.063,.116,.099,.059,shadow,-.21);
-    lid(.019,.006,.078,.10,.076,.06,dark?'#bc8772':'#e7ad5b',-.19);
-    lid(.028,.003,.099,.081,.033,.046,'#191928',-.15);
-    lid(.011,.024,.142,.022,.017,.011,'#fdf4dd');
+    lid(.011,.012,.063,.116,.099,.059,shadow,-.21,eyes);
+    lid(.019,.006,.078,.10,.076,.06,dark?'#bc8772':'#e7ad5b',-.19,eyes);
+    // Set radial pigment into the convex cornea around a horizontal slit.
+    const rays=new Relief(),rot=new THREE.Euler(0,side*.43,-.19*side),p=new THREE.Vector3();
+    for(let j=0;j<32;j++){
+      const a=tau*j/32,ca=Math.cos(a),sa=Math.sin(a);
+      const path=[];
+      for(const r of [.61,.748,.87+.055*Math.sin(j*4.37)]){
+        p.set(.1*ca*r,.076*sa*r,.0605*Math.sqrt(1-r*r)).applyEuler(rot);
+        path.push([x+.019*side+p.x,y+.006+p.y,z+.078+p.z,r<.7?.0008:r<.8?.0023:.0009]);
+      }
+      rays.branch(path,j%3?'#a26149':'#f2d3a2',4,4);
+    }
+    rays.finish(eyes);
+    lid(.028,.003,.099,.081,.026,.046,'#191928',-.15,eyes);
+    lid(.011,.024,.142,.016,.012,.009,'#fdf4dd',0,eyes);
+    lid(.042,.012,.145,.005,.005,.006,'#fff7ec',0,eyes);
     const ridge=[[.111,1.507,.334],[.22,1.544,.38],[.368,1.498,.35],[.431,1.414,.239]];
     b.path(ridge.map(([xx,yy,zz])=>[xx*side,yy,zz]),.026,base);
     b.path([[.204*side,1.365,.399],[.288*side,1.302,.373],[.398*side,1.322,.286]],.013,pale);
@@ -137,10 +151,10 @@ function arm(mesh,pts,i,dark,base,pale,shadow){
   }
 }
 
-export function octopus(b,workId){
+export function octopus(b,workId,part){
   const dark=workId==='wix-upload-2024-029';
   const base=hue(dark?'#845856':'#b57960'),pale=hue(dark?'#cfa196':'#e9c499'),shadow=hue(dark?'#392633':'#56374c');
-  mantle(b,dark,base,pale,shadow);
+  mantle(b,dark,base,pale,shadow,part?part('octopus-iris',0,zero,'eye'):b);
   const skin=new Surface();
   (dark?holding:drifting).forEach((path,i)=>arm(skin,path,i,dark,base,pale,shadow));
   skin.finish(b);

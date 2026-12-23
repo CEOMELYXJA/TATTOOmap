@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { skinFinish } from './skin-grain.js?v=1';
-import { tideFinish } from './tide-skin.js?v=1';
+import { tideFinish } from './tide-skin.js?v=2';
 import { keratinFinish } from './keratin.js?v=1';
 import { fitFace } from './animal-face.js?v=1';
 import { animalFinish, dressCoat } from './animal-light.js?v=1';
@@ -25,6 +25,7 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'octopus-iris':'honey',
   'silk-rims':'spun','inlaid-silver':'argent',
   'lion-crown':'gilt','lion-eyes':'honey',
   'obsidian-lines':'obsidian','porcelain-lines':'porcelain',
@@ -383,7 +384,7 @@ export function textureMotif(code,pivot,piece) {
     const projection=motion==='smoke'?'mist':accentsByPart[motion]==='patina'?'patina':motion==='moose-rack'?'antler':code==='vehicle'&&!motion?'paint':
       motion==='current'?'river':mesh.geometry.attributes.keratinFlow?(code==='snake'?'snake':'flow'):
       mesh.geometry.attributes.uv?'uv':'local';
-    const tide=mesh.geometry.attributes.tidalArm?'octopus':code==='jellyfish'?'jellyfish':'';
+    const tide=mesh.geometry.attributes.tidalArm?'octopus':motion==='medusa-glass'?motion:code==='jellyfish'?'jellyfish':'';
     const finishName=accentsByPart[motion]||(projection==='paint'?'enamel':code==='windmill'?'cedar':
       code==='moon'?'granite':name);
     const region=code==='gorilla'?(mesh.userData.motion==='ape-face'?'ape':mesh.userData.motion?'knuckle':''):

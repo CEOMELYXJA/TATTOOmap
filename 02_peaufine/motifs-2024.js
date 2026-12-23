@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { octopus } from './cephalopod.js?v=1';
+import { octopus } from './cephalopod.js?v=2';
+import { Relief } from './woodland-relief.js?v=2';
+import { line } from './sculpting.js?v=1';
 import { addOrganicBody } from './animal-detail.js?v=organic-14';
 // Volumetric interpretations of subjects identified in the 2024 archive.
 // Built with the shared geometry batcher so identical motifs can be reused.
@@ -249,9 +251,56 @@ function jellyOralArm() {
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
 const jellyArmShape=jellyOralArm();
-function jellyfish(b) {
-  const first=b.colors.length;
-  b.add(jellyBellShape,zero,[1,1,1],0xae8089);
+// A set of four folded internal lobes sits behind the translucent wall.
+// All strands use the bell's coordinates, so pulsing never opens a gap.
+function jellyCore(b){
+  const flesh=new Relief(),peach='#e88681',pale='#ffcfac',wine='#924155';
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI*.5+.416,u=Math.cos(a),v=Math.sin(a);
+    function petal(t,height=0){
+      const angle=t*Math.PI*1.76-2.755;
+      const r=.225+.145*Math.cos(angle),side=.119*Math.sin(angle);
+      return [u*r-v*side,2.132-.374*r+.036*Math.sin(angle*2)+height,v*r+u*side];
+    }
+    for(const [offset,w,col] of [[-.022,.044,wine],[.012,.041,peach],[.048,.011,pale]]){
+      line(flesh,t=>[...petal(t,offset),w*(.39+.64*Math.sin(Math.PI*t))],col,30,8);
+    }
+    for(let j=0;j<13;j++){
+      const t=(j+.55)/13;
+      flesh.stud(...petal(t,.034),.018,.023,.018,j%2?peach:pale,7,5);
+    }
+    const p=petal(.51);
+    flesh.branch([[0,1.496,0,.037],[.113*u,1.708,.113*v,.031],[...p,.014]],peach,16,8);
+    for(const side of [-1,1]){
+      line(flesh,t=>{
+        const angle=a+side*t*.237,d=.364+.217*t;
+        return [d*Math.cos(angle),1.987-.31*t*t,.879*d*Math.sin(angle),.013-.009*t];
+      },pale,14,6);
+    }
+  }
+  flesh.finish(b);
+}
+
+// Follow both margins of the actual folded arm surface. Reading its two
+// boundary columns avoids an approximate second curve floating off the hem.
+function jellyFringe(b,i,a){
+  const trim=new Relief(),p=jellyArmShape.attributes.position;
+  const c=Math.cos(a),s=Math.sin(a);
+  for(const j of [0,8]){
+    const path=[];
+    for(let row=0;row<=46;row++){
+      const k=row*17+j,t=row/46,x=p.getX(k)*(1+i%2*.1),z=p.getZ(k);
+      path.push([c*.11+c*x+s*z,1.51+p.getY(k)*(1.24+i*.08),s*.10-s*x+c*z,.008-.0065*t]);
+    }
+    trim.branch(path,j===0?'#efb7a3':'#975369',46,5);
+  }
+  trim.finish(b);
+}
+
+function jellyfish(b,workId,part) {
+  const shell=part?part('medusa-glass',0,zero,'jellyfish'):b;
+  const first=shell.colors.length;
+  shell.add(jellyBellShape,zero,[1,1,1],0xae8089);
   const p=jellyBellShape.attributes.position,ix=jellyBellShape.index;
   const rose=new THREE.Color(0xb6717a),pink=new THREE.Color(0xf5b29d),dark=new THREE.Color(0x563043),shade=new THREE.Color();
   for(let i=0;i<ix.count;i++) {
@@ -261,10 +310,11 @@ function jellyfish(b) {
     const glint=Math.pow(Math.sin(a*4),4)*THREE.MathUtils.smoothstep(y,1.54,1.86);
     shade.copy(rose).lerp(pink,.12+.40*glint+.18*Math.max(0,Math.sin(a*4)))
       .lerp(dark,Math.min(.86,rim*.72+groove*.56));
-    const q=first+i*3;b.colors[q]=shade.r;b.colors[q+1]=shade.g;b.colors[q+2]=shade.b;
+    const q=first+i*3;shell.colors[q]=shade.r;shell.colors[q+1]=shade.g;shell.colors[q+2]=shade.b;
   }
   // A shallow domed underside makes the bell a complete volume from below.
   b.add(jellyUndersideShape,zero,[1,1,1],0x997781);
+  if(part)jellyCore(b);
   // Dark scalloped outline and delicate interior radial channels.
   for(let i=0;i<8;i++) {
     const a=i*Math.PI/4, rib=[];
@@ -294,18 +344,25 @@ function jellyfish(b) {
         j===2?0xffcdaf:0xbd7886);
     }
   }
-  // Three sculpted, frilled oral arms and many fine, trailing tentacles.
+  // Four frilled oral arms and fourteen fine trailing tentacles.
   for(let i=0;i<4;i++) {
     const a=i*Math.PI*2/4;
     b.add(jellyArmShape,[Math.cos(a)*.11,1.51,Math.sin(a)*.10],
       [1+i%2*.1,1.24+i*.08,1],i%2?0xc5a0a2:0xb98d93,[0,a,0]);
+    jellyFringe(b,i,a);
   }
   for(let i=0;i<14;i++) {
     const a=i*Math.PI*2/14,rad=.43+(i%3)*.05,x=Math.cos(a)*rad,z=Math.sin(a)*rad*.86;
     const length=1.91+(i%5)*.16,wind=(i%2?1:-1)*(.127+(i%4)*.035);
-    taperedTube(b,[[x,1.55,z],[x*1.12,1.17,z*1.08],[x+wind,.78,z+.04],
-      [x*1.25+wind*.63,.26,z+.069],[x+wind*.6,1.55-length*.82,z-.08],
-      [x+wind*1.4,1.55-length,z-.03]],i%3?.011:.016,.002,i%2?0x81485d:0xd4998e);
+    const phase=1.857*i,points=[];
+    for(let j=0;j<=12;j++){
+      const t=j/12,w=Math.sin(t*Math.PI),turn=phase+t*(7.19+i%4);
+      const curl=(i%3===0?.073:.028)*t*t;
+      points.push([x*(1+.145*w)+wind*t+.073*w*Math.sin(turn)+curl*Math.cos(16*t),
+        1.55-length*t+.041*w*Math.sin(turn*1.11),
+        z*(1+.124*w)+.083*w*Math.cos(turn)+curl*Math.sin(16*t)]);
+    }
+    taperedTube(b,points,i%3?.011:.016,.0016,i%2?0x81485d:0xd4998e);
   }
 }
 
@@ -681,9 +738,9 @@ function vehicle(b) {
 
 const builders = { forest, mechanism, jellyfish, octopus, frog, vehicle, wings, scorpion, reaper, lioness, elk, anubis, windmill };
 
-export function build2024(code, builder, workId) {
+export function build2024(code, builder, workId, part) {
   const build = builders[code];
   if (!build) return false;
-  build(builder,workId);
+  build(builder,workId,part);
   return true;
 }
