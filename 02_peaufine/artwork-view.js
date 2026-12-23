@@ -16,6 +16,13 @@ const subjects={
 };
 const companions=new Set(['cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);
 const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Corbeau|Oiseau',
+  'wix-upload-2026-036':'Symboles des doigts|Doigts|Soleil|Croissant|Lune|Étoile',
+  'wix-upload-2024-036':'Tatouages sur les doigts|Doigts|Signes|Chevrons',
+  'wix-upload-2026-063':'Toiles d’araignée|Toiles|Araignée|Fils|Coudes',
+  'wix-upload-2026-075':'Flèches et symboles|Signes|Flèches croisées',
+  'wix-upload-2024-028':'Lion couronné|Lion|Couronne|Félin',
+  'wix-upload-2025-036':'Lion et lionceau|Lion|Lions|Félin',
+  'wix-upload-2026-083':'Portrait de lion|Lion|Félin',
   'wix-upload-2024-012':'Manchette géométrique|Rosace|Manche|Triangles',
   'wix-upload-2025-010':'Bandes géométriques|Manchette|Chevrons|Bracelet',
   'wix-upload-2025-009':'Courbes tribales|Tribal|Bras|Crochet',

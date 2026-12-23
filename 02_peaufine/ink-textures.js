@@ -25,6 +25,7 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'silk-rims':'spun','inlaid-silver':'argent',
   'lion-crown':'gilt','lion-eyes':'honey',
   'obsidian-lines':'obsidian','porcelain-lines':'porcelain',
   'pendant-fall':'obsidian','mandala-heart':'obsidian',
@@ -53,6 +54,14 @@ const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  spun:(u,v,n)=>{
+    const twist=2*Math.PI*(17*u-9*v)+1.63*n(u,v,5,12);
+    return .22*Math.cos(twist)*Math.sin(2*Math.PI*(4*u+17*v))+.25*n(u,v,39,5)+.16*n(u,v,13,15);
+  },
+  argent:(u,v,n)=>{
+    const hairline=Math.max(0,Math.cos(2*Math.PI*(9*u+28*v)+2*n(u,v,5,7)))**12;
+    return .31*n(u,v,5,57)+.24*n(u,v,12,9)-.19*hairline+.092*n(u,v,44,51);
+  },
   // Fine broken tooling on the raised gold and soft striations beneath
   // polished amber. The iris spokes themselves are shaped in the eye frame.
   gilt:(u,v,n)=>{
@@ -223,6 +232,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(name==='spun'){mat.metalness=.042;mat.roughness=.351;mat.sheen=.69;mat.sheenRoughness=.58;mat.clearcoat=.18;}
+  if(name==='argent'){mat.metalness=.652;mat.roughness=.283;mat.clearcoat=.194;}
   if(name==='gilt'){mat.metalness=.613;mat.roughness=.324;mat.clearcoat=.204;}
   if(name==='honey'){mat.metalness=.015;mat.roughness=.211;mat.clearcoat=.61;mat.clearcoatRoughness=.14;mat.sheen=0;}
   if(name==='obsidian'){mat.metalness=.209;mat.roughness=.242;mat.clearcoat=.637;mat.clearcoatRoughness=.174;}
