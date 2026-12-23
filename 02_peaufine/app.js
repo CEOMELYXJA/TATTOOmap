@@ -8,7 +8,7 @@ import { Meadow } from './meadow.js?v=3';
 import { poolSites } from './pool-detail.js?v=2';
 import { ForestShade } from './forest-shade.js?v=1';
 import { plantWildflowers } from './wildflowers.js?v=2';
-import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=2';
+import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=3';
 import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-4';
@@ -230,8 +230,8 @@ function plantBatches(trunks,limbs,clusters,wood,leaves,far=false){
   for(let kind=0;kind<treeKinds.length;kind++){
     const bySpecies=p=>p.kind===kind;
     const stems=trunks.filter(bySpecies),arms=limbs.filter(bySpecies),tufts=clusters.filter(bySpecies);
-    if(stems.length)groveVisibility.register(placeInstanced(treeTrunk(kind,far),wood[kind],stems.length,i=>stems[i]),far?28:16);
-    if(arms.length)groveVisibility.register(placeInstanced(branch,wood[kind],arms.length,i=>arms[i]),far?28:16);
+    if(stems.length)groveVisibility.register(placeInstanced(treeTrunk(kind,far,isTouch),(far?wood.limbs:wood.stems)[kind],stems.length,i=>stems[i]),far?28:16);
+    if(arms.length)groveVisibility.register(placeInstanced(branch,wood.limbs[kind],arms.length,i=>arms[i]),far?28:16);
     if(!tufts.length)continue;
     const material=kind===2?leaves.needles:leaves.broad;
     const canopy=placeInstanced(leafClusterGeometry(kind,far?11:undefined),material,tufts.length,i=>tufts[i]);
@@ -284,11 +284,13 @@ function trees(){
       !(Math.abs(x-b.x-20)<5 && Math.abs(z-b.z-20)<5) &&
       !forestExclusions.some(p=>Math.hypot(x-p.x,z-p.z)<10 || Math.hypot(x-p.entryX,z-p.entryZ)<8);
   },terrain);
-  const tmat=new THREE.MeshStandardMaterial({color:0xd8cbb7,roughness:1});
-  applyTexture(tmat, 'map', 'bark.jpg', [1,2], true);
-  applyTexture(tmat, 'normalMap', 'bark-normal.jpg', [1,2]);
-  tmat.normalScale.set(.55,.55);
-  const wood=trunkMaterials(tmat);
+  const wood=trunkMaterials(()=>{
+    const tmat=new THREE.MeshStandardMaterial({color:0xd8cbb7,roughness:1});
+    applyTexture(tmat, 'map', 'bark.jpg', [1,2], true);
+    applyTexture(tmat, 'normalMap', 'bark-normal.jpg', [1,2]);
+    tmat.normalScale.set(.55,.55);
+    return tmat;
+  });
   // Each branch supports multiple clusters of distinct leaves, with no solid crown.
   const limbs=[],leafClusters=[], understoryRandom=rng(440591);
   const branchesPerTree=isTouch?12:17;
