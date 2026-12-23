@@ -4,12 +4,12 @@ import { basin, gardenPond } from './water-garden.js?v=1';
 import { frameArtwork, linkedWork, linkedSubject, rememberWork, updateArtworkView,
   indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=17';
 import { GroveVisibility, growTree, varyStands } from './groves.js?v=3';
-import { Meadow } from './meadow.js?v=3';
+import { Meadow } from './meadow.js?v=4';
 import { poolSites } from './pool-detail.js?v=2';
 import { ForestShade } from './forest-shade.js?v=1';
 import { plantWildflowers } from './wildflowers.js?v=2';
 import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=3';
-import { shrubGeometry } from './understory.js?v=1';
+import { shrubGeometry, shrubSurfaces } from './understory.js?v=2';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-4';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
@@ -196,6 +196,19 @@ function leafClusterGeometry(kind,preferredCount) {
     transform.scale.set(...leafShape(kind,scale,angle));
     transform.updateMatrix();
     const leaf=source.clone();
+    // Roll the margins and twist the tip without adding a single triangle.
+    // The same four corner normals are interpolated over the photographed leaf.
+    if(!preferredCount){
+      const {position,normal}=leaf.attributes;
+      const roll=kind===2?.16:.49,twist=.22*Math.sin(angle+.7);
+      const axis=new THREE.Vector3();
+      for(let j=0;j<position.count;j++){
+        const x=position.getX(j),y=position.getY(j);
+        position.setZ(j,twist*x*y);
+        axis.set(-roll*x-twist*y,-.34*y-twist*x,1).normalize();
+        normal.setXYZ(j,axis.x,axis.y,axis.z);
+      }
+    }
     leaf.applyMatrix4(transform.matrix);
     const offset=positions.length/3;
     for(const index of source.index.array) indices.push(offset+index);
@@ -239,7 +252,10 @@ function plantBatches(trunks,limbs,clusters,wood,leaves,far=false){
     const variation=new THREE.Color();
     for(let i=0;i<tufts.length;i++){
       const p=tufts[i];
-      canopy.setColorAt(i,variation.copy(tint).multiplyScalar(1.02+.14*Math.sin(p.x*1.7+p.z*.9+p.y)));
+      const sunward=Math.sin(p.x*1.7+p.z*.9+p.y);
+      variation.copy(tint).multiplyScalar(1.02+.14*sunward);
+      variation.r*=1+.075*sunward;variation.b*=1-.078*sunward;
+      canopy.setColorAt(i,variation);
     }
     canopy.instanceColor.needsUpdate=true;
     groveVisibility.register(canopy,far?24:13);
@@ -392,7 +408,7 @@ function horizonForest(wood,leaves){
 }
 // Quiet paths and clustered understory give the landscapes depth without individual draw calls.
 function landscapeDetails(){
-  const shrubMaterial=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.88});
+  const shrubMaterial=new THREE.MeshStandardMaterial({...shrubSurfaces(),vertexColors:true,side:THREE.DoubleSide,roughness:.78});
   const rockColors=[0x6a7161,0x99917c,0x686578];
   const shrubColors=[0x50815a,0x8ea75e,0x69678a];
   for(let k=0;k<3;k++){

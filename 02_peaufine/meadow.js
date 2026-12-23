@@ -9,16 +9,19 @@ function blades(firstBlade){
   for(let blade=firstBlade;blade<firstBlade+5;blade++){
     const [ox,oz]=starts[blade], first=vertices.length/3;
     const variation=[.88,1.04,.96,1.08,.92,1.02,.86,.99,1.07,.93][blade];
+    // Give each blade a different lean and a fine bright lip. Only the
+    // shared tuft is shaped here, with the same three faces per section.
+    const slant=.51*Math.sin(blade*2.4+.28),curl=1+.20*Math.cos(blade*4.13);
     for(const [height,radius] of [[0,.50],[.56,.28]]){
       for(let k=0;k<3;k++){
-        const angle=k*Math.PI*2/3;
-        vertices.push(ox+Math.cos(angle)*radius, height*variation,
-          oz+Math.sin(angle)*radius*.22+height*height*1.25);
-        const shade=height===0?.60:.83;
-        colors.push(shade,shade,shade);bladeIndices.push(blade);
+        const angle=k*Math.PI*2/3+height*slant;
+        vertices.push(ox+Math.cos(angle)*radius+slant*height*height, height*variation,
+          oz+Math.sin(angle)*radius*.22+height*height*1.25*curl);
+        const shade=height===0?.56:k===0?.96:.81;
+        colors.push(shade*(.91+.18*height),shade,shade*(1.01-.17*height));bladeIndices.push(blade);
       }
     }
-    vertices.push(ox,variation,oz+2.35);colors.push(1,1,1);bladeIndices.push(blade);
+    vertices.push(ox+slant,variation,oz+2.35*curl);colors.push(1.13,1.05,.91);bladeIndices.push(blade);
     for(let k=0;k<3;k++){
       const n=(k+1)%3;
       faces.push(first+k,first+n,first+3+k,first+n,first+3+n,first+3+k);
@@ -65,6 +68,7 @@ function windMaterial(time){
       float other = fract(seed * 47.163 + bladeIndex * 0.317);
       float tip = min(position.y, 1.0);
       vBlade=tip;
+      vColor.rgb*=vec3(.89+.23*other,.95+.10*seed,1.08-.19*other);
       tip *= tip;
       transformed.x += (seed - 0.5) * 8.0;
       transformed.z += (other - 0.5) * 8.0;
