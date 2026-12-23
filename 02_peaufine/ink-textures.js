@@ -25,6 +25,8 @@ assign('linen','sailboat rope windmill web');
 
 // Distinct batches keep a polished inlay off the cloth that supports it.
 const accentsByPart={
+  'obsidian-lines':'obsidian','porcelain-lines':'porcelain',
+  'pendant-fall':'obsidian','mandala-heart':'obsidian',
   smoke:'graphite',
   'palm-wood':'coir','island-sand':'sand',
   'flower-ink':'stipple','seed-head':'stipple','spring-bark':'cedar',trumpet:'veins',darner:'chitin','dragonfly-wing':'silk',
@@ -50,6 +52,18 @@ const maps=new Map();
 const streamTime={value:0};
 export function flowStreams(time){streamTime.value=time;}
 const patterns={
+  // Broken flow bands in the polished dark glass and hairline crazing
+  // across the lighter porcelain inlays. Both share the original atlas scale.
+  obsidian:(u,v,n)=>{
+    const shear=n(u,v,5,8),fold=n(u,v,9,13);
+    const band=Math.sin(2*Math.PI*(u*9+v*3)+4.613*shear+1.81*fold);
+    return .253*shear+.286*fold+.133*band+.169*Math.max(0,band)**8+.188*n(u,v,44,21);
+  },
+  porcelain:(u,v,n)=>{
+    const glaze=n(u,v,9,14)+.149*n(u,v,18,32);
+    const fissure=Math.max(0,1-34*Math.abs(glaze));
+    return .177*glaze+.233*n(u,v,57,42)-.271*fissure+.153*n(u,v,5,7);
+  },
   // Crosswise scars break the vertical strands of coconut fibre. Fine
   // grains and shallow wind ripples follow the upper surface of the sand.
   coir:(u,v,n)=>{
@@ -197,6 +211,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
   mat.userData.inkTexture=name;
+  if(name==='obsidian'){mat.metalness=.209;mat.roughness=.242;mat.clearcoat=.637;mat.clearcoatRoughness=.174;}
+  if(name==='porcelain'){mat.metalness=.044;mat.roughness=.331;mat.clearcoat=.426;mat.clearcoatRoughness=.207;}
   if(name==='coir'||name==='sand'){mat.metalness=0;mat.roughness=name==='sand'?.918:.833;mat.clearcoat=0;}
   if(name==='chitin'){mat.metalness=.125;mat.roughness=.43;mat.clearcoat=.336;mat.clearcoatRoughness=.29;}
   if(name==='opal'){mat.metalness=.082;mat.roughness=.193;mat.clearcoat=.709;mat.iridescence=.414;mat.iridescenceIOR=1.32;}

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mossySoil, stoneGeometry, stoneMaterial, plantFerns } from './forest-floor.js?v=1';
 import { basin, gardenPond } from './water-garden.js?v=1';
 import { frameArtwork, linkedWork, linkedSubject, rememberWork, updateArtworkView,
-  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=15';
+  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=16';
 import { GroveVisibility, growTree, varyStands } from './groves.js?v=3';
 import { Meadow } from './meadow.js?v=3';
 import { poolSites } from './pool-detail.js?v=2';
@@ -13,9 +13,9 @@ import { shrubGeometry } from './understory.js?v=1';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-4';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
-import { animateMotif } from './motifs.js?v=organic-detail-123';
+import { animateMotif } from './motifs.js?v=organic-detail-124';
 import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-15';
-import { createArtworkStream } from './artwork-stream.js?v=22';
+import { createArtworkStream } from './artwork-stream.js?v=23';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');

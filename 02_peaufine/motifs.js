@@ -3,6 +3,7 @@ import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
 import { voyageClock, crew } from './voyage-clock.js?v=2';
+import { etchedDesigns, etchedPiece } from './etched-jewels.js?v=1';
 import { fineFlowers, lineDesigns, smokeShape } from './flower-lines.js?v=1';
 import { wristDesigns, drawBouquet } from './wrist-bouquets.js?v=1';
 import { botanicalStudies, study, danceWings } from './flower-studies.js?v=1';
@@ -47,7 +48,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=21';
+import { flowStreams, textureMotif } from './ink-textures.js?v=22';
 import { moveTides } from './tide-skin.js?v=1';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -590,9 +591,9 @@ const tapeId='wix-upload-2025-007',armourId='wix-upload-2025-003';
 const motorId='wix-upload-2024-021',voyageId='wix-upload-2024-003';
 const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
 const floralScenes=new Set([...botanicalStudies,...Object.keys(lineDesigns),...Object.keys(wristDesigns)]);
-const dioramas=new Set([...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
+const dioramas=new Set([...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
 const handCarved=new Set(['anubis','elk','reaper']);
-const stationaryParts=new Set(['flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const stationaryParts=new Set(['obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -606,7 +607,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
-  if(lineDesigns[workId])fineFlowers(body,part,lineDesigns[workId]);
+  if(etchedDesigns.has(workId))etchedPiece(body,part,code,workId);
+  else if(lineDesigns[workId])fineFlowers(body,part,lineDesigns[workId]);
   else if(wristDesigns[workId])drawBouquet(body,part,wristDesigns[workId]);
   else if(botanicalStudies.has(workId))study(body,part,code,workId);
   else if(workId===islandId)island(body,part,code);
@@ -702,6 +704,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   const core=body.mesh();
   if(workId==='wix-upload-2025-002'&&code==='sunflower')core.userData.sunflowerSlot=true;
+  if(etchedDesigns.has(workId))core.userData.motion='obsidian-lines';
   if(workId===islandId&&code==='palm')core.userData.motion='palm-wood';
   if(workId===islandId&&code==='plane'){
     core.userData.motion='banking';
@@ -1005,6 +1008,8 @@ export function animateMotif(group,time,visitorPosition){
       case 'banking': bankPlane(obj,t);break;
       case 'island-tide': obj.position.y=.012+.019*Math.sin(t*1.462);obj.position.z=.021*Math.sin(t*1.462);break;
       case 'yoke': case 'pan': animateScales(obj,p.side,t);break;
+      case 'mandala-heart': obj.rotation.z=p.side*(.064*Math.sin(t*.409)+.026*Math.sin(t*.918));break;
+      case 'pendant-fall': obj.rotation.z=.073*Math.sin(1.451*t)+.016*Math.sin(2.478*t);break;
       case 'pincer': obj.rotation.z=.116*Math.sin(t*1.348+.731*p.side)-.021;break;
       case 'sting': obj.rotation.z=.113*Math.sin(t*1.56)+.033*Math.sin(t*3.266);break;
       case 'horsehair': flex(obj,.683*Math.sin(1.583*t)+.303*Math.sin(t*3.074));break;
