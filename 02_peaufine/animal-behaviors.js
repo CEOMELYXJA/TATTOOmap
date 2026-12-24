@@ -75,13 +75,49 @@ function blossomFlight(x,z,seed,time,index,out){
     roamLimit*Math.cos(ax)*(du*weight+u*dw),roamLimit*Math.cos(az)*(dv*weight+v*dw),
     1-ease(weight*26));
 }
+// Slow just the route on an explicit visit. Wing beats, body lift and the
+// rest of the wildlife still use scene time. Keep the accumulated delay so
+// the map, the streaming pass and a rebuilt animal share the same point.
+const encounters=new Map(),brake=.21,glide=.96;
+export const flightVisitSeconds=8;
+
+function routeTime(encounter,t){
+  if(!encounter||t<encounter.start)return t;
+  const dt=t-encounter.start,b=Math.min(dt/brake,1);
+  const resume=Math.max(0,dt-flightVisitSeconds),u=Math.min(resume/glide,1);
+  return encounter.at+encounter.speed*brake*(b-integralEase(b))+
+    glide*integralEase(u)+Math.max(0,resume-glide);
+}
+function routeSpeed(encounter,t){
+  if(!encounter||t<encounter.start)return 1;
+  const dt=t-encounter.start;
+  if(dt<brake)return encounter.speed*(1-ease(dt/brake));
+  return ease((dt-flightVisitSeconds)/glide);
+}
+export function beginFlightVisit(work,index,t){
+  if(!winged.has(work.models[index])||!Number.isFinite(t))return;
+  const previous=encounters.get(work.id);
+  encounters.set(work.id,{index,start:t,at:routeTime(previous,t),speed:routeSpeed(previous,t)});
+}
+function wingSpeed(pose,ratio){
+  if(ratio<1){
+    pose.vx*=ratio;pose.vz*=ratio;pose.speed*=ratio;
+    pose.rest=1-(1-pose.rest)*ratio;
+  }
+  return pose;
+}
 export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   // The bear stays in its heart and the dated scorpion among its petals.
   // Search, streaming and animation must agree on the same location.
   if(workId==='wix-upload-2026-040'||workId==='wix-upload-2024-032')return null;
   if(!roaming.has(code))return null;
-  const t=Number.isFinite(time)?Math.max(0,time):0, phase=index*1.7+(Number(seed)||0);
-  if(index>0&&winged.has(code)&&floralFlights.has(workId))return blossomFlight(homeX,homeZ,seed,t,index,out);
+  const now=Number.isFinite(time)?Math.max(0,time):0,phase=index*1.7+(Number(seed)||0);
+  const encounter=winged.has(code)?encounters.get(workId):null;
+  const watching=encounter?.index===index;
+  const t=watching?routeTime(encounter,now):now,rate=watching?routeSpeed(encounter,now):1;
+  if(index>0&&winged.has(code)&&floralFlights.has(workId)){
+    return wingSpeed(blossomFlight(homeX,homeZ,seed,t,index,out),rate);
+  }
   const isResting=resting.has(code), rest=isResting?animalRest(code,t,phase):0;
   const shifted=phase*1.3;
   const travel=isResting?t-(restIntegral(t+shifted)-restIntegral(shifted)):t;
@@ -120,7 +156,8 @@ export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   const rateX=slow*(.75+.5*varied(seed,index,1)),rateZ=slow*(.65+.5*varied(seed,index,2));
   const tx=ax+travel*rateX,tz=az+travel*rateZ;
   const vx=roamLimit*Math.cos(tx)*rateX*(1-rest),vz=roamLimit*Math.cos(tz)*rateZ*(1-rest);
-  return position(out,roamLimit*Math.sin(tx),roamLimit*Math.sin(tz),vx,vz,rest);
+  const pose=position(out,roamLimit*Math.sin(tx),roamLimit*Math.sin(tz),vx,vz,rest);
+  return rate<1?wingSpeed(pose,rate):pose;
 }
 
 // Only compare ground animals. Read one snapshot for every participant, so
@@ -199,6 +236,7 @@ export function animateAnimal(group,time,visitorPosition){
     const hop=code==='frog'?.21:code==='gorilla'?.011:code==='turtle'?.008:aquatic||winged.has(code)?0:.023+state.run*.058;
     const proximity=visitorPosition?Math.max(0,1-Math.hypot(worldX-visitorPosition.x,worldZ-visitorPosition.z)/6):0;
     const float=winged.has(code)?(.12+proximity*.16)*Math.sin((t+seed+i)*1.4):aquatic?.04*Math.sin(t*1.13+seed):0;
+    state.lift=float;
     pivot.position.y=base.y+ground+float+hop*(1-state.rest)*Math.max(0,Math.sin(state.step))**2;
     const isCocotte=group.userData.detailedCocotte?.pivot===pivot;
     const isYorkshire=group.userData.yorkshireMotion?.pivot===pivot;
@@ -218,7 +256,8 @@ export function animateAnimal(group,time,visitorPosition){
       }
     }
     if(state.direction===undefined)state.direction=angle+pivot.rotation.y-offset;
-    if(pollinator&&state.speed<=.035){
+    const visit=pollinator&&encounters.get(group.userData.workId);
+    if(pollinator&&state.speed<=.035&&(!visit||t>=visit.start+flightVisitSeconds)){
       const faceFlower=angle-offset-state.direction;
       state.direction+=Math.atan2(Math.sin(faceFlower),Math.cos(faceFlower))*(1-Math.exp(-dt*1.5));
     }

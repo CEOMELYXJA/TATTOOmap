@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { skinFinish } from './skin-grain.js?v=1';
 import { tideFinish } from './tide-skin.js?v=2';
+import { flightTile, flightLayer, lightFlight } from './flight-finish.js?v=1';
 import { keratinFinish } from './keratin.js?v=1';
+import { dressFlight } from './avian-skin.js?v=1';
 import { fitFace } from './animal-face.js?v=1';
 import { animalFinish, dressCoat } from './animal-light.js?v=1';
 
@@ -28,7 +30,7 @@ const accentsByPart={
   lantern:'honey','planked-hull':'oak','reefed-sail':'canvas','tarred-lines':'linen',
   'octopus-iris':'honey',
   'silk-rims':'spun','inlaid-silver':'argent',
-  'lion-crown':'gilt','lion-eyes':'honey',
+  'lion-crown':'gilt','lion-eyes':'honey','bird-eyes':'honey',
   'obsidian-lines':'obsidian','porcelain-lines':'porcelain',
   'pendant-fall':'obsidian','mandala-heart':'obsidian',
   smoke:'graphite',
@@ -226,6 +228,9 @@ function noise(u,v,w,h){
 }
 function texture(name) {
   if(maps.has(name)) return maps.get(name);
+  if(name==='down'||name==='powder'){
+    const map=flightTile(name,noise);maps.set(name,map);return map;
+  }
   const size=128, data=new Uint8Array(size*size);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++)
     data[y*size+x]=THREE.MathUtils.clamp(Math.round(128+252*patterns[name](x/size,y/size,noise)),0,255);
@@ -288,12 +293,12 @@ function stamp(shader,pattern,recipe){
 }
 
 const decorated=new WeakMap();
-function finish(base,name,projection,geometry,tide,region) {
+function finish(base,name,projection,geometry,tide,region,flight) {
   if(/^Whisker|^Pad$|^Nose|^Teeth$|^Tongue$|^Claw$|^Beak$/.test(base?.name||''))return base;
   if(!base || !(base.isMeshStandardMaterial||base.isMeshBasicMaterial)) return base;
   if(!decorated.has(base))decorated.set(base,new Map());
   const fins=!!geometry.attributes.finRipple;
-  const variants=decorated.get(base),key=name+':'+projection+':'+tide+':'+region+':'+fins;
+  const variants=decorated.get(base),key=name+':'+projection+':'+tide+':'+region+':'+fins+':'+flight;
   if(variants.has(key))return variants.get(key);
   const mat=base.clone(),atlas=texture(name);
   const previousKey=base.customProgramCacheKey();
@@ -329,7 +334,8 @@ function finish(base,name,projection,geometry,tide,region) {
     const pressed=recipe&&stamp(shader,atlas,recipe);
     if(!pressed){
       shader.uniforms.inkPattern={value:atlas};
-      const uv=name==='sand'?'vec2(position.x,position.z)*1.933':projection==='antler'?'vec2(position.y+position.x*.73,abs(position.z))*.92':
+      const uv=flight==='pinion'||flight==='covert'?'keratinFlow.xy':flight==='dust'&&projection==='local'?'position.xy*2.45':
+        name==='sand'?'vec2(position.x,position.z)*1.933':projection==='antler'?'vec2(position.y+position.x*.73,abs(position.z))*.92':
         projection==='river'?'vec2(position.x*2.25,position.z-position.y)':projection==='uv'?'uv*3.0':'vec2(position.x+.56*position.z,position.y-.43*position.z)*1.48';
       shader.vertexShader=shader.vertexShader
         .replace('#include <common>','#include <common>\nvarying vec2 vInkCoord;')
@@ -402,7 +408,8 @@ function finish(base,name,projection,geometry,tide,region) {
   const layerKey=recipe?'pressed':name==='sand'?'sand':base.name==='Fur'?'coat':/^Eye_/.test(base.name)?'eye':'detail';
   mat.customProgramCacheKey=()=>previousKey+'-ink-v4-'+projection+'-'+layerKey+(fins?'-fins':'');
   animalFinish(mat,geometry);
-  keratinFinish(mat,name,projection);
+  keratinFinish(mat,name==='down'?'barbs':flight==='hide'||flight==='ridge'?'nacre':name,projection);
+  lightFlight(mat,flight);
   tideFinish(mat,tide);
   skinFinish(mat,region);
   variants.set(key,mat);return mat;
@@ -425,12 +432,20 @@ export function textureMotif(code,pivot,piece) {
       code==='moon'?'granite':name);
     const region=code==='gorilla'?(mesh.userData.motion==='ape-face'?'ape':mesh.userData.motion?'knuckle':''):
       code==='hand'?'hand':code==='face'||code==='lips'?'portrait':'';
-    const decorate=m=>finish(m,finishName,projection,mesh.geometry,tide,region);
+    const decorate=m=>{
+      const flight=flightLayer(code,m,projection,motion);
+      const pigment=!flight?finishName:['hide','ridge','sail','dust'].includes(flight)?'powder':'down';
+      return finish(m,pigment,projection,mesh.geometry,tide,region,flight);
+    };
     mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
     if(name==='cashmere')dressCoat(mesh,code);
   });
   apply(piece);
-  const onAdd=event=>apply(event.child);
+  const onAdd=({child})=>{
+    // Three reuses the event while the skinned coverts are attached.
+    dressFlight(child,code);
+    apply(child);
+  };
   pivot.addEventListener('childadded',onAdd);
   piece.addEventListener('childadded',onAdd);
 }

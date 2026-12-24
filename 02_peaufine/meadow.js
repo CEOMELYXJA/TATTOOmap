@@ -166,30 +166,79 @@ function reach(rank,extra,touch){
   return 67+(.055-rank)*(89/.055);
 }
 
-class GrassLayer{
-  constructor(scene,material,extra,touch){
-    this.extra=extra;this.touch=touch;
-    this.key=extra?'extra':'primary';
-    this.mesh=new THREE.Mesh(blades(extra?5:0),material);
+// A subpixel blade still has a triangular base and its own wind-driven tip.
+// Copy the original normals and pigment, including the individual blade ID,
+// so the bend and the lean remain in phase across a change of detail.
+function distantBlades(source){
+  const g=new THREE.InstancedBufferGeometry(),faces=[];
+  for(const [name,attribute] of Object.entries(source.attributes)){
+    const {array,itemSize}=attribute,values=[];
+    for(let start=0;start<attribute.count;start+=7){
+      for(const index of [start,start+1,start+2,start+6]){
+        for(let j=0;j<itemSize;j++)values.push(array[index*itemSize+j]);
+      }
+    }
+    g.setAttribute(name,new THREE.Float32BufferAttribute(values,itemSize));
+  }
+  for(let i=0;i<g.attributes.position.count;i+=4){
+    faces.push(i,i+1,i+3,i+1,i+2,i+3,i+2,i,i+3);
+  }
+  g.setIndex(faces);g.instanceCount=0;
+  return g;
+}
+
+class BladeStream{
+  constructor(scene,geometry,material,capacity){
+    this.mesh=new THREE.Mesh(geometry,material);
     this.mesh.frustumCulled=false;
     this.mesh.visible=false;
-    this.allocate((touch?1:2)*(extra?16000:32000));
+    this.cursor=0;
+    this.allocate(capacity);
     scene.add(this.mesh);
   }
   allocate(capacity){
     const g=this.mesh.geometry;
+    const data=new THREE.InstancedInterleavedBuffer(new Float32Array(capacity*stride),stride);
     if(this.data){
+      data.array.set(this.data.array.subarray(0,this.cursor));
       g.dispose();
     }
-    const data=new THREE.InstancedInterleavedBuffer(new Float32Array(capacity*stride),stride);
     data.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('tuft',new THREE.InterleavedBufferAttribute(data,4,0));
     g.setAttribute('rotationQ',new THREE.InterleavedBufferAttribute(data,4,4));
     g.setAttribute('sizeAndTint',new THREE.InterleavedBufferAttribute(data,2,8));
     this.data=data;
   }
-  update(cells){
-    let total=0,changed=false;
+  append(source,j,limit){
+    const i=this.cursor;
+    if(i>=this.data.array.length)this.allocate(Math.ceil(this.data.count*1.5));
+    const out=this.data.array;
+    for(let k=0;k<stride;k++)out[i+k]=source[j+k];
+    out[i+3]=limit;
+    this.cursor+=stride;
+  }
+  upload(){
+    this.mesh.visible=this.cursor>0;
+    this.mesh.geometry.instanceCount=this.cursor/stride;
+    if(!this.cursor)return;
+    this.data.clearUpdateRanges();
+    this.data.addUpdateRange(0,this.cursor);
+    this.data.needsUpdate=true;
+  }
+}
+
+class GrassLayer{
+  constructor(scene,material,extra,touch){
+    this.extra=extra;this.touch=touch;
+    this.key=extra?'extra':'primary';
+    const detailed=blades(extra?5:0);
+    const capacity=(touch?1:2)*(extra?16000:32000);
+    this.near=new BladeStream(scene,detailed,material,capacity*.5);
+    this.far=new BladeStream(scene,distantBlades(detailed),material,capacity*.5);
+    this.mesh=this.near.mesh;
+  }
+  update(cells,x,z,focal){
+    let changed=this.focal!==focal||(this.x-x)**2+(this.z-z)**2>.64;
     for(const cell of cells){
       let lo=0,hi=cell.visible?cell.count:0;
       if(this.extra&&cell.distance>(this.touch?24:32))hi=0;
@@ -199,28 +248,30 @@ class GrassLayer{
         else hi=mid;
       }
       if(cell[this.key]!==lo){cell[this.key]=lo;changed=true;}
-      total+=lo;
     }
     if(!changed)return;
-    this.mesh.visible=total>0;
-    this.mesh.geometry.instanceCount=total;
-    if(!total)return;
-    if(total>this.data.count)this.allocate(Math.ceil(total*1.3));
-    const target=this.data.array;
-    let cursor=0;
+    this.x=x;this.z=z;this.focal=focal;
+    const floor=this.touch?13:16;
+    this.near.cursor=this.far.cursor=0;
     for(const cell of cells){
       const end=cell[this.key]*stride;
       if(!end)continue;
       const src=cell.records;
       for(let j=0;j<end;j+=stride){
-        for(let k=0;k<stride;k++)target[cursor+k]=src[j+k];
-        target[cursor+3]=reach(src[j+3],this.extra,this.touch);
-        cursor+=stride;
+        const limit=reach(src[j+3],this.extra,this.touch);
+        const distance2=(src[j]-x)**2+(src[j+2]-z)**2;
+        // The vertex shader buries a tuft at its own limit. Leave a metre
+        // of slack, more than the maximum motion between buffer rebuilds.
+        if(distance2>(limit+1)**2)continue;
+        // A triangular blade spans 75% of its packed width. Blades of
+        // different width switch individually, not a whole cell at once.
+        const width=src[j+8]-Math.floor(src[j+8]);
+        const threshold=Math.max(floor,focal*width*.83);
+        const stream=distance2>threshold*threshold?this.far:this.near;
+        stream.append(src,j,limit);
       }
     }
-    this.data.clearUpdateRanges();
-    this.data.addUpdateRange(0,cursor);
-    this.data.needsUpdate=true;
+    this.near.upload();this.far.upload();
   }
 }
 
@@ -232,7 +283,9 @@ export class Meadow{
     this.primary=new GrassLayer(scene,material,false,touch);
     this.extra=new GrassLayer(scene,material,true,touch);
   }
-  update(camera,frustum){
+  update(camera,frustum,pixelHeight=900){
+    this.pixelHeight=pixelHeight;
+    const focal=.5*pixelHeight*camera.projectionMatrix.elements[5];
     const {x,z}=camera.position;
     for(const cell of this.cells){
       cell.visible=frustum.intersectsBox(cell.bounds);
@@ -241,7 +294,7 @@ export class Meadow{
       const dz=Math.max(0,Math.abs(z-cell.z)-side*.5);
       cell.distance=Math.floor(Math.sqrt(dx*dx+dz*dz));
     }
-    this.primary.update(this.cells);
-    this.extra.update(this.cells);
+    this.primary.update(this.cells,x,z,focal);
+    this.extra.update(this.cells,x,z,focal);
   }
 }
