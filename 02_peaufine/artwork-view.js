@@ -15,7 +15,12 @@ const subjects={
   skull:'Crâne',palm:'Palmier',heart:'Cœur|Coeur'
 };
 const companions=new Set(['sailboat','cub','turtle','snake','scorpion','bird','butterfly','insect','fish','jellyfish']);
-const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Corbeau|Oiseau',
+const aliases={'wix-upload-2024-014':'Colibri|Oiseau|Oiseau-mouche|Violet','wix-upload-2024-013':'Corbeau|Oiseau',
+  'wix-upload-2024-038':'Papillon de nuit|Phalène|Papillon|Dalmatien|Chien|Pétales',
+  'wix-upload-2025-041':'Papillon de nuit|Phalène|Papillon|Ornement|Bijoux|Dentelle|Pendentif',
+  'wix-upload-2025-027':'Papillon|Volutes|Arabesques',
+  'wix-upload-2025-034':'Hibou|Chouette|Coucher de soleil|Crépuscule',
+  'wix-upload-2026-039':'Oiseau|Oiseaux|Oiseau tribal|Tribal|Plumes',
   'wix-upload-2024-046':'Lionne et fleurs|Lionne|Félin|Portrait fleuri',
   'wix-upload-2024-040':'Rose et serpent|Rose|Fil barbelé|Barbelés',
   'wix-upload-2026-036':'Symboles des doigts|Doigts|Soleil|Croissant|Lune|Étoile',
@@ -53,7 +58,7 @@ const aliases={'wix-upload-2024-014':'Colibri|Oiseau','wix-upload-2024-013':'Cor
   'wix-upload-2024-021':'Mécanique|Moteur|Mopar|Poulies|Courroie|V8',
   'wix-upload-2024-018':'Boussole|Compas|Globe|Carte|Cadran|Œil|Horloge',
   'wix-upload-2025-004':'Œil égyptien|Œil|Horus|Égypte|Spirale',
-  'wix-upload-2024-020':'Aigle|Rapace','wix-upload-2024-039':'Camion|Véhicule|Forêt|Sapins|Crânes',
+  'wix-upload-2024-020':'Aigle|Rapace|Blason|Écu|Armoiries|Couronne','wix-upload-2024-039':'Camion|Véhicule|Forêt|Sapins|Crânes',
   'wix-upload-2024-004':'Moulin à eau|Moulin|Forêt|Canot|Rivière',
   'wix-upload-2024-010':'Rivière|Forêt|Chutes|Lune',
   'wix-upload-2024-030':'Arbre|Forêt|Géométrie|Racines',
@@ -67,6 +72,7 @@ const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 const mountainTrail=(work,i)=>work.id==='wix-upload-2024-047'&&work.models[i]==='forest';
 function names(work,i){
   if(mountainTrail(work,i))return ['Forêt','Montagne','Sentier','Famille','Vélo','Lune'];
+  if(i===1&&work.id==='wix-upload-2025-028')return ['Oiseau','Oiseaux','Hirondelle'];
   const value=(i===0&&aliases[work.id])||subjects[work.models[i]];
   return value?value.split('|'):[];
 }
@@ -132,6 +138,7 @@ export function rememberWork(work,part=0){
   }
 }
 
+const flightCodes=new Set(['bird','owl','raptor','dragon','butterfly','moth']);
 const sideways=new Set(['tiger','lion','cub','dog','pug','cat','elk','gorilla','turtle']);
 const profile=new Set(['betta','seahorse','anglerfish','swordfish','fish','snake']);
 function viewingAngle(group,pivot,code){
@@ -139,8 +146,10 @@ function viewingAngle(group,pivot,code){
   if(code==='gorilla')return pose+1.44;
   if(profile.has(code))return pose-.08;
   const d=group.userData;
-  if(d.detailedEagle)return pose+Math.PI;
-  if(d.hummingbirdClock)return pose-.12;
+  if(pivot===group.children[0]&&d.flightAngle!==undefined){
+    const axis=d.detailedEagle?Math.PI:d.hummingbirdClock?-Math.PI/2:0;
+    return pose+axis+d.flightAngle;
+  }
   if(sideways.has(code)){
     // Three-quarter view of a quadruped. Two imported rigs face -X.
     const sign=d.detailedCocotte||d.yorkshireMotion?-1:1;
@@ -158,7 +167,7 @@ function obstacle(dx,dz,s,c,distance,radius){
 
 // This runs on an explicit visit only. Walking and looking around always
 // belong to the visitor. Never change the camera's field of view.
-export function frameArtwork(camera,group,point,work,trees,positions,part=0){
+export function frameArtwork(camera,group,point,work,trees,positions,part=0,leaves=[]){
   const pivot=group?.children[part]||group?.children[0];
   const target=pivot?.getWorldPosition(new THREE.Vector3())||new THREE.Vector3(point.x,point.y,point.z);
   const code=work.models[part]||work.models[0];
@@ -172,16 +181,26 @@ export function frameArtwork(camera,group,point,work,trees,positions,part=0){
       size=bounds.getSize(new THREE.Vector3());
     }
   }else target.y+=group?.userData.focusHeight??1.15;
+  const flying=flightCodes.has(code);
+  if(flying)target.y-=pivot?.userData.locomotion?.lift||0;
   const front=pivot?viewingAngle(group,pivot,code):Math.atan2(point.entryX-point.x,point.entryZ-point.z);
   const tan=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
   const width=sideways.has(code)&&!part?3.05:Math.max(1.3,size?.x??3.25);
   const height=Math.max(1.05,size?.y??3.25),depth=Math.min(3.25,size?.z??1.4);
   const moving=pivot?.userData.locomotion;
   const radius=Math.max(width/(2*tan*camera.aspect*.76),height/(2*tan*.69));
-  const distance=THREE.MathUtils.clamp(radius+.29*depth+(moving ? .38 : 0),part?2.34:moving?3.86:3.09,7.75);
+  const walkingDistance=THREE.MathUtils.clamp(radius+.29*depth+(moving ? .38 : 0),part?2.34:moving?3.86:3.09,7.75);
+  // On desktop the map and legend occupy the flanks of the screen. Keep
+  // the whole stroke in the open middle and leave room for the short glide.
+  const space=camera.aspect>1.2?.435:camera.aspect>.87?.6:.802;
+  const wingDistance=Math.max(width/(2*tan*camera.aspect*space),height/(2*tan*.588));
+  const distance=flying?THREE.MathUtils.clamp(wingDistance+.197*depth+(part?.13:.341),
+    part?1.84:3.08,8.6):walkingDistance;
 
   const nearby=trees.filter(t=>Math.abs(t.x-target.x)<10&&Math.abs(t.z-target.z)<10);
   const others=positions.filter(p=>p!==point&&Math.abs(p.mapX-target.x)<10&&Math.abs(p.mapZ-target.z)<10);
+  const thickets=flying?leaves.filter(t=>Math.abs(t.x-target.x)<12&&Math.abs(t.z-target.z)<12&&
+    Math.abs(t.y-target.y)<t.sy+1.92):[];
   const companions=[];
   if(group&&work.models.length>1){
     for(let i=0;i<work.models.length;i++){
@@ -201,12 +220,25 @@ export function frameArtwork(camera,group,point,work,trees,positions,part=0){
     let cost=offset*offset;
     cost+=obstacle(-target.x,-target.z,s,c,distance,1.94);
     for(const t of nearby)cost+=obstacle(t.x-target.x,t.z-target.z,s,c,distance,1.22);
+    for(const t of thickets){
+      const dx=t.x-target.x,dz=t.z-target.z;
+      const axial=dx*s+dz*c;
+      // A camera inside a clump can be blocked even if the trunk is behind it.
+      const projection=Math.min(distance,Math.max(.01,axial));
+      const away=Math.hypot(dx-s*projection,dz-c*projection);
+      const radius=.882*Math.max(t.sx,t.sz)+.25;
+      if(away>=radius||axial<-.08)continue;
+      const y=target.y+((point.y+1.85)-target.y)*(projection/distance);
+      const cover=1-Math.min(1,Math.abs(t.y-y)/(t.sy+.52));
+      cost+=(1-away/radius)*cover*(axial>distance-.97?2.4:.83);
+    }
     for(const p of companions)cost+=2.7*obstacle(p.x,p.z,s,c,distance,p.r);
     for(const p of others)cost+=obstacle(p.mapX-target.x,p.mapZ-target.z,s,c,distance,1.44);
     if(cost<best){best=cost;x=cx;z=cz;}
     if(cost===0)break;
   }
-  return {target,x:THREE.MathUtils.clamp(x,-90,90),z:THREE.MathUtils.clamp(z,-90,90)};
+  const clearance=flying?THREE.MathUtils.clamp(width*.449,.59,2):0;
+  return {target,clearance,x:THREE.MathUtils.clamp(x,-90,90),z:THREE.MathUtils.clamp(z,-90,90)};
 }
 
 const envelope=new THREE.Sphere(new THREE.Vector3(),5.25);

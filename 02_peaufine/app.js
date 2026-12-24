@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { mossySoil, stoneGeometry, stoneMaterial, plantFerns } from './forest-floor.js?v=1';
 import { basin, gardenPond } from './water-garden.js?v=1';
 import { frameArtwork, linkedWork, linkedSubject, rememberWork, updateArtworkView,
-  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=20';
-import { GroveVisibility, growTree, varyStands } from './groves.js?v=3';
-import { Meadow } from './meadow.js?v=4';
+  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=21';
+import { GroveVisibility, growTree, varyStands } from './groves.js?v=4';
+import { Meadow } from './meadow.js?v=5';
 import { poolSites } from './pool-detail.js?v=3';
 import { ForestShade } from './forest-shade.js?v=1';
 import { plantWildflowers } from './wildflowers.js?v=2';
@@ -13,9 +13,9 @@ import { shrubGeometry, shrubSurfaces } from './understory.js?v=2';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-4';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
-import { animateMotif } from './motifs.js?v=organic-detail-133';
-import { animalRoamPose, animalMotionSeed, gatherNeighbours } from './animal-behaviors.js?v=animals-15';
-import { createArtworkStream } from './artwork-stream.js?v=30';
+import { animateMotif } from './motifs.js?v=organic-detail-134';
+import { animalRoamPose, animalMotionSeed, gatherNeighbours, beginFlightVisit, flightVisitSeconds } from './animal-behaviors.js?v=animals-16';
+import { createArtworkStream } from './artwork-stream.js?v=31';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
@@ -49,7 +49,7 @@ const biomes = [
 // The complete catalogue remains available for future additions.
 const works = worldWorks;
 const matchWorks=indexWorks(works);
-let positions=[], forestExclusions=[],viewTrees=[];
+let positions=[], forestExclusions=[],viewTrees=[],lowLeaves=[];
 let yaw=0, pitch=0, locked=false, active=false;
 let keys={};
 let camX=0,camZ=8, bob=0, mobileF=0,mobileR=0;
@@ -258,7 +258,7 @@ function plantBatches(trunks,limbs,clusters,wood,leaves,far=false){
       canopy.setColorAt(i,variation);
     }
     canopy.instanceColor.needsUpdate=true;
-    groveVisibility.register(canopy,far?24:13);
+    groveVisibility.register(canopy,far?24:13,Infinity,!far);
   }
 }
 function trees(){
@@ -358,6 +358,7 @@ function trees(){
   plantBatches(stands,limbs,leafClusters,wood,leaves);
   horizonForest(wood,leaves);
   viewTrees=stands;
+  lowLeaves=leafClusters.filter(p=>p.y-p.sy<7.4);
   forestShade.bake(stands);
   const pools=poolSites(works,positions,facesPositiveX);
   meadow=new Meadow(scene,isTouch,terrain,rng,pools);
@@ -435,7 +436,7 @@ function landscapeDetails(){
     }
     const foliage=shrubMaterial.clone();
     foliage.color.setHex(shrubColors[k]);
-    if(shrubs.length)groveVisibility.register(placeInstanced(shrubGeometry(rng(534+k),isTouch),foliage,shrubs.length,i=>shrubs[i]),10);
+    if(shrubs.length)groveVisibility.register(placeInstanced(shrubGeometry(rng(534+k),isTouch),foliage,shrubs.length,i=>shrubs[i]),10,Infinity,true);
   }
 }
 const atmosphere={
@@ -594,6 +595,15 @@ function artworkAt(ndc) {
 }
 
 function getNearest() {
+  // An animal (or a flower behind a moving wing) can cross the sight as
+  // the visitor arrives. Keep the chosen photo until they look or step away.
+  if(recentVisit&&simulationTime<recentVisit.until&&
+     Math.hypot(camX-recentVisit.camX,camZ-recentVisit.camZ)<.063&&
+     Math.abs(yaw-recentVisit.yaw)+Math.abs(pitch-recentVisit.pitch)<.035){
+    pointedPart=recentVisit.part;
+    pointedArt=works[recentVisit.point.index];
+    return pointedArt;
+  }
   const hit=artworkAt(aim.set(0,0));
   if(hit) return hit;
   if(recentVisit && simulationTime<recentVisit.until && Math.hypot(camX-recentVisit.point.x,camZ-recentVisit.point.z)<14)
@@ -660,19 +670,23 @@ function visitMotif(point,share=true,part=0) {
   refreshMotifs(point.index);
   const group = activeMotifs.get(point.index);
   if(group)animateMotif(group,prefersReducedMotion.matches?0:simulationTime,camera.position);
-  const {target,x,z}=frameArtwork(camera,group,point,work,viewTrees,positions,part);
+  const {target,x,z,clearance}=frameArtwork(camera,group,point,work,viewTrees,positions,part,lowLeaves);
   camX=x;camZ=z;
-  recentVisit={part,point:{...point,x:target.x,z:target.z},until:simulationTime+8};
+  if(active&&!prefersReducedMotion.matches)beginFlightVisit(work,part,simulationTime);
   const distance = Math.max(.1,Math.hypot(camX-target.x,camZ-target.z));
   yaw = Math.atan2(camX - target.x, camZ - target.z);
   pitch = Math.atan2(target.y - terrain(camX,camZ) - 1.85, distance);
   camera.position.set(camX, terrain(camX,camZ) + 1.85, camZ);
+  recentVisit={part,point:{...point,x:target.x,z:target.z},until:simulationTime+flightVisitSeconds,
+    camX,camZ,yaw,pitch};
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld();
+  groveVisibility.openSight(camera.position,target,clearance);
   group?.updateMatrixWorld(true);
   interactionArt=active?getNearest():null;
   interaction.hidden=!interactionArt;
-  if(interactionArt)nearTitle.textContent=interactionArt.title;
+  if(interactionArt)nearTitle.textContent=part&&interactionArt===work?
+    subjectName(work,part)+' · '+work.title:interactionArt.title;
   updateLocation();
   drawMiniMap();
 }
@@ -725,7 +739,7 @@ function searchResults() {
       input.blur();
       menuOpen = false;
       searchResults();
-      showToast(part?subjectName(work,part)+' · '+work.title:work.title);
+      if(!interactionArt)showToast(part?subjectName(work,part)+' · '+work.title:work.title);
     };
     out.append(button);
   }
@@ -877,7 +891,9 @@ function animate(now=0){
   skyGroup.position.copy(camera.position);updateAtmosphere(delta);
   updateSkyEffects(prefersReducedMotion.matches ? 0 : t);
   updateCampfire(prefersReducedMotion.matches ? 0 : t);
-  if(groveVisibility.update(camera))meadow.update(camera,groveVisibility.view);
+  if(groveVisibility.update(camera)||meadow.pixelHeight!==canvas.height){
+    meadow.update(camera,groveVisibility.view,canvas.height);
+  }
   animateDecor(t);
   forestShade.update(camera,activeMotifs,t);
   renderer.render(scene,camera);

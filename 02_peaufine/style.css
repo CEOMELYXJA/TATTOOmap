@@ -91,6 +91,23 @@ dialog#albumDialog #albumList a:hover{background:#3a3939}
 
 /* Leave the artwork clear when the crosshair has a subject. */
 #aim:has(+ .interaction:not([hidden])){opacity:.46;transform:translate(-50%,-50%) scale(.55)}
+/* When a work is in reach, give its title the centre of the command bar.
+   Leave the portrait and the full wing span visible above it. */
+@media (min-width:751px){
+  .interaction:not([hidden]){
+    display:flex;align-items:center;justify-content:center;
+    bottom:10px;z-index:6;min-height:50px;
+    max-width:min(480px,calc(100vw - 458px));padding:6px 14px;
+    letter-spacing:.035em;cursor:pointer;
+  }
+  .interaction strong{flex:none}
+  .interaction #nearTitle{white-space:normal;line-height:1.25}
+  .interaction:not([hidden]) + .bottomline>span:nth-child(n+3){display:none}
+  .interaction:focus-visible{outline:2px solid #f3d49a;outline-offset:2px}
+}
+@media (min-width:751px) and (max-width:1179px){
+  .interaction:not([hidden]) + .bottomline>span:nth-child(2){display:none}
+}
 @media (max-width:750px){
   .interaction{
     top:91px;bottom:auto;right:14px;left:auto;transform:none;

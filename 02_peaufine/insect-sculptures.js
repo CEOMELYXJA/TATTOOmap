@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Relief } from './woodland-relief.js?v=2';
+import { patternedWing, portraitFlight } from './wing-filigree.js?v=1';
 import { addOrganicBody } from './animal-detail.js?v=organic-14';
 
 // Articulated, curved shells provide true depth to the wings. The geometry is
@@ -159,163 +161,189 @@ function butterflyHairs(code) {
 }
 
 function butterflyAnatomy(b,code) {
-  const light=code==='moth'?'#b7a89c':'#bcb5aa';
-  b.add(butterflyHairs(code),[0,0,0],[1,1,1],code==='moth'?'#9e9084':'#999187');
-  for(const side of [-1,1]) {
-    b.ball([side*.075,1.73,.137],[.040,.048,.028],'#373438');
-    b.ball([side*.075,1.73,.162],[.024,.031,.009],'#5c5454');
-    b.ball([side*.077,1.731,.169],[.016,.023,.006],'#262427');
-    b.ball([side*.084,1.744,.175],[.008,.010,.004],light);
-    for(let j=0;j<3;j++) {
-      const y=1.48-j*.08;
-      b.path([[side*.06,y,.06],[side*.14,y-.035,.10],[side*.19,y-.13,.13]],.006,'#464044');
+  const moth=code==='moth',s=new Relief();
+  const light=moth?'#c8b1a0':'#c8bdae',shade=new THREE.Color('#413947'),gleam=new THREE.Color(light);
+  b.add(butterflyHairs(code),[0,0,0],[1,1,1],moth?'#9e9084':'#999187');
+  // Lapped ventral plates follow the abdomen and shade one another.
+  const tone=shade.clone();
+  for(let i=0;i<7;i++){
+    const y=1.047+i*.072,width=.055+.041*Math.sin((i+.26)*.324);
+    s.rows(6,16,(t,v,a)=>{
+      const x=Math.cos(a),z=-Math.sin(a),r=width*(.81+.21*Math.sin(t*Math.PI));
+      const trim=.073+.538*(1-t)**6+.113*Math.cos(5*a+i*.46);
+      tone.copy(shade).lerp(gleam,Math.max(0,trim));
+      s.point(r*x,y+.089*t+.031*x*x,.034+1.264*r*z,tone,.824+.191*z);
+    });
+  }
+  for(const side of [-1,1]){
+    s.stud(side*.075,1.723,.128,.048,.052,.042,'#605762',15,9);
+    s.stud(side*.077,1.729,.155,.038,.041,.026,'#201d29',15,9);
+    s.stud(side*.083,1.741,.178,.01,.009,.004,ivory,9,6);
+    s.stud(side*.069,1.722,.182,.005,.004,.002,light,7,5);
+    for(let j=0;j<3;j++){
+      const y=1.525-j*.096;
+      s.branch([[side*.052,y,.073,.012],[side*(.128+.028*j),y-.019,.122,.009],
+        [side*(.181+.019*j),y-.097,.147,.006],[side*.196,y-.149,.144,.002]],'#4b4348',11,5);
     }
-  }
-  // Alternating raised, curved plates provide depth to the segmented abdomen.
-  for(let j=0;j<5;j++) {
-    const y=1.14+j*.09, w=.065+.012*j;
-    b.path([[-w,y,.095],[-w*.48,y-.012,.14],[0,y-.015,.155],[w*.48,y-.012,.14],[w,y,.095]],.005,'#605a58');
-  }
-}
-function mothPortrait(wing) {
-  // The spotted dog's head is part of the right wing of this tattoo, and
-  // follows its flutter pivot instead of replacing the insect's body.
-  const cream='#c3bbb1',dark='#343337',x=.43,y=-.10,z=.15;
-  wing.ball([x,y,z],[.17,.21,.055],cream,[0,0,-.14]);
-  for(const side of [-1,1]) {
-    wing.ball([x+side*.14,y+.055,z+.015],[.048,.13,.027],dark,[0,0,side*.22]);
-    wing.ball([x+side*.067,y+.035,z+.051],[.039,.045,.013],dark);
-    wing.ball([x+side*.067,y+.035,z+.062],[.018,.022,.008],'#b0a398');
-    wing.ball([x+side*.067,y+.035,z+.069],[.009,.014,.005],ink);
-    wing.ball([x+side*.074,y+.047,z+.073],[.004,.005,.003],ivory);
-    for(let j=0;j<3;j++)wing.ball([x+side*(.115-j*.025),y-.08+j*.035,z+.049],[.011,.014,.006],dark);
-  }
-  wing.ball([x,y-.075,z+.05],[.084,.062,.035],cream);
-  wing.ball([x,y-.055,z+.084],[.045,.028,.016],dark);
-  wing.path([[x-.035,y-.12,z+.075],[x,y-.13,z+.08],[x+.035,y-.12,z+.075]],.007,dark);
-}
-const tau=2*Math.PI;
-// Pierced settings and graduated bead chains are attached to the moving
-// wings. This keeps the jewellery in the same plane during every flutter.
-function pendant(b,x,y,z,size){
-  const outline=[[0,size],[.46*size,0],[0,-size],[-.46*size,0]];
-  b.poly(outline,.018,[x,y,z],ink);
-  b.poly(outline.map(([x,y])=>[x*.64,y*.67]),.012,[x,y,z+.018],'#696471');
-  b.path([[x,y+.6*size,z+.031],[x-.25*size,y,z+.032],[x,y-.53*size,z+.031]],.003,'#c7c0b9');
-}
-
-function lace(wing,side){
-  const p=(x,y,z=.16)=>[side*x,y,z];
-  const paint='#575260';
-  for(let i=0;i<2;i++){
-    const upper=i===0,n=upper?17:14;
-    for(let j=0;j<=n;j++){
-      const t=j/n,r=.011+.012*(.5+.5*Math.cos(4*Math.PI*t));
-      const x=.17+t*1.22,y=upper?.88-.30*t-.26*Math.sin(t*Math.PI):-.36+.22*t-.257*Math.sin(t*Math.PI);
-      wing.ball(p(x,y),[r,r,r],ink);
-      if(j%4===0)wing.ball(p(x-.004,y+.006,.16+r*.78),[r*.30,r*.34,r*.21],ivory);
-      if(!upper&&[3,8,12].includes(j)){
-        wing.rod(p(x,y),p(x,y-.088),.005,.003,paint);
-        pendant(wing,side*x,y-.154,.15,.069);
+    for(let j=0;j<15;j++){
+      const f=j/14,y=1.669-.127*f;
+      const x=side*(.054+.041*Math.sin(4*f));
+      s.branch([[x*.457,y,.101,.006],[x,y-.039,.151,.012],
+        [x*1.186,y-.114,.149,.001]],j%3?'#8b7c74':'#c3b1a0',6,5);
+    }
+    const tip=moth?.437:.351;
+    const antenna=t=>[side*(.041+tip*t**1.39),1.766+.409*t+.051*Math.sin(Math.PI*t),.089+.045*Math.sin(3.9*t)];
+    const line=[];
+    for(let j=0;j<=17;j++)line.push([...antenna(j/17),.0093-.005*j/17]);
+    s.branch(line,'#493e48',17,6);
+    if(!moth)s.stud(...antenna(1),.014,.022,.013,light,9,5);
+    else for(let j=0;j<16;j++){
+      const t=.153+.793*j/16,[x,y,z]=antenna(t);
+      for(const d of [-1,1]){
+        const len=d*(.042*Math.sin(t*Math.PI)+.013);
+        s.branch([[x,y,z,.006],[x+side*.65*len,y+.013-d*.012,z+.009,.004],
+          [x+side*len,y+.038-d*.027,z+.016,.0007]],j%4?light:'#88706c',5,4);
       }
     }
   }
-  // Double teardrops and a hammered scroll run along the raised wing cells.
+  s.finish(b);
+}
+
+const tau=2*Math.PI;
+// Cut each pendant from two beveled rings and a smaller table. Separate
+// facets catch the moonlight even on the little suspended drops.
+function jewel(s,x,y,z,rx,ry,depth){
+  const pts=[[0,1],[.811,.565],[1,.168],[.644,-.408],[0,-1],[-.644,-.408],[-1,.168],[-.811,.565]];
+  const cuts=['#ada1ae','#494554','#8f8395','#383846','#dbcabd','#7b727e','#383444','#e2d7cd'];
+  const at=(i,r,h)=>[x+pts[i%8][0]*r*rx,y+pts[i%8][1]*r*ry,z+h*depth];
+  const tri=(a,b,c,tone)=>{
+    const k=s.positions.length/3,col=new THREE.Color(tone);
+    for(const p of [a,b,c])s.point(...p,col);
+    s.indices.push(k,k+1,k+2);
+  };
+  for(let i=0;i<8;i++){
+    const a=at(i,1,0),b=at(i+1,1,0),c=at(i,.513,.788),d=at(i+1,.513,.788);
+    tri(a,c,b,cuts[i]);tri(b,c,d,cuts[(i+3)%8]);
+    tri(c,[x,y,z+depth],d,cuts[(i+5)%8]);
+    tri(b,[x,y,z-depth*.53],a,'#55495a');
+    s.branch([[...a,.079*rx],[...b,.076*rx]],'#b5a7a5',2,5);
+  }
+}
+function lace(wing,side){
+  const p=(x,y,z=.16)=>[side*x,y,z],s=new Relief(),paint='#6c6572';
+  for(let i=0;i<2;i++){
+    const upper=i===0,n=upper?17:14,chain=[];
+    for(let j=0;j<=n;j++){
+      const t=j/n,r=.011+.013*(.5+.5*Math.cos(4*Math.PI*t));
+      const x=.17+t*1.22,y=upper?.88-.30*t-.26*Math.sin(t*Math.PI):-.36+.22*t-.257*Math.sin(t*Math.PI);
+      chain.push([...p(x,y),.0037]);
+      s.stud(...p(x,y),r,r,r,ink,9,5);
+      s.stud(...p(x-.004,y+.006,.16+r*.78),r*.31,r*.34,r*.24,ivory,6,4);
+      if(!upper&&[3,8,12].includes(j)){
+        s.branch([[...p(x,y),.005],[...p(x,y-.088),.003]],paint,3,5);
+        jewel(s,side*x,y-.154,.15,.033,.069,.027);
+      }
+    }
+    s.branch(chain,'#786a72',n*2,4);
+  }
   for(let k=0;k<2;k++){
-    const loop=[];
-    for(let i=0;i<=20;i++){
-      const a=tau*i/20,t=.5-.5*Math.cos(a);
-      loop.push(p(.14+.49*t,.075+.33*t+.14*Math.sin(a)*(.64+.36*t)-.44*k,.189-.021*k));
+    const rim=[],curl=[];
+    for(let i=0;i<=28;i++){
+      const a=tau*i/28,t=.5-.5*Math.cos(a);
+      rim.push([...p(.117+.655*t,.061+.421*t+.118*Math.sin(a)*(.64+.36*t)-(.176+.715*t)*k,.161-.021*k),.014]);
     }
-    wing.path(loop,.013,ink);
-    const curl=[];
-    for(let j=0;j<=18;j++){
-      const a=1.53*Math.PI*2*j/18,r=.114*(1-.90*j/18);
-      curl.push(p(.74+r*Math.cos(a),.37-.48*k+r*Math.sin(a),.166));
+    s.branch(rim,ink,28,6);
+    for(let j=0;j<=24;j++){
+      const a=1.53*tau*j/24,r=.135*(1-.90*j/24);
+      curl.push([...p(.782+r*Math.cos(a),.393-.562*k+r*Math.sin(a),.153),.018-.014*j/24]);
     }
-    wing.path(curl,.011,paint);
+    s.branch(curl,paint,24,6);
   }
   for(let j=0;j<7;j++){
     const t=j/6,loop=[];
     for(let i=0;i<=8;i++){
       const a=Math.PI*i/8;
-      loop.push(p(.17+.12*j+.063*(1-Math.cos(a)),.21+.30*t+.10*Math.sin(a),.145));
+      loop.push([...p(.197+.114*j+.058*(1-Math.cos(a)),.188+.457*t+.107*Math.sin(a),.145),.009]);
     }
-    wing.path(loop,.008,ink);
+    s.branch(loop,ink,10,5);
   }
-  wing.path([p(.83,.23),p(1.10,.32),p(1.35,.26),p(1.47,.36),p(1.54,.32)],.014,paint);
-  pendant(wing,side*1.33,.115,.14,.076);
+  const vine=[[.83,.23,.029],[1.10,.32,.024],[1.35,.26,.023],[1.47,.36,.014],[1.54,.32,.001]];
+  s.branch(vine.map(([x,y,w])=>[...p(x,y),w]),paint,25,7);
+  s.branch(vine.map(([x,y,w])=>[...p(x,y+.007,.175),.251*w]),'#c7b9b2',25,5);
+  jewel(s,side*1.33,.115,.14,.036,.076,.027);
+  s.finish(wing);
 }
 
+// Negative spaces between the folded petal edges let the forest show through.
+// A fine centre wire keeps every point of the stippled vein on the same leaf.
 function botanicalPendant(b){
-  const edge='#524348';
-  for(let layer=0;layer<2;layer++)for(let j=-2;j<=2;j++){
-    const a=j*(layer?.48:.52)+.12*layer;
-    const length=(layer?.47:.72)-.073*Math.abs(j),points=[];
-    for(let k=0;k<=24;k++){
-      const t=k/24,u=tau*t;
-      const x=.112*Math.sin(u)*(.8-.2*Math.cos(u)),y=.5*length*(1-Math.cos(u));
-      points.push([Math.cos(a)*x+Math.sin(a)*y,1.06-Math.cos(a)*y+Math.sin(a)*x,.10+.025*layer+.04*Math.sin(u)**2]);
+  const s=new Relief(),edge=new THREE.Color('#3d3340'),pale=new THREE.Color('#d1bca6'),tone=edge.clone();
+  for(let layer=0;layer<2;layer++)for(let j=-2;j<=2-layer;j++){
+    const index=j+layer*.5,a=index*(layer?.528:.526);
+    const length=(layer?.625:.844)-.077*Math.abs(index);
+    const point=(t,x,w)=>{
+      const r=(layer?.106:.149)*x*Math.sin(Math.PI*t)**.863,d=t*length;
+      return [Math.cos(a)*r+Math.sin(a)*d,1.064-Math.cos(a)*d+Math.sin(a)*r,
+        .086+.064*layer+.083*Math.sin(Math.PI*t)+w-.009*Math.abs(index)];
+    };
+    for(const side of [-1,1]){
+      s.rows(18,8,(t,u,theta)=>{
+        const k=.157+.048*Math.sin(t*4.17),f=Math.cos(theta);
+        const x=side*(1-k+f*k);
+        tone.copy(edge).lerp(pale,.133+.277*(1-f)+.086*Math.sin(t*3.14));
+        s.point(...point(t,x,.009*Math.sin(theta)*side),tone,.857+.14*Math.sin(theta));
+      });
     }
-    b.path(points,.006,edge);
-    for(let k=1;k<=7;k++){
-      const d=k*length/8,r=.006+.005*Math.sin(k*.4);
-      b.ball([Math.sin(a)*d,1.06-Math.cos(a)*d,.111+.026*layer],[r,r,r],ink);
+    const vein=[];
+    for(let k=0;k<=12;k++)vein.push([...point(k/12,.14*Math.sin(k*.47),.005),.0028]);
+    s.branch(vein,'#aa9383',12,4);
+    for(let k=1;k<=9;k++){
+      const r=.006+.009*Math.sin(k*.341);
+      s.stud(...vein[k].slice(0,3),r,r,r,ink,7,4);
     }
+    if(!layer)s.stud(...point(1,0,0),.013,.023,.011,ink);
   }
+  s.finish(b);
 }
 
 function ornament(b) {
-  for(let i=0;i<9;i++)b.ball([0,1.88+i*.056,.12],[.014,.014,.014],ink);
-  pendant(b,0,2.25,.12,.16);
-  pendant(b,0,.72,.14,.14);
-  const gem=new THREE.OctahedronGeometry(.20,1);
-  b.add(gem,[0,1.38,.14],[.65,1.6,.5],'#89848a');gem.dispose();
-  for(const side of [-1,1]) {
-    b.path([[side*.13,1.14,.08],[side*.35,.99,.08],[side*.58,.91,.08],[side*.78,.98,.08]],.015,ink);
-    b.path([[side*.14,1.70,.08],[side*.38,1.87,.08],[side*.62,1.95,.08]],.014,ink);
+  const s=new Relief();
+  for(let i=0;i<9;i++)s.stud(0,1.88+i*.056,.12,.014,.014,.014,ink,8,5);
+  jewel(s,0,2.25,.12,.069,.16,.04);
+  jewel(s,0,.72,.14,.062,.14,.039);
+  jewel(s,0,1.38,.191,.126,.343,.104);
+  for(const side of [-1,1]){
+    s.branch([[side*.13,1.14,.08,.016],[side*.35,.99,.08,.012],[side*.58,.91,.08,.017],[side*.78,.98,.08,.004]],ink,23,6);
+    s.branch([[side*.14,1.70,.08,.018],[side*.38,1.87,.08,.011],[side*.62,1.95,.08,.004]],ink,16,6);
     for(let j=0;j<7;j++){
-      const t=j/6;b.ball([side*(.34+t*.63),1.98-.22*Math.sin(t*Math.PI),.06],[.023,.023,.022],ink);
-      b.ball([side*(.35+t*.56),.91-.12*Math.sin(t*Math.PI),.06],[.018,.018,.017],ink);
+      const t=j/6;
+      s.stud(side*(.34+t*.63),1.98-.22*Math.sin(t*Math.PI),.06,.023,.023,.022,ink,8,5);
+      s.stud(side*(.35+t*.56),.91-.12*Math.sin(t*Math.PI),.06,.018,.018,.017,ink,8,5);
     }
   }
+  s.finish(b);
 }
 
 // Drop-in replacement for butterfly(b, part, code, variant).
 // Each side retains one original flutter pivot for animation and interaction.
-export function buildInsectSculpture(b,part,code,variant) {
-  const kind=code==='insect'?'insect':variant==='ornamental'?'ornamental':code==='moth'?'moth':'butterfly';
-  const color=variant==='blackwork'||variant==='mothdog'||variant==='ornamental'||code==='insect'?'#a39a9a':code==='moth'?'#b7a49a':'#cb906a';
+export function buildInsectSculpture(b,part,code,variant,workId) {
   if(code==='insect') beeBody(b);
   else { addOrganicBody(code,variant,b); butterflyAnatomy(b,code); }
   if(variant==='ornamental')ornament(b);
   if(variant==='mothdog')botanicalPendant(b);
+  if(workId==='wix-upload-2026-070')portraitFlight(part);
   for(const side of [-1,1]) {
-    if(code!=='insect') {
-      b.path([[side*.045,1.79,.07],[side*.11,1.94,.08],[side*.19,2.02,.055]],.007,ink);
-      if(code==='moth') {
-        // Paired delicate feather-like antenna branches distinguish moths.
-        for(let j=0;j<5;j++) {
-          const t=j/5,x=side*(.075+.10*t),y=1.86+.14*t,z=.07;
-          b.rod([x,y,z],[x+side*(.035+.009*j),y+.025,z],.003,.0015,ink);
-          b.rod([x,y,z],[x-side*.025,y+.025,z],.003,.0015,ink);
-        }
-      } else b.ball([side*.19,2.02,.055],[.012,.016,.012],ink);
-    }
     const wing=part('flutter',side,[side*.04,1.43,0]);
-    for(const lower of [false,true]) {
-      addWing(wing,kind,lower,side,color);
-      for(const face of [-1,1]) {
-        for(const v of (touchDetail?[-.8,0,.8]:[-.85,-.42,0,.42,.85]))vein(wing,kind,lower,side,v,ink,face);
-        // Distinct pale edge cells are sculpted in relief on the butterfly
-        // photographs; narrow-wing insects instead keep plain shaded tips.
-        if(kind!=='insect')for(let j=0;j<5;j++){
-          const u=.74+j*.045,v=j%2?.66:-.66,q=point(kind,lower,side,u,v,face);
-          q[2]+=face*.012;wing.ball(q,[.024,.018,.006],variant==='ornamental'?'#beb4ae':ivory);
-        }
+    if(code!=='insect'){
+      patternedWing(wing,side,workId);
+      if(variant==='ornamental')lace(wing,side);
+      continue;
+    }
+    for(const lower of [false,true]){
+      addWing(wing,'insect',lower,side,'#a39a9a');
+      for(const face of [-1,1])for(const v of (touchDetail?[-.8,0,.8]:[-.85,-.42,0,.42,.85])){
+        vein(wing,'insect',lower,side,v,ink,face);
       }
     }
-    if(variant==='ornamental')lace(wing,side);
-    if(variant==='mothdog' && side===1) mothPortrait(wing);
   }
 }

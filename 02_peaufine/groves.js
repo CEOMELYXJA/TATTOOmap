@@ -55,7 +55,7 @@ export class GroveVisibility {
     this.matrix=new THREE.Matrix4();
     this.lastView=new THREE.Matrix4();
   }
-  register(mesh,size=15,reach=Infinity) {
+  register(mesh,size=15,reach=Infinity,brush=false) {
     const {geometry,instanceMatrix,instanceColor}=mesh;
     if(!mesh.count)return;
     const bins=new Map(), matrix=new THREE.Matrix4(),box=new THREE.Box3();
@@ -90,12 +90,62 @@ export class GroveVisibility {
     instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if(instanceColor)instanceColor.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled=false;
-    this.groups.push({mesh,cells,transforms,colors,reach});
+    this.groups.push({mesh,cells,transforms,colors,reach,brush});
+  }
+  // Only an explicit visit opens a line of sight. Cull entire clumps, not
+  // fragments: leaves still have their own edges. Keep the source matrices
+  // and colours intact, and restore them together on departure.
+  clearSight(){
+    if(!this.sight)return;
+    for(const cell of this.sight.cells){
+      cell.excluded=null;cell.visible=null;
+    }
+    this.sight=null;
+    this.dirty=true;
+  }
+  openSight(eye,target,radius){
+    this.clearSight();
+    if(!radius)return;
+    const offset=target.clone().sub(eye),length=offset.length();
+    if(length<.1)return;
+    const direction=offset.normalize(),line=new THREE.Ray(eye,direction);
+    const corridor=new THREE.Box3().setFromPoints([eye,target]).expandByScalar(radius);
+    const box=new THREE.Box3(),matrix=new THREE.Matrix4(),centre=new THREE.Vector3();
+    const cells=[];
+    for(const group of this.groups){
+      if(!group.brush)continue;
+      for(const cell of group.cells){
+        if(!corridor.intersectsBox(cell.bounds))continue;
+        for(let i=cell.offset;i<cell.offset+cell.count;i++){
+          matrix.fromArray(group.transforms,i*16);
+          box.copy(group.mesh.geometry.boundingBox).applyMatrix4(matrix);
+          if(!corridor.intersectsBox(box))continue;
+          const depth=box.getCenter(centre).sub(eye).dot(direction);
+          const spread=.16+(radius-.16)*THREE.MathUtils.clamp(depth/length,0,1);
+          box.expandByScalar(spread);
+          if(!line.intersectsBox(box))continue;
+          if(!cell.excluded){
+            cell.excluded=[];cells.push(cell);cell.visible=null;
+          }
+          cell.excluded.push(i);
+        }
+      }
+    }
+    if(cells.length){
+      this.sight={cells,origin:eye.clone(),direction};
+      this.dirty=true;
+    }
   }
   update(camera) {
     camera.updateMatrixWorld();
     this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-    if(this.matrix.equals(this.lastView))return false;
+    if(!this.dirty&&this.matrix.equals(this.lastView))return false;
+    if(this.sight){
+      const {origin,direction}=this.sight,e=camera.matrixWorld.elements;
+      const turn=direction.x*e[8]+direction.y*e[9]+direction.z*e[10];
+      if(camera.position.distanceToSquared(origin)>12.25||turn>.21)this.clearSight();
+    }
+    this.dirty=false;
     this.lastView.copy(this.matrix);
     this.view.setFromProjectionMatrix(this.matrix);
     for(const {mesh,cells,transforms,colors,reach} of this.groups){
@@ -113,10 +163,18 @@ export class GroveVisibility {
       let cursor=0;
       for(const cell of cells){
         if(!cell.visible)continue;
+        let start=cell.offset;
         const end=cell.offset+cell.count;
-        mesh.instanceMatrix.array.set(transforms.subarray(cell.offset*16,end*16),cursor*16);
-        if(colors)mesh.instanceColor.array.set(colors.subarray(cell.offset*3,end*3),cursor*3);
-        cursor+=cell.count;
+        // Copy contiguous visible spans. A normal cell still takes one copy.
+        for(let j=0;j<=(cell.excluded?.length||0);j++){
+          const stop=cell.excluded?.[j]??end;
+          if(stop>start){
+            mesh.instanceMatrix.array.set(transforms.subarray(start*16,stop*16),cursor*16);
+            if(colors)mesh.instanceColor.array.set(colors.subarray(start*3,stop*3),cursor*3);
+            cursor+=stop-start;
+          }
+          start=stop+1;
+        }
       }
       mesh.count=cursor;
       mesh.visible=cursor>0;
