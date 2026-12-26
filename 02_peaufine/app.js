@@ -661,15 +661,13 @@ function inspect(art){
   if(!art)return;
   const part=pointedArt===art?pointedPart:0;
   rememberWork(art,part);
+  stopMovement();
   document.exitPointerLock?.();
   $('#detailTitle').textContent=art.title;
   $('#detailYear').textContent=art.year||'—';
   $('#detailDescription').textContent=art.description||'Une œuvre de Melisa Fortin.';
   $('#detailCategory').textContent=art.category||'Tatouage';
   $('#detailPhoto').src=art.image;$('#detailPhoto').alt=art.title;
-  const link=$('#detailSource');
-  if(art.source?.startsWith('https://')){link.hidden=false;link.href=art.source;}
-  else{link.hidden=true;link.removeAttribute('href');}
   const nav=$('#detailSubjects'),choices=subjectChoices(art);
   nav.replaceChildren();
   nav.hidden=!choices.length;
@@ -823,6 +821,11 @@ function setupMap() {
   }
 }
 
+let resetTouch=null;
+function stopMovement(){
+  keys={};
+  resetTouch?.();
+}
 function setupEvents(){
   const lockPointer = () => canvas.requestPointerLock?.()?.catch(() => {});
   $('#enter').disabled = false;
@@ -856,17 +859,18 @@ function setupEvents(){
     if(e.code==='KeyE'&&active&&$('#details').hidden&&$('#help').hidden)inspect(getNearest());
   });
   document.addEventListener('keyup',e=>{keys[e.code]=false});
-  const stopMovement=()=>{keys={};mobileF=mobileR=0;$('#knob').style.transform='translate(0,0)'};
-  addEventListener('blur',stopMovement);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMovement()});
+  addEventListener('blur',stopMovement);
+  addEventListener('pagehide',stopMovement);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMovement()});
   $('#search').addEventListener('input',searchResults);
   $('#fullscreen').onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()};
-  $('#helpBtn').onclick=()=>{document.exitPointerLock?.();$('#help').hidden=false};
+  $('#helpBtn').onclick=()=>{stopMovement();document.exitPointerLock?.();$('#help').hidden=false};
   $('#helpDim').onclick=$('#closeHelp').onclick=$('#helpOkay').onclick=hideHelp;
   $('#closeDetails').onclick=$('#closeDim').onclick=hideDetails;
   $('#mobileInspect').onclick=()=>inspect(getNearest());
   addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.3:1.75))});
   setupMap();
-  if(isTouch)setupTouch();
+  if(isTouch)resetTouch=setupTouch();
 }
 let touchWasDrag = false;
 function setupTouch(){
@@ -878,11 +882,37 @@ function setupTouch(){
   interaction.onkeydown=e=>{
     if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(interactionArt);}
   };
-  const joy=$('#joystick'),knob=$('#knob');let joyId=null,lookId=null,lastX=0,lastY=0,startX=0,startY=0;
-  joy.addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;joy.setPointerCapture(e.pointerId);joystickMove(e)});
-  joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joystickMove(e)});
-  const release=e=>{if(e.pointerId!==joyId)return;joyId=null;mobileR=mobileF=0;knob.style.transform='translate(0,0)'};
-  joy.addEventListener('pointerup',release);joy.addEventListener('pointercancel',release);joy.addEventListener('lostpointercapture',release);
+  const joy=$('#joystick'),knob=$('#knob');
+  let joyId=null,lookId=null,lastX=0,lastY=0,startX=0,startY=0;
+  // Limit native gesture suppression to the controls. In particular the
+  // search field, photo sheets and scrolling lists retain normal behaviour.
+  const prevent=e=>{if(e.cancelable)e.preventDefault()};
+  for(const type of ['selectstart','dragstart','contextmenu']){
+    $('#mobileControls').addEventListener(type,prevent);
+  }
+  // WebKit may still open the callout after a long touch on a non-button.
+  // Only the stick needs this fallback. Other buttons still receive clicks.
+  joy.addEventListener('touchstart',prevent,{passive:false});
+  function centre(){
+    joyId=null;
+    mobileR=mobileF=0;
+    knob.style.transform='translate(0,0)';
+  }
+  joy.addEventListener('pointerdown',e=>{
+    prevent(e);
+    if(joyId!==null||!active||!detailsPanel.hidden||!helpPanel.hidden)return;
+    if(document.activeElement===searchField)searchField.blur();
+    joyId=e.pointerId;
+    try{joy.setPointerCapture(joyId)}catch{centre();return}
+    joystickMove(e);
+  });
+  joy.addEventListener('pointermove',e=>{
+    if(e.pointerId!==joyId)return;
+    prevent(e);
+    joystickMove(e);
+  });
+  const release=e=>{if(e.pointerId===joyId)centre()};
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(type,release);
   function joystickMove(e){
     const box=joy.getBoundingClientRect();
     const dx=e.clientX-box.left-box.width/2,dy=e.clientY-box.top-box.height/2;
@@ -898,6 +928,15 @@ function setupTouch(){
   canvas.addEventListener('pointercancel',endLook);
   canvas.addEventListener('lostpointercapture',endLook);
   $('#mobileLook').onclick=()=>showToast('Glisse sur le paysage pour tourner la caméra.');
+  // Interruptions do not always deliver pointerup. Drop both pointer IDs
+  // so the next touch works, including after returning from the gallery.
+  return ()=>{
+    const stick=joyId,look=lookId;
+    centre();
+    lookId=null;touchWasDrag=false;
+    if(stick!==null&&joy.hasPointerCapture(stick))joy.releasePointerCapture(stick);
+    if(look!==null&&canvas.hasPointerCapture(look))canvas.releasePointerCapture(look);
+  };
 }
 function animateDecor(t){
   meadow.time.value=prefersReducedMotion.matches ? 0 : t;
