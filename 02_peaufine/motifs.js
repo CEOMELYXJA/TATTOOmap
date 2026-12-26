@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { cameoId, tigerMuse, rigMuse, gazeMuse } from './tiger-muse.js?v=1';
-import { blinkPet } from './pet-skin.js?v=1';
-import { mapLocks } from './pet-relief.js?v=1';
-import { portraitAnimal, buildPet, caninePrint, rigPet, posePet } from './pet-portraits.js?v=1';
+import { cameoId, tigerMuse, rigMuse, gazeMuse } from './tiger-muse.js?v=2';
+import { blinkPet } from './pet-skin.js?v=2';
+import { mapLocks } from './pet-relief.js?v=2';
+import { portraitAnimal, buildPet, caninePrint, rigPet, posePet } from './pet-portraits.js?v=2';
 import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
@@ -32,10 +32,11 @@ import { jackalMask } from './jackal-mask.js?v=1';
 import { buildMoose, rigMoose, poseMoose } from './boreal-moose.js?v=1';
 import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=3';
 import { mapSurface, swimScales } from './keratin.js?v=1';
-import { buildSilverback, poseApe, rigApe } from './silverback.js?v=1';
+import { buildSilverback, poseApe, rigApe } from './silverback.js?v=2';
 import { serpent } from './serpents.js?v=1';
-import { lionHead, rigLionLids, blinkLion, maneLocks, lionCoat, lionPaw, tailBrush, rigPaw, plantPaw } from './lion-portrait.js?v=3';
-import { lionessId, wireId, lionessFace, lionessFlowers, climbingRose, forearmWire } from './animal-bouquets.js?v=2';
+import { maneLocks } from './regal-fur.js?v=1';
+import { lionHead, rigLionLids, blinkLion, lionCoat, lionPaw, tailBrush, rigPaw, plantPaw } from './lion-portrait.js?v=5';
+import { lionessId, wireId, lionessFace, lionessFlowers, climbingRose, forearmWire } from './animal-bouquets.js?v=3';
 import { drake, rigSpine, wingStroke } from './drake.js?v=1';
 import { eagleCrest } from './avian-relief.js?v=2';
 import { alignFlight, woodlandBird, rigPinion, flyWing, rigSwallow, swallowBeat, rigBirdEyes, blinkBird } from './flight-plumage.js?v=1';
@@ -43,7 +44,7 @@ import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { makeHourglass } from './hourglass.js?v=1';
 import { mapPetals, petalFinish } from './petal-light.js?v=2';
 import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-14';
-import { addOrganicBody, addOrganicLimb, addOrganicMane, enhanceAnimal } from './animal-detail.js?v=organic-14';
+import { addOrganicBody, addOrganicLimb, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { rigFlutter, flutter, rigCompanion, companionBeat } from './wing-filigree.js?v=1';
 import { buildInsectSculpture } from './insect-sculptures.js?v=14';
 import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=3';
@@ -53,14 +54,14 @@ import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-28';
 import { mapArms } from './cephalopod.js?v=3';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-17';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-18';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=30';
+import { flowStreams, textureMotif } from './ink-textures.js?v=31';
 import { moveTides } from './tide-skin.js?v=2';
 import { fireMaterial } from './firelight.js?v=3';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -243,7 +244,7 @@ function feline(b,part,code,variant) {
   const headY = 1.99, hx = .91;
   addOrganicBody(code,variant,b);
   const grey=mane&&variant==='crowned';
-  if(mane||cub)lionCoat(b,cub,grey);
+  if(mane||cub)lionCoat(b,cub,grey,variant);
   for (const s of [-1,1]) {
     for (const [x,back] of [[-.69,true],[.59,false]]) {
       const limb=part(back?'leg-back':'leg-front',(back?-1:1)*s,[x,1.12,s*(back?.28:.26)]);
@@ -257,11 +258,7 @@ function feline(b,part,code,variant) {
     b.path([[-.9,1.41,0],[-1.29,1.4,-.05],[-1.56,.91,.04],[-1.89,1.0,.12],[-1.96,1.31,.15]],.094,body);
     if(stripes)b.ball([-1.96,1.31,.15],[.12,.19,.12],ink);
   }
-  if(mane){
-    const root=b.spans.length;
-    addOrganicMane(b,variant);
-    maneLocks(b,root,variant);
-  }
+  if(mane)maneLocks(b,variant);
   if(mane||cub)lionHead(b,part,cub,variant);
   if (kitten && variant==='sleepy') {
     for(const z of [-.31,.31]) for(let k=0;k<3;k++) b.path([[-.45+k*.24,1.68,z],[-.32+k*.24,1.52,z*1.1],[-.42+k*.24,1.38,z*1.1]],.025,ink);
@@ -630,7 +627,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   // the default bright colours used by the garden variants.
   const greyLion=code==='lion'&&variant==='crowned';
   if (variant === 'blackwork' || floralDesign.blackwork || greyLion || workId===lionessId) {
-    const neutral=greyLion?parts.filter(({motion})=>motion.startsWith('leg-')||motion==='lion-tail'):parts;
+    const neutral=greyLion?parts.filter(({motion})=>motion.startsWith('leg-')||motion==='lion-tail'):workId===lionessId?parts.filter(({motion})=>motion!=='lion-eyes'):parts;
     for (const batch of [body, ...neutral.map(part => part.batch)]) {
       for (let i=0; i<batch.colors.length; i+=3) {
         const value = batch.colors[i]*.2126 + batch.colors[i+1]*.7152 + batch.colors[i+2]*.0722;
@@ -781,6 +778,8 @@ const photoVariants = {
   'wix-upload-2024-014': {bird:'hummingbird'},
   'wix-upload-2024-020': {raptor:'heraldic'},
   'wix-upload-2024-028': {lion:'crowned'},
+  'wix-upload-2025-036': {lion:'guardian'},
+  'wix-upload-2026-083': {lion:'windswept'},
   'wix-upload-2024-038': {moth:'mothdog'},
   'wix-upload-2024-045': {anglerfish:'spiny'},
   'wix-upload-2025-023': {cat:'sleepy'},
@@ -940,7 +939,7 @@ export function createMotif(work){
   // The animated pivot already includes any flight height. Keep the aim
   // point relative to that pivot so a hovering bird is not counted twice.
   group.userData.focusHeight=primaryBounds.getCenter(new THREE.Vector3()).y-group.children[0].position.y;
-  if(models[0]==='gorilla')group.userData.focusHeight=1.889;
+  if(models[0]==='gorilla')group.userData.focusHeight=1.666;
   if(models[0]==='elk')group.userData.focusHeight=1.846;
   const framing=framed?new THREE.Box3().setFromObject(group):primaryBounds;
   group.userData.viewExtent=framing.getSize(new THREE.Vector3());

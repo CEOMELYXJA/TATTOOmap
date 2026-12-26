@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { noise, tau } from './pet-relief.js?v=1';
+import { noise, tau } from './pet-relief.js?v=2';
 
 const maps=new Map(),materials=new WeakMap();
 const clamp=x=>Math.max(0,Math.min(1,x));

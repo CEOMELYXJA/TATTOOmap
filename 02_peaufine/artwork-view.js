@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { tuneTufts } from './pet-relief.js?v=1';
+import { tuneTufts } from './pet-relief.js?v=2';
 
 // Subject names are also the only accepted secondary targets for direct
 // visits. Every result still belongs to one existing artwork and photograph.
@@ -153,7 +153,8 @@ export function rememberWork(work,part=0){
 }
 
 const flightCodes=new Set(['bird','owl','raptor','dragon','butterfly','moth']);
-const portraits=new Set(['tiger','dog','cat','pug']);
+const portraits=new Set(['tiger','dog','cat','pug','lion','cub','lioness']);
+const brushed=new Set([...portraits,'gorilla']);
 const sideways=new Set(['tiger','lion','cub','dog','pug','cat','elk','gorilla','turtle']);
 const profile=new Set(['betta','seahorse','anglerfish','swordfish','fish','snake']);
 function viewingAngle(group,pivot,code){
@@ -199,7 +200,21 @@ export function frameArtwork(camera,group,point,work,trees,positions,part=0,leav
   const flying=flightCodes.has(code),portrait=portraits.has(code);
   const print=code==='paw',cameo=part===3&&work.id==='wix-upload-2026-070';
   if(flying)target.y-=pivot?.userData.locomotion?.lift||0;
-  const front=pivot?viewingAngle(group,pivot,code):Math.atan2(point.entryX-point.x,point.entryZ-point.z);
+  const linkedPair=work.id==='wix-upload-2025-036'&&group?.children.length===2;
+  const pair=linkedPair&&part===0;
+  let front=pivot?viewingAngle(group,pivot,code):Math.atan2(point.entryX-point.x,point.entryZ-point.z);
+  if(linkedPair){
+    if(pair){
+      // Show the adult and cub together. The cub's explicit search result
+      // retains an individual close-up and pauses the same route.
+      const cub=group.children[1].getWorldPosition(new THREE.Vector3());
+      target.x+=(cub.x-target.x)*.443;
+      target.z+=(cub.z-target.z)*.443;
+      target.y-=.074;
+    }
+    front+=pair?.108:.17;
+    target.x+=.329*Math.sin(front);target.z+=.329*Math.cos(front);
+  }
   const tan=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
   const width=sideways.has(code)&&!part?3.05:Math.max(1.3,size?.x??3.25);
   const height=Math.max(1.05,size?.y??3.25),depth=Math.min(3.25,size?.z??1.4);
@@ -214,15 +229,19 @@ export function frameArtwork(camera,group,point,work,trees,positions,part=0,leav
   // walking animal. Reserve space for the muzzle and its short coast.
   const portraitDistance=THREE.MathUtils.clamp(Math.max(1.013/(tan*camera.aspect*.824),1.51/(tan*.71))+
     .854,3.72,6.41);
-  const distance=portrait?portraitDistance:print?1.63:cameo?Math.max(2.42,.99/(tan*camera.aspect*.8)+.71):flying?THREE.MathUtils.clamp(wingDistance+.197*depth+(part?.13:.341),
+  // Keep the knuckles visible over the controls in a full-body visit.
+  const ape=code==='gorilla';
+  const familyDistance=pair?THREE.MathUtils.clamp(.97+1.748/(tan*camera.aspect*space),4.63,7.48):
+    THREE.MathUtils.clamp(.493+.653/(tan*camera.aspect*.794),1.985,3.88);
+  const distance=linkedPair?familyDistance:ape?Math.max(walkingDistance,1.36+1.72/(tan*.76)):portrait?portraitDistance:print?1.63:cameo?Math.max(2.42,.99/(tan*camera.aspect*.8)+.71):flying?THREE.MathUtils.clamp(wingDistance+.197*depth+(part?.13:.341),
     part?1.84:3.08,8.6):walkingDistance;
 
   const nearby=trees.filter(t=>Math.abs(t.x-target.x)<10&&Math.abs(t.z-target.z)<10);
   const others=positions.filter(p=>p!==point&&Math.abs(p.mapX-target.x)<10&&Math.abs(p.mapZ-target.z)<10);
-  const thickets=flying||portrait||print||cameo?leaves.filter(t=>Math.abs(t.x-target.x)<12&&Math.abs(t.z-target.z)<12&&
+  const thickets=flying||portrait||ape||print||cameo?leaves.filter(t=>Math.abs(t.x-target.x)<12&&Math.abs(t.z-target.z)<12&&
     Math.abs(t.y-target.y)<t.sy+1.92):[];
   const companions=[];
-  if(group&&work.models.length>1){
+  if(group&&!pair&&work.models.length>1){
     for(let i=0;i<work.models.length;i++){
       const sibling=group.children[i];
       if(i===part||!sibling||(!cameo&&!sibling.userData.locomotion&&!pivot?.userData.locomotion))continue;
@@ -238,7 +257,7 @@ export function frameArtwork(camera,group,point,work,trees,positions,part=0,leav
     const s=Math.sin(front+offset),c=Math.cos(front+offset);
     const cx=target.x+s*distance,cz=target.z+c*distance;
     if(Math.max(Math.abs(cx),Math.abs(cz))>89.9)continue;
-    let cost=offset*offset*(portrait?1.82:1);
+    let cost=offset*offset*(pair?5.33:portrait?1.82:1);
     cost+=obstacle(-target.x,-target.z,s,c,distance,1.94);
     for(const t of nearby)cost+=obstacle(t.x-target.x,t.z-target.z,s,c,distance,1.22);
     for(const t of thickets){
@@ -264,7 +283,7 @@ export function frameArtwork(camera,group,point,work,trees,positions,part=0,leav
     if(cost<best){best=cost;x=cx;z=cz;}
     if(cost===0)break;
   }
-  const clearance=portrait?1.331:print?.696:cameo?1.19:flying?THREE.MathUtils.clamp(width*.449,.59,2):0;
+  const clearance=pair?1.816:ape?1.47:portrait?1.331:print?.696:cameo?1.19:flying?THREE.MathUtils.clamp(width*.449,.59,2):0;
   return {target,clearance,x:THREE.MathUtils.clamp(x,-90,90),z:THREE.MathUtils.clamp(z,-90,90)};
 }
 
@@ -280,7 +299,7 @@ export function updateArtworkView(group,view,t,visitor){
     envelope.center.set(origin.x+c*p.x+s*p.z,origin.y+p.y+1.4,origin.z-s*p.x+c*p.z);
     if(!view.intersectsSphere(envelope))continue;
     inView=true;
-    if(visitor&&(portraits.has(pivot.userData.animalCode)||
+    if(visitor&&(brushed.has(pivot.userData.animalCode)||
         (data.workId==='wix-upload-2026-070'&&pivot.userData.animalCode==='face'))){
       tuneTufts(pivot,visitor.distanceTo(envelope.center));
     }

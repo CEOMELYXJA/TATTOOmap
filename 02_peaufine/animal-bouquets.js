@@ -1,61 +1,32 @@
 import { Relief } from './woodland-relief.js?v=2';
 import { line, tau } from './sculpting.js?v=1';
 import { Spray } from './floral-spray.js?v=1';
-import { lionessEyes } from './lion-portrait.js?v=3';
+import { lionessCoat, lionessEar } from './regal-fur.js?v=1';
+import { lionessEyes } from './lion-portrait.js?v=5';
 
 export const lionessId='wix-upload-2024-046',wireId='wix-upload-2024-040';
 const night='#27262b',dark='#46444a',mid='#727178',grey='#a6a4a0',bone='#dbd9d2',white='#eeeae4';
 
 export function lionessFace(b,part){
+  lionessCoat(b);
   const wet=lionessEyes(b,part),s=new Relief();
   b.ball([0,.824,.384],[.245,.135,.166],'#b4b0ab');
-  // The root surface is the same ellipsoid as the existing head sculpture.
-  function skin(x,y,lift=0){
-    return .443*Math.sqrt(Math.max(.01,1-(x/.66)**2-((y-1.26)/.73)**2))+lift;
-  }
   for(const sign of [-1,1]){
-    const at=(x,y,w,d=.018)=>[x*sign,y,skin(x,y,d),w];
-    b.ball([sign*.492,1.78,-.026],[.196,.213,.153],dark,[0,0,-sign*.25]);
-    b.ball([sign*.501,1.786,.071],[.149,.164,.086],mid,[0,0,-sign*.25]);
-    b.ball([sign*.521,1.774,.127],[.107,.113,.046],dark);
-    line(s,t=>{
-      const a=2.89-3.45*t;
-      return [sign*(.5+.161*Math.cos(a)),1.789+.174*Math.sin(a),.081+.034*Math.sin(a),
-        .01+.018*Math.sin(Math.PI*t)];
-    },grey,22,8);
-    for(let i=0;i<22;i++){
-      const a=i*.117+.387,k=.043+.053*(.5+.5*Math.cos(i*5.07));
-      const p=(t,w)=>[sign*(.506+(.123-k*t)*Math.cos(a)),1.775+(.133-k*t)*Math.sin(a)-.028*t,.142+.044*t,w];
-      s.branch([p(0,.007),p(.53,.004),p(1,.0006)],i%3?grey:bone,5,4);
-    }
-    // Fan tapered locks out from cheek, forehead and muzzle, leaving the
-    // nose bridge and the lower eye rims clear.
-    for(let j=0;j<82;j++){
-      const t=j/81,a=1.095-2.035*t;
-      const r=.811+.126*Math.sin(4.61*j)**2;
-      const x=.66*r*Math.cos(a),y=1.26+.73*r*Math.sin(a),z=skin(x,y,.007);
-      const out=.059+.064*(.5+.5*Math.sin(2.71*j));
-      const drop=.049+.107*t;
-      s.branch([[sign*x,y,z,.004],
-        [sign*(x+out*.48),y+.022-drop*.37,z+.011,.014],
-        [sign*(x+out),y-drop,z-.022,.0005]],j%7===0?bone:j%3===0?mid:grey,6,5);
-    }
-    for(let i=0;i<8;i++){
-      const k=i*.027;
-      s.branch([at(.096+k,1.662-.085*k,.002),at(.166+k,1.689-.40*k,.01),
-        at(.245+k,1.697-.567*k,.001)],i%3===0?mid:grey,7,5);
-    }
-    for(let j=0;j<3;j++){
-      const h=j*.023;
-      s.branch([at(.042+h,1.809,.0008),at(.104+h,1.737,.012),at(.14+h,1.645,.001)],mid,8,5);
-    }
+    lionessEar(s,sign);
     // Separate whisker pads, curved tear stripes and a recessed nostril.
-    b.ball([sign*.193,.985,.409],[.23,.159,.173],'#cec9c1');
-    s.branch([[sign*.135,1.432,.43,.008],[sign*.161,1.339,.46,.017],[sign*.182,1.222,.421,.014],
-      [sign*.244,1.148,.425,.002]],dark,16,6);
+    b.ball([sign*.177,.977,.419],[.215,.162,.177],'#b8aea3');
+    s.branch([[sign*.133,1.413,.465,.016],[sign*.143,1.337,.461,.019],[sign*.162,1.213,.466,.014],
+      [sign*.237,1.136,.479,.002]],dark,16,6);
+    s.branch([[sign*.103,1.551,.443,.004],[sign*.186,1.579,.417,.013],
+      [sign*.289,1.621,.364,.009],[sign*.359,1.691,.275,.001]],mid,14,6);
+    for(let j=0;j<4;j++){
+      const h=.029*j;
+      s.branch([[sign*(.234+h),1.34-h,.421-.52*h,.002],
+        [sign*(.335+h),1.316-h,.395-.74*h,.009],[sign*(.448+h),1.36-h,.324-.918*h,.002]],j%2?grey:mid,10,6);
+    }
     for(let i=0;i<12;i++){
-      const row=Math.floor(i/4),col=i%4,x=.115+col*.064+row*.011,y=1.038-.046*row+.007*Math.sin(i);
-      const z=.41+.174*Math.sqrt(Math.max(.01,1-((x-.193)/.23)**2-((y-.985)/.159)**2));
+      const row=Math.floor(i/4),col=i%4,x=.115+col*.064+row*.011,y=1.028-.046*row+.007*Math.sin(i);
+      const z=.419+.178*Math.sqrt(Math.max(.01,1-((x-.177)/.215)**2-((y-.977)/.162)**2));
       s.stud(sign*x,y,z,.011,.008,.006,mid,8,5);
       if(col===0||i===2||i===9)continue;
       const end=.739+.057*col+.023*Math.sin(1.31*i);
@@ -65,8 +36,8 @@ export function lionessFace(b,part){
     }
     wet.ball([sign*.084,1.119,.61],[.065,.035,.029],night,[0,sign*.33,sign*.21]);
     wet.path([[sign*.027,1.121,.642],[sign*.08,1.141,.635],[sign*.122,1.124,.626]],.007,mid);
-    s.branch([[0,.892,.585,.013],[sign*.079,.851,.552,.014],[sign*.183,.86,.544,.011],
-      [sign*.288,.901,.532,.001]],night,12,6);
+    s.branch([[0,.892,.585,.013],[sign*.079,.851,.552,.014],[sign*.183,.845,.551,.011],
+      [sign*.306,.883,.51,.001]],night,12,6);
   }
   wet.ball([0,1.117,.564],[.162,.101,.079],'#3e393b');
   wet.ball([0,1.061,.584],[.079,.065,.055],dark);
@@ -76,6 +47,15 @@ export function lionessFace(b,part){
 
 export function lionessFlowers(b,part){
   const p=new Spray();
+  const frame=new Relief();
+  // The thin rectangular ink frame passes behind the ears and blossoms.
+  for(const sign of [-1,1]){
+    const x=sign*.811;
+    frame.branch([[0,1.854,-.241,.008],[x*.55,1.854,-.241,.008],[x,1.854,-.241,.008]],night,3,7);
+    frame.branch([[x,1.854,-.241,.008],[x,1.2,-.241,.008],[x,.4,-.241,.008]],night,3,7);
+    frame.branch([[x,.4,-.241,.008],[x*.5,.4,-.241,.008],[0,.4,-.241,.008]],night,3,7);
+  }
+  frame.finish(b);
   p.stem([[-.896,.373,.12],[-.50,.257,.27],[.029,.208,.27],[.462,.309,.271],
     [.806,.63,.11],[.843,1.04,.021],[.689,1.391,-.148]],.033,dark);
   p.stem([[-.397,.312,.158],[-.735,.582,.096],[-.775,1.204,-.082]],.024,mid);
@@ -86,7 +66,7 @@ export function lionessFlowers(b,part){
     p.leaf([x,y,.105],[X,Y,.113],w,bend,grey,dark);
   }
   for(const [x,y,z,r,turn,yaw] of [[-.67,.694,.289,.37,.38,-.31],[-.074,.338,.366,.344,.858,.185],[.628,.577,.341,.437,.039,.27]]){
-    const frame=p.flower(x,y,z,r,{n:5,base:mid,tip:bone,turn,yaw,tilt:.289,point:.387,
+    const frame=p.flower(x,y,z,r,{n:5,base:dark,tip:grey,turn,yaw,tilt:.289,point:.387,
       width:.478,depth:.196,sweep:.105,curl:.124,ruffle:.103,outline:.684,heart:false});
     p.pistils(frame,r,21,r*.191,1.16,.20,white);
     p.s.stud(...frame(0,0,.019),r*.096,r*.087,r*.087,dark,11,7);

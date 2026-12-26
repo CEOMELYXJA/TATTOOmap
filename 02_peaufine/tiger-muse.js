@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Relief } from './woodland-relief.js?v=2';
 import { addSculptedFace } from './portrait-detail.js?v=organic-12';
-import { hue, v, pi, tau, noise, lock, stroke, finishLocks, smooth } from './pet-relief.js?v=1';
+import { hue, v, pi, tau, noise, lock, stroke, finishLocks, smooth } from './pet-relief.js?v=2';
 
 const umber='#39222a',ink='#211821',ash='#6d4740',cream='#f6dab0';
 const compact=globalThis.matchMedia?.('(pointer: coarse)').matches;

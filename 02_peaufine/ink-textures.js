@@ -1,12 +1,13 @@
 import * as THREE from 'three';
+import { wildFinish } from './wild-coat.js?v=1';
 import { underLeaves } from './woodland-light.js?v=1';
 import { skinFinish } from './skin-grain.js?v=1';
 import { tideFinish } from './tide-skin.js?v=2';
 import { flightTile, flightLayer, lightFlight } from './flight-finish.js?v=1';
 import { keratinFinish } from './keratin.js?v=1';
 import { dressFlight } from './avian-skin.js?v=1';
-import { dressPet } from './pet-skin.js?v=1';
-import { petFinish } from './pet-finish.js?v=1';
+import { dressPet } from './pet-skin.js?v=2';
+import { petFinish } from './pet-finish.js?v=2';
 import { fitFace } from './animal-face.js?v=1';
 import { animalFinish, dressCoat } from './animal-light.js?v=1';
 
@@ -439,7 +440,8 @@ export function textureMotif(code,pivot,piece) {
       const flight=flightLayer(code,m,projection,motion);
       const pigment=!flight?finishName:['hide','ridge','sail','dust'].includes(flight)?'powder':'down';
       const mat=finish(m,pigment,projection,mesh.geometry,tide,region,flight);
-      return underLeaves(petFinish(mat,mesh.geometry,motion,code),'art');
+      const decorated=wildFinish(petFinish(mat,mesh.geometry,motion,code),mesh.geometry);
+      return underLeaves(decorated,'art');
     };
     mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
     if(name==='cashmere')dressCoat(mesh,code);

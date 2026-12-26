@@ -79,7 +79,8 @@ function blossomFlight(x,z,seed,time,index,out){
 // rest of the wildlife still use scene time. Keep the accumulated delay so
 // the map, the streaming pass and a rebuilt animal share the same point.
 const encounters=new Map(),brake=.21,glide=.96;
-const portraitSubjects=new Set(['tiger','pug','cat','dog']);
+const portraitSubjects=new Set(['tiger','pug','cat','dog','gorilla','lion','cub','lioness']);
+const prideId='wix-upload-2025-036';
 export const animalVisitSeconds=8;
 
 function routeTime(encounter,t){
@@ -101,6 +102,7 @@ export function beginAnimalVisit(work,index,t){
   // A tiger and a butterfly can belong to one photograph. Visiting either
   // should leave the other's accumulated route time untouched.
   if(!encounters.has(work.id))encounters.set(work.id,[]);
+  if(work.id===prideId)index=0;
   const subjects=encounters.get(work.id),previous=subjects[index];
   subjects[index]={start:t,at:routeTime(previous,t),speed:routeSpeed(previous,t)};
 }
@@ -123,13 +125,40 @@ function wingSpeed(pose,ratio){
   }
   return pose;
 }
+// A shared path keeps the adult and cub side by side through turns and
+// rest. A moving tangent frame lets the cub trot ahead and drop back without
+// crossing the adult's legs. Both velocities are derivatives of the path.
+function pridePath(homeX,homeZ,travel,seed,rest,cub,out){
+  const speed=.055,turn=speed*travel;
+  const bearing=Math.atan2(homeZ,homeX)+turn;
+  const phase=Math.acos(Math.min(1,Math.max(-1,(Math.hypot(homeX,homeZ)-45)/34)));
+  const f=.587,u=phase+turn*f;
+  const r=45+34*Math.cos(u),dr=-34*f*Math.sin(u),ddr=-34*f*f*Math.cos(u);
+  const c=Math.cos(bearing),s=Math.sin(bearing);
+  const length=Math.sqrt(dr*dr+r*r);
+  const tx=(c*dr-s*r)/length,tz=(s*dr+c*r)/length;
+  let x=r*c,z=r*s,along=speed*length,across=0;
+  if(cub){
+    const curl=speed*(r*r+2*dr*dr-r*ddr)/(length*length);
+    const skip=.773*travel+seed,sway=.641*travel;
+    const lead=.201+.397*Math.sin(skip),side=1.842+.175*Math.sin(sway);
+    x+=tx*lead-tz*side;z+=tz*lead+tx*side;
+    along+=.397*.773*Math.cos(skip)-side*curl;
+    across=.175*.641*Math.cos(sway)+lead*curl;
+  }
+  const vx=tx*along-tz*across,vz=tz*along+tx*across;
+  out.course=Math.atan2(-vz,vx);
+  return position(out,x,z,vx*(1-rest),vz*(1-rest),rest);
+}
+
 export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   // The bear stays in its heart and the dated scorpion among its petals.
   // Search, streaming and animation must agree on the same location.
   if(workId==='wix-upload-2026-040'||workId==='wix-upload-2024-032')return null;
   if(!roaming.has(code))return null;
-  const now=Number.isFinite(time)?Math.max(0,time):0,phase=index*1.7+(Number(seed)||0);
-  const encounter=encounters.get(workId)?.[index];
+  const route=workId===prideId?0:index;
+  const now=Number.isFinite(time)?Math.max(0,time):0,phase=route*1.7+(Number(seed)||0);
+  const encounter=encounters.get(workId)?.[route];
   const t=encounter?routeTime(encounter,now):now,rate=encounter?routeSpeed(encounter,now):1;
   if(index>0&&winged.has(code)&&floralFlights.has(workId)){
     return wingSpeed(blossomFlight(homeX,homeZ,seed,t,index,out),rate);
@@ -137,13 +166,9 @@ export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   const isResting=resting.has(code), rest=isResting?animalRest(code,t,phase):0;
   const shifted=phase*1.3;
   const travel=isResting?t-(restIntegral(t+shifted)-restIntegral(shifted)):t;
-  // The cub follows its parent rather than disappearing to the other side
-  // of the forest. Delaying the same route also delays its rest naturally.
-  if(workId==='wix-upload-2025-036'&&code==='cub'&&index===1){
-    animalRoamPose('lion',homeX,homeZ,0,seed,Math.max(0,t-.48),workId,out);
-    out.x-=1.12;out.z+=.84;
-    if(t<.48){out.vx=out.vz=out.speed=0;}
-    return out;
+  if(workId===prideId){
+    const pose=pridePath(homeX,homeZ,travel,seed,rest,code==='cub',out);
+    return portraitSpeed(pose,rate,encounter,now,workId);
   }
   if(index===0&&hearth.has(workId)){
     // Four rest cycles bring the companions back around the fire. Their
@@ -196,7 +221,7 @@ function social(state,pose,visitor,dt,seed,t){
   if(!dt||pose.rest>=1)return;
   let x=0,z=0,closest=36;
   for(const other of neighbours){
-    if(other===state)continue;
+    if(other===state||state.family&&other.family)continue;
     const vx=other.lastX-pose.x,vz=other.lastZ-pose.z,d=vx*vx+vz*vz;
     if(d>=closest||d<.0001)continue;
     closest=d;
@@ -237,11 +262,19 @@ export function animateAnimal(group,time,visitorPosition){
       state=pivot.userData.locomotion={x:pose.x,z:pose.z,time:t,step:seed,travelled:0,socialX:0,socialZ:0};
     }
     const elapsed=t-state.time,dt=Math.min(.15,elapsed);
-    const visit=encounters.get(group.userData.workId)?.[i];
+    const family=group.userData.workId===prideId;
+    const visit=encounters.get(group.userData.workId)?.[family?0:i];
     const viewing=visit&&portraitSubjects.has(code);
     const speedScale=viewing?routeSpeed(visit,t):1;
     state.still=viewing?ease((t-visit.start)/.458)*(1-speedScale):0;
-    if(land.has(code)||crawling.has(code))social(state,pose,visitorPosition,dt*speedScale,seed,t);
+    if(family){
+      state.family=true;
+      if(state.direction===undefined)state.direction=pose.course;
+      if(i===1){
+        const parent=group.children[0].userData.locomotion;
+        state.socialX=parent.socialX;state.socialZ=parent.socialZ;
+      }else social(state,pose,visitorPosition,dt*speedScale,seed,t);
+    }else if(land.has(code)||crawling.has(code))social(state,pose,visitorPosition,dt*speedScale,seed,t);
     const worldX=pose.x+state.socialX,worldZ=pose.z+state.socialZ;
     const dx=worldX-group.position.x,dz=worldZ-group.position.z;
     const vx=elapsed?worldX-state.x:pose.vx,vz=elapsed?worldZ-state.z:pose.vz;

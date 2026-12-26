@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Relief } from './woodland-relief.js?v=2';
 import { addOrganicLimb } from './animal-detail.js?v=organic-14';
 import { rigFlex, flex } from './relief-motion.js?v=1';
-import { pi, tau, hue, v, smooth, noise, lock, stroke, scaleShape, finishLocks } from './pet-relief.js?v=1';
+import { pi, tau, hue, v, smooth, noise, lock, stroke, scaleShape, finishLocks } from './pet-relief.js?v=2';
 
 const compact=globalThis.matchMedia?.('(pointer: coarse)').matches;
 const black='#19151d',charcoal='#352629',ivory='#fff5da',both=[-1,1];

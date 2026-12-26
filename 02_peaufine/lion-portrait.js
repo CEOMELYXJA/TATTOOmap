@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { lowerJaw, facialFur, faceContour } from './regal-fur.js?v=1';
+import { cornea } from './wild-coat.js?v=1';
 import { Relief } from './woodland-relief.js?v=2';
 
 const origin=[0,0,0],unit=[1,1,1],tau=Math.PI*2;
@@ -10,16 +12,92 @@ function rim(a,y,r=0){
 }
 function crest(a){
   const peak=.5+.5*Math.cos(a*8);
-  return .183+(.151+.04*Math.cos(4*a)+.04*Math.cos(a))*peak**2.7;
+  return .155+(.084+.031*Math.cos(4*a)+.021*Math.cos(a))*peak**1.42;
 }
 function wire(b,points,radius,tone){
   const arc=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)),true);
   const g=new THREE.TubeGeometry(arc,points.length,radius,7,true);
   g.userData.constantTint=true;b.add(g,origin,unit,tone);
 }
+// A lobed velvet cap sits inside the circlet. Its eight seams carry
+// raised metal ribs and individual pearls all the way to the cross.
+function regalia(b){
+  const s=new Relief(),ink=new THREE.Color('#27222a');
+  const gold='#af8247',bright='#f1d191',shadow='#674535';
+  function cap(a,t){
+    const theta=t*1.5708,r=.343*Math.cos(theta)+.082*Math.sin(2*theta);
+    const f=1-.062*Math.cos(8*a)*(.28+.72*Math.sin(Math.PI*t));
+    return [.90+f*r*Math.cos(a),2.393+.438*Math.sin(theta)-.024*Math.cos(a)*r,
+      f*(r+.023*(1-t))*Math.sin(a)];
+  }
+  s.rows(23,80,(t,u,a)=>{
+    const p=cap(-a,t);
+    s.point(...p,ink,.81-.28*Math.cos(8*a)+.33*Math.sin(4*Math.PI*t+a)**2);
+  });
+  for(let i=0;i<8;i++){
+    const a=i*tau/8;
+    const rail=t=>{
+      const p=cap(a,t),r=.025+.009*Math.sin(t*3.1416);
+      return [p[0]+r*Math.cos(a),p[1]+.021*t,p[2]+r*Math.sin(a)];
+    };
+    const path=Array.from({length:10},(_,j)=>[...rail(.13+j*.096),.015+.008*Math.sin(j*.326)]);
+    s.branch(path,shadow,22,7);
+    for(const d of [-1,1]){
+      s.branch(path.map(([x,y,z,w])=>[x-.016*d*Math.sin(a)+.008*Math.cos(a),
+        y+.006,z+.016*d*Math.cos(a)+.008*Math.sin(a),w*.42]),gold,19,6);
+    }
+    for(let j=0;j<9;j++){
+      const t=.19+.083*j,[x,y,z]=rail(t),w=.014+.005*Math.sin(2.23*t);
+      s.stud(x+.014*Math.cos(a),y+.011*t,z+.014*Math.sin(a),w,w,w,bright,8,5);
+    }
+  }
+  s.stud(.90,2.86,0,.079,.036,.079,shadow,24,6);
+  s.stud(.90,2.88,0,.066,.044,.066,gold,18,9);
+  // Small flared arms and a contrasting stone in the crossing.
+  for(const side of [-1,1]){
+    s.branch([[.90,2.979,0,.025],[.90,2.979+.059*side,0,.018],
+      [.90,2.979+.102*side,0,.038]],gold,9,9);
+    s.branch([[.90,2.981,0,.025],[.90,2.981,.054*side,.016],
+      [.90,2.981,.091*side,.034]],gold,9,9);
+    s.branch([[.924,2.979,0,.006],[.923,2.979+.043*side,0,.004],[.933,2.979+.095*side,0,.007]],bright,9,5);
+    s.branch([[.924,2.979,0,.006],[.921,2.979,.039*side,.004],[.933,2.979,.087*side,.007]],bright,9,5);
+  }
+  s.stud(.931,2.98,0,.014,.029,.029,'#392d39',12,7);
+  s.stud(.94,2.987,-.009,.006,.009,.007,bright,7,4);
+  s.finish(b);
+}
+
+// Heraldic pendant from the crowned lion photograph. The crescent wraps
+// around the outside of the mane and supports the small carved skull.
+function pendant(b){
+  const s=new Relief(),old='#8e7754',ivory='#ddd1b6',ink='#29252a',rim='#645947';
+  const x=1.014,y=1.256;
+  for(const side of [-1,1]){
+    const curve=[[x,y,0,.025],[1.013,1.266,.166*side,.026],[1.036,1.337,.337*side,.023],
+      [1.065,1.489,.414*side,.021],[1.008,1.66,.456*side,.019],[.908,1.81,.523*side,.011]];
+    s.branch(curve,old,27,9);
+    s.branch(curve.map(([a,b,c,r])=>[a+.019,b,c,r*.33]),ivory,27,6);
+    s.branch([[x+.022,y+.063,.078*side,.038],[x+.067,1.33,.158*side,.029],
+      [x+.038,1.389,.183*side,.016],[x+.014,1.455,.172*side,.002]],ivory,11,8);
+  }
+  s.stud(x+.053,y,0,.104,.129,.122,ivory,21,14);
+  s.stud(x+.095,y-.102,0,.052,.053,.071,rim,17,8);
+  for(const side of [-1,1]){
+    s.stud(x+.126,y-.026,.053*side,.031,.042,.045,ink,13,9);
+    s.stud(x+.104,y-.059,.082*side,.033,.028,.028,ivory,10,7);
+    s.branch([[x+.152,y+.014,.007*side,.013],[x+.144,y+.031,.06*side,.014],
+      [x+.118,y+.028,.09*side,.006]],ivory,10,6);
+    s.stud(x+.144,y-.068,.013*side,.013,.022,.016,ink,9,6);
+    for(let i=0;i<3;i++)s.stud(x+.143-i*.003,y-.123,.011*side*(2*i+1),.014,.023,.009,ivory,7,5);
+  }
+  s.finish(b);
+}
+
 function crown(b){
+  regalia(b);
+  pendant(b);
   const p=[],ix=[],gold='#bd995e',lit='#ead198',shade='#725239';
-  const n=128;
+  const n=96;
   // A folded sheet with an inner wall and a bevel along the entire edge.
   for(let i=0;i<n;i++){
     const a=tau*i/n,h=crest(a),flare=.027+h*.126;
@@ -63,13 +141,16 @@ function crown(b){
 // moving eyelid. The cub has a slightly rounder eye and softer jaw.
 function socket(s,cub,portrait){
   if(portrait){
-    const angle=.247,c=Math.cos(angle),z=Math.sin(angle),k=1.246;
-    const pos=(u,y,d)=>[s*(.259+k*(u*c+d*z)),1.438+k*y,.388+k*(d*c-u*z)];
-    return {pos,turn:[0,-Math.PI/2+s*angle,0],scale:v=>v.map(t=>t*k)};
+    const angle=.276,c=Math.cos(angle),z=Math.sin(angle),k=1.169;
+    const pos=(u,y,d)=>[s*(.242+k*(u*c+d*z)),1.432+k*y,.387+k*(d*c-u*z)];
+    return {pos};
   }
-  const a=cub?.522:.546,c=Math.cos(a),z=Math.sin(a),k=cub?1.07:1;
-  const pos=(u,y,d)=>[1.262+k*(d*c-u*z),2.087+k*y,s*(.197+k*(u*c+d*z))];
-  return {pos,turn:[0,-s*a,0],scale:v=>v.map(t=>t*k)};
+  const a=cub?.436:.449,c=Math.cos(a),z=Math.sin(a),k=cub?1.02:.956;
+  const pos=(u,y,d)=>[1.264+k*(d*c-u*z),2.082+k*y,s*(.186+k*(u*c+d*z))];
+  return {pos};
+}
+function opening(u,cub,portrait){
+  return (cub?.754:portrait?.616:.597)-.075*u*u+(cub?.048:.11)*u;
 }
 function arch(pos,u,angle,depth=.096){
   const r=Math.sqrt(Math.max(0,1-u*u));
@@ -85,7 +166,7 @@ function lids(cub,amount,portrait=false){
     const base=p.length/3,{pos}=socket(s,cub,portrait);
     for(let j=0;j<=rows;j++)for(let i=0;i<=steps;i++){
       const u=(i/steps*2-1)*.999;
-      const open=(cub?.766:.715)-.14*u*u,shut=-.665+.05*u*u;
+      const open=opening(u,cub,portrait),shut=-.607+.04*u*u;
       const angle=THREE.MathUtils.lerp(THREE.MathUtils.lerp(open,shut,amount),1.89,j/rows);
       p.push(...arch(pos,u,angle,j===0?.100:.097));
       const tint=j<2?rim:skin;
@@ -124,33 +205,36 @@ export function blinkLion(mesh,t){
   mesh.morphTargetInfluences[1]=Math.max(0,2*k-1);
 }
 
-function gaze(b,eye,s,cub,grey,portrait=false){
-  const {pos,turn,scale}=socket(s,cub,portrait);
-  const pad=(u,y,d,size,tone)=>eye.ball(pos(u,y,d),scale(size),tone,turn);
-  pad(0,0,0,[.069,.076,.10],'#242125');
-  pad(-.009,0,.050,[.024,.063,.061],grey?'#635e56':'#744222');
-  pad(-.009,-.002,.055,[.022,.056,.054],grey?'#b4a89a':'#c17b35');
-  // Short streaks of pigment run radially between the limbus and pupil.
-  const p=[],ix=[];
-  for(let j=0;j<33;j++){
-    const a=j*tau/33,r=.047+.006*Math.cos(j*5.71);
-    for(const [angle,len,d] of [[a-.055,.029,.076],[a,r,.067],[a+.057,.032,.075]]){
-      p.push(...pos(-.009+Math.sin(angle)*len,Math.cos(angle)*len,d));
+function gaze(b,eye,s,cub,grey,portrait=false,variant=''){
+  const {pos}=socket(s,cub,portrait),radius=cub?.073:portrait?.066:.062;
+  const tint=portrait?'#99afa2':grey?'#b7af8b':cub?'#c38a49':variant==='guardian'?'#ad914e':'#9d995f';
+  cornea(eye,s,(u,t)=>{
+    const r=Math.sqrt(Math.max(0,1-u*u));
+    const angle=t*(t<0?-.04*u*u+.585:opening(u,cub,portrait));
+    const y=r*.094*Math.sin(angle)+u*.011;
+    return [...arch(pos,u,angle,.089),(.109*u+(portrait?.019:.016))/radius,(y+.004)/radius];
+  },tint,cub?.622:portrait?.569:.528,portrait?s>0:s<0);
+  const lid=new Relief(),bone=grey?'#ccc6be':cub?'#dab575':'#d7ad79';
+  const crease=grey?'#514849':'#663f2b',ridge=grey?'#918b84':cub?'#bb8d56':'#a87744';
+  const path=(yOffset,d,slope,thick,first=-1,last=1)=>{
+    const a=[];
+    for(let j=0;j<=12;j++){
+      const u=THREE.MathUtils.lerp(first,last,j/12),r=Math.sqrt(Math.max(.001,1-u*u));
+      const angle=slope>0?opening(u,cub,portrait):-.585+.04*u*u;
+      const h=.094*r*Math.sin(angle)+u*.011;
+      a.push([...pos(.109*u,h+yOffset*(.47+.53*r),d*r*Math.cos(angle)),thick*(.29+.71*r)]);
     }
-    ix.push(3*j,3*j+1,3*j+2);
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);
-  g.computeVertexNormals();g.userData.constantTint=true;
-  eye.add(g,origin,unit,grey?'#e7dec8':'#ecb157');
-  pad(-.010,0,.072,[.011,.036,.027],'#1b191c');
-  pad(-.028,.025,.081,[.005,.011,.010],'#fff6df');
-  pad(.018,-.021,.077,[.003,.004,.004],'#ecd6b2');
-  const low=Array.from({length:9},(_,j)=>arch(pos,(j/4-1)*.991,-.635,.092));
-  b.path(low,.008,'#382d29');
-  b.path(low.map(([x,y,z])=>portrait?[x,y-.016,z-.012]:[x-.013,y-.015,z]),.009,grey?'#c5c0b7':'#e1bf8b');
-  b.path([pos(-.113,cub?.061:.026,.008),pos(-.064,cub?.096:.078,.048),pos(.022,.105,.044),pos(.119,.074,-.021)],cub?.016:.023,grey?'#675f58':'#8b5c35');
-  b.path([pos(-.088,-.008,.021),pos(-.095,-.067,.042),pos(-.078,-.119,.047)],.013,'#4a3830');
+    return a;
+  };
+  lid.branch(path(-.002,.091,-1,.007),grey?'#302f31':'#402c26',20,7);
+  lid.branch(path(-.017,.083,-1,.011),bone,20,7);
+  lid.branch(path(-.034,.059,-1,.006),ridge,19,5);
+  lid.branch(path(.027,.078,1,.016),crease,19,6);
+  lid.branch(path(.045,.064,1,.024),ridge,19,8);
+  lid.branch(path(.049,.083,1,.006,-.64,.937),bone,15,5);
+  if(!portrait)lid.branch([[...pos(-.097,-.024,.047),.008],
+    [...pos(-.085,-.057,.047),.011],[1.362,1.977,s*.172,.007],[1.377,1.95,s*.215,.002]],crease,14,6);
+  lid.finish(b);
 }
 
 function whiskers(b,s,cub,grey){
@@ -186,23 +270,19 @@ export function lionHead(b,part,cub,variant){
   const lid=part('lion-lids',0,origin,'lion');
   lid.add(lids(cub,0),origin,unit,'#ffffff');
   const reach=cub?-.041:0;
-  // The blended head at the mouth extends to X=1.44. Build the lips
-  // over that surface and keep the chin nested into the lower jaw.
-  b.ball([1.324+reach,1.723,0],[.181,.114,.19],cream);
-  b.ball([1.347+reach,1.789,0],[.145,.045,.174],dark);
+  lowerJaw(b,cub,variant);
+  facialFur(b,cub,variant);
   for(const s of [-1,1]){
     foldedEar(b,s,cub,grey);
-    gaze(b,eye,s,cub,grey);
+    gaze(b,eye,s,cub,grey,false,variant);
     b.ball([1.369+reach,1.873,s*.115],[.172,.118,.159],cream,[.064*s,0,.05]);
     b.path([[1.519+reach,1.851,0],[1.512+reach,1.803,s*.076],
       [1.484+reach,1.784,s*.153],[1.421+reach,1.801,s*.229],[1.357+reach,1.826,s*.256]],.011,dark);
-    b.path([[1.35,2.057,s*.155],[1.373,2.011,s*.173],[1.401,1.973,s*.207],
-      [1.374,1.931,s*.258]],.012,grey?'#514c4a':'#704329');
     whiskers(b,s,cub,grey);
     const brow=grey?'#bcb3aa':'#dfb778';
     for(let j=0;j<3;j++){
-      b.path([[1.207-j*.013,2.168,s*(.217+.021*j)],[1.184-.018*j,2.209,s*(.262+.027*j)],
-        [1.123-j*.009,2.228+.015*j,s*(.337+.035*j)]],.003,brow);
+      b.path([[1.229-j*.009,2.17,s*(.202+.018*j)],[1.204-.018*j,2.203,s*(.256+.024*j)],
+        [1.123-j*.009,2.228+.015*j,s*(.337+.035*j)]],.002,brow);
     }
   }
   const nose=new Relief(),leather=new THREE.Color(grey?'#423f40':'#4f3534');
@@ -210,7 +290,7 @@ export function lionHead(b,part,cub,variant){
   nose.rows(14,26,(t,u,a)=>{
     const width=.021+.114*Math.sin(t*2.107)**.743,d=.064*Math.sin(Math.PI*t)**.461;
     const y=1.899+.13*t-.015*Math.sin(a)**2;
-    nose.point(1.478+reach+d*Math.cos(a),y,width*Math.sin(a),leather,.64+.49*t+.086*Math.cos(4*a));
+    nose.point(1.478+reach+d*Math.cos(a),y,-width*Math.sin(a),leather,.64+.49*t+.086*Math.cos(4*a));
   });
   nose.stud(1.472+reach,2.008,0,.056,.024,.122,grey?'#554d49':'#644441',18,6);
   nose.finish(eye);
@@ -228,84 +308,6 @@ export function lionessEyes(b,part){
   lid.add(lids(false,0,true),origin,unit,'#ffffff');
   for(const s of [-1,1])gaze(b,eye,s,false,true,true);
   return eye;
-}
-
-// Anchor each lock to a vertex of the actual smooth mane. The tangent
-// runs back at the crown and down on either cheek. A rounded central
-// ridge catches light above the shaded overlap of the preceding layer.
-export function maneLocks(b,first,variant){
-  const {start,length}=b.spans[first],locks=new Relief(),grey=variant==='crowned';
-  const palette=(grey?['#4f4b49','#645e59','#7a726d','#90877e']:
-    ['#542d23','#723920','#8d4c2b','#a96534']).map(c=>new THREE.Color(c));
-  const count=globalThis.matchMedia?.('(pointer: coarse)').matches?456:632;
-  // Broad sweeps continue through the shaded roots between raised locks.
-  for(let j=3*start;j<3*(start+length);j+=3){
-    const x=b.positions[j],y=b.positions[j+1],z=b.positions[j+2];
-    const a=Math.atan2(z,y-1.82),wave=.089*Math.sin(26*a+7.3*x)+.034*Math.sin(54*a+18*x);
-    const light=.812+.16*Math.cos(13*a+3.8*x)+wave+.11*(y-1.62);
-    b.colors[j]*=light;b.colors[j+1]*=light;b.colors[j+2]*=light;
-  }
-  const root=new THREE.Vector3(),normal=root.clone(),tangent=root.clone(),bitangent=root.clone();
-  const d=root.clone(),p=root.clone();
-  let state=76341;
-  const rand=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
-  for(let i=0;i<count;i++){
-    const j=3*(start+Math.floor(length*rand()));
-    root.fromArray(b.positions,j);normal.fromArray(b.normals,j);
-    const {x,y,z}=root;
-    if(x>.705&&y>1.72&&Math.abs(z)<.323)continue;
-    if(y<1.26&&Math.abs(z)<.35)continue;
-    d.set((x-.48)*1.53,y-1.836,z);
-    if(normal.dot(d)<0)normal.negate();
-    if(normal.lengthSq()<.44)normal.copy(d).normalize();
-    const sweep=THREE.MathUtils.smoothstep(y,1.86,2.46);
-    tangent.set(-.319-.734*sweep,-1+.97*sweep,z*.397+.157*Math.sin(8*y));
-    tangent.addScaledVector(normal,-normal.dot(tangent));
-    if(tangent.lengthSq()<.01)continue;
-    tangent.normalize();bitangent.crossVectors(normal,tangent).normalize();
-    const len=.212+.173*rand(),width=.039+.051*rand(),curl=(rand()-.5)*.138;
-    const tone=palette[Math.floor(4*rand())],depth=.038+.034*rand();
-    const arc=(t,w,thickness)=>{
-      const drop=len*t*(1-.123*t),bend=curl*t*t;
-      const lift=-.032+.086*t+depth*Math.sin(Math.PI*t);
-      p.copy(root).addScaledVector(tangent,drop).addScaledVector(bitangent,w+bend)
-        .addScaledVector(normal,lift+thickness);
-      p.y-=.057*t*t*(1-sweep);
-    };
-    locks.rows(5,7,(t,u,angle)=>{
-      const f=Math.max(.016,(1-t)**.706*(.74+.73*Math.sin(Math.PI*t)));
-      const a=angle+.411*t;
-      arc(t,width*f*Math.cos(a),depth*f*.55*Math.sin(a));
-      locks.point(p.x,p.y,p.z,tone,.57+.272*t+.281*Math.sin(a)+.104*Math.cos(3*a));
-    });
-    if(i%3===1){
-      const path=[];
-      for(let k=0;k<6;k++){
-        const t=.106+.165*k,f=(1-t)**.706*(.74+.73*Math.sin(Math.PI*t));
-        arc(t,width*f*.126,depth*f*.525);
-        path.push([p.x,p.y,p.z,.0034*(1-t)+.0004]);
-      }
-      locks.branch(path,palette[3],6,4);
-    }
-  }
-  // A shorter second row grows beneath each cheek. These strands bridge
-  // the soft muzzle into the longer, darker ruff instead of covering the eyes.
-  for(const sign of [-1,1]){
-    for(let i=0;i<41;i++){
-      const a=i/40,x=1.132-.326*a+.036*rand(),y=2.294-.662*a+.03*rand();
-      const z=.42*Math.sqrt(Math.max(.091,1-((x-.91)/.43)**2-((y-1.99)/.43)**2));
-      const len=.146+.161*rand(),wide=.016+.017*rand(),turn=.086+.089*rand();
-      const shade=grey?['#695f5a','#937f70','#b2a498']:['#885132','#a86940','#c28b55'];
-      const tint=new THREE.Color(shade[i%3]);
-      locks.rows(5,5,(t,u,f)=>{
-        const h=wide*(1-t)**.734*(.73+.66*Math.sin(Math.PI*t));
-        const X=x-len*t+.052*Math.sin(Math.PI*t),Y=y+(.041-.283*a)*t-.099*t*t+h*Math.cos(f);
-        const Z=z+turn*t+.062*Math.sin(Math.PI*t)+h*Math.sin(f);
-        locks.point(X,Y,Z*sign,tint,.75+.206*Math.sin(f)+.142*Math.cos(t*3));
-      });
-    }
-  }
-  locks.finish(b);
 }
 
 // One continuous taper runs out from the haunch. All of the hairs grow
@@ -395,7 +397,8 @@ export function lionPaw(b,back,cub,grey) {
 }
 
 // A soft change of colour traces the haunch, ribs and paler belly.
-export function lionCoat(b,cub,grey) {
+export function lionCoat(b,cub,grey,variant) {
+  faceContour(b,cub,variant);
   const ivory=new THREE.Color(grey?'#bcb2ab':'#e8c48b'),tmp=new THREE.Color();
   for(let i=0;i<b.positions.length;i+=3){
     const x=b.positions[i],y=b.positions[i+1],z=Math.abs(b.positions[i+2]);
