@@ -23,7 +23,7 @@ const noise=turbulence();
 export function fireMaterial(tattoo=false,trails=false) {
   return new THREE.ShaderMaterial({
     name:tattoo?'tattoo-fire':'hearth-fire',vertexColors:tattoo,
-    defines:trails?{FIRE_TRAILS:1}:{},
+    defines:trails?{FIRE_TRAILS:1}:tattoo?{}:{LOG_FIRE:1},
     transparent:true,depthWrite:false,side:THREE.FrontSide,fog:true,
     uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uFlow:{value:noise},uTime:time},
     vertexShader:`
@@ -33,6 +33,9 @@ export function fireMaterial(tattoo=false,trails=false) {
       #endif
       varying vec3 vFire;
       varying float vHeat;
+      #ifdef LOG_FIRE
+        varying float vRim;
+      #endif
       varying vec3 vTint;
       #include <fog_pars_vertex>
       void main(){
@@ -70,6 +73,10 @@ export function fireMaterial(tattoo=false,trails=false) {
           at=instanceMatrix*at;
         #endif
         vec4 mvPosition=modelViewMatrix*at;
+        #ifdef LOG_FIRE
+          vec3 radial=normalize(normalMatrix*mat3(instanceMatrix)*normal);
+          vRim=abs(dot(radial,normalize(-mvPosition.xyz)));
+        #endif
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
@@ -78,6 +85,9 @@ export function fireMaterial(tattoo=false,trails=false) {
       uniform float uTime;
       varying vec3 vFire;
       varying float vHeat;
+      #ifdef LOG_FIRE
+        varying float vRim;
+      #endif
       varying vec3 vTint;
       #include <fog_pars_fragment>
       void main(){
@@ -93,6 +103,15 @@ export function fireMaterial(tattoo=false,trails=false) {
         float alpha=smoothstep(.01,.42,heat)*(1.0-smoothstep(.75,1.0,vHeat))*.86;
         #ifdef FIRE_TRAILS
           fire=mix(vec3(.51,.014,.004),fire,.37+.23*flow);
+        #endif
+        #ifdef LOG_FIRE
+          float fold=coarse-.62*fine+.29*warp.y;
+          float pierce=smoothstep(.01,.24,fold+.125-.29*vHeat);
+          float skin=smoothstep(.0,.73,vRim);
+          float heart=(1.0-smoothstep(.15,.62,vHeat))*pierce;
+          alpha*=mix(.23,1.,skin)*(.31+.61*pierce);
+          fire*=vec3(1.47,.629,.31)+vec3(1.43,.47,.21)*heart;
+          fire+=vec3(1.81,.318,.021)*(1.-skin);
         #endif
         gl_FragColor=vec4(fire*vTint,alpha);
         #include <tonemapping_fragment>

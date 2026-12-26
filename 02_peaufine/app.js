@@ -1,28 +1,29 @@
 import * as THREE from 'three';
-import { mossySoil, stoneGeometry, stoneMaterial, plantFerns } from './forest-floor.js?v=1';
+import { lightWoodland, underLeaves, sunbeams } from './woodland-light.js?v=1';
+import { mossySoil, stoneGeometry, stoneMaterial, plantFerns } from './forest-floor.js?v=2';
 import { basin, gardenPond } from './water-garden.js?v=1';
 import { frameArtwork, linkedWork, linkedSubject, rememberWork, updateArtworkView,
   indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=22';
-import { GroveVisibility, growTree, varyStands } from './groves.js?v=4';
-import { Meadow } from './meadow.js?v=5';
+import { GroveVisibility, growTree, varyStands } from './groves.js?v=5';
+import { Meadow } from './meadow.js?v=6';
 import { poolSites } from './pool-detail.js?v=3';
 import { ForestShade } from './forest-shade.js?v=2';
-import { plantWildflowers } from './wildflowers.js?v=2';
+import { plantWildflowers } from './wildflowers.js?v=3';
 import { treeKind, treeKinds, treeBranch, treeTrunk, trunkMaterials, leafWindow, leafShape } from './tree-varieties.js?v=3';
-import { shrubGeometry, shrubSurfaces } from './understory.js?v=2';
+import { shrubGeometry, shrubSurfaces } from './understory.js?v=3';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
-import { createCampfire } from './campfire.js?v=campfire-4';
+import { createCampfire } from './campfire.js?v=campfire-5';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
-import { animateMotif } from './motifs.js?v=organic-detail-135';
+import { animateMotif } from './motifs.js?v=organic-detail-136';
 import { animalRoamPose, animalMotionSeed, gatherNeighbours, beginAnimalVisit, animalVisitSeconds } from './animal-behaviors.js?v=animals-17';
-import { createArtworkStream } from './artwork-stream.js?v=32';
+import { createArtworkStream } from './artwork-stream.js?v=33';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#091b23');
-scene.fog = new THREE.FogExp2('#18312f', 0.0045);
+scene.fog = new THREE.FogExp2('#577270', .0128);
 const camera = new THREE.PerspectiveCamera(isTouch ? 100 : 67, innerWidth/innerHeight, 0.1, 760);
 camera.rotation.order = 'YXZ';
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
@@ -80,7 +81,8 @@ function biomeAt(x,z){let best=biomes[0],d=Infinity;for(const b of biomes){const
 
 // Load local, repeatable CC0 textures after the world appears. If an image is
 // unavailable, the existing material colours remain visible and usable.
-const landscapeLoader=new THREE.TextureLoader(),landscapeMaps=new Map();
+const landscapeLoader=new THREE.TextureLoader(),landscapeMaps=new Map(),foliageJobs=[];
+let foliageReady=false;
 function applyTexture(material,slot,file,repeat,isColor=false){
   const key=file+'|'+repeat.join(',')+'|'+isColor;
   let pending=landscapeMaps.get(key);
@@ -161,6 +163,7 @@ function makeGround(){
   applyTexture(skirtMaterial,'normalMap','ground-normal.jpg',[48,48]);
   mossySoil(groundMaterial);
   forestShade.bind(groundMaterial);
+  underLeaves(groundMaterial,'soil');
   forestShade.bind(skirtMaterial);
   scene.add(new THREE.Mesh(skirt,skirtMaterial));
 }
@@ -181,7 +184,7 @@ function foliageGeometry(u0,v0,u1,v1) {
 function leafClusterGeometry(kind,preferredCount) {
   const random = rng(8675309);
   const sources=[0,1].map(i=>foliageGeometry(...leafWindow(kind,i)));
-  const positions=[], normals=[], uvs=[], indices=[];
+  const positions=[], normals=[], uvs=[], indices=[], local=[];
   const transform=new THREE.Object3D();
   const leafCount=preferredCount ?? (isTouch?16:22);
   for(let i=0;i<leafCount;i++) {
@@ -215,6 +218,7 @@ function leafClusterGeometry(kind,preferredCount) {
     positions.push(...leaf.attributes.position.array);
     normals.push(...leaf.attributes.normal.array);
     uvs.push(...leaf.attributes.uv.array);
+    local.push(0,1,1,1,0,0,1,0);
     leaf.dispose();
   }
   for(const source of sources)source.dispose();
@@ -222,29 +226,52 @@ function leafClusterGeometry(kind,preferredCount) {
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setAttribute('leafLocal',new THREE.Float32BufferAttribute(local,2));
   geometry.setIndex(indices);
   geometry.computeBoundingSphere();
   return geometry;
 }
-function foliageMaterial(colorFile, alphaFile, color) {
-  const material = new THREE.MeshStandardMaterial({color, side:THREE.DoubleSide, roughness:1, alphaTest:.4});
-  material.visible = false;
-  const loader = new THREE.TextureLoader();
-  const root = new URL('../assets/textures/', import.meta.url);
-  let loaded = 0;
-  const done = () => { if (++loaded === 2) { material.visible=true; material.needsUpdate=true; } };
-  loader.load(new URL(colorFile,root).href, texture => { texture.colorSpace=THREE.SRGBColorSpace; material.map=texture; done(); });
-  loader.load(new URL(alphaFile,root).href, texture => { material.alphaMap=texture; done(); });
+function foliageMaterial(colorFile,alphaFile,color){
+  const material=new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:1,alphaTest:.4});
+  const root=new URL('../assets/textures/',import.meta.url);
+  // Keep a shaped canopy even on a slow or interrupted connection. The
+  // temporary outline uses local leaf coordinates, never a plain rectangle.
+  material.onBeforeCompile=shader=>{
+    if(material.alphaMap)return;
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nattribute vec2 leafLocal;\nvarying vec2 vLeaf;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvLeaf=leafLocal;');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nvarying vec2 vLeaf;')
+      .replace('#include <alphatest_fragment>',`
+        float blade=1.-abs(2.*vLeaf.y-1.);
+        float reach=pow(max(blade,0.),.61)*(.84+.11*sin(vLeaf.y*47.));
+        if(abs(2.*vLeaf.x-1.)>reach)discard;
+        diffuseColor.rgb*=vec3(.092,.21,.043)*(.41+.72*vLeaf.y);
+        #include <alphatest_fragment>`);
+  };
+  const cover=landscapeLoader.loadAsync(new URL(alphaFile,root).href);
+  const tint=landscapeLoader.loadAsync(new URL(colorFile,root).href);
+  // Change both slots in one step. This also avoids compiling a separate
+  // program for each intermediate combination of diffuse and alpha maps.
+  foliageJobs.push(Promise.all([cover,tint]).then(([alpha,map])=>{
+    map.colorSpace=THREE.SRGBColorSpace;
+    material.map=map;
+    material.alphaMap=alpha;
+    material.needsUpdate=true;
+  }).catch(()=>{}));
   return material;
 }
 // Partition by species instead of making a separate draw call for each tree.
 function plantBatches(trunks,limbs,clusters,wood,leaves,far=false){
-  const branch=new THREE.CylinderGeometry(.045,far?.15:.20,1,far?5:7);
+  const branch=limbs.length?new THREE.CylinderGeometry(.045,.20,1,7):null;
+  // The cut face inside the trunk is always hidden. Keep the outer tip.
+  branch?.setDrawRange(0,7*9);
   for(let kind=0;kind<treeKinds.length;kind++){
     const bySpecies=p=>p.kind===kind;
     const stems=trunks.filter(bySpecies),arms=limbs.filter(bySpecies),tufts=clusters.filter(bySpecies);
     if(stems.length)groveVisibility.register(placeInstanced(treeTrunk(kind,far,isTouch),(far?wood.limbs:wood.stems)[kind],stems.length,i=>stems[i]),far?28:16);
-    if(arms.length)groveVisibility.register(placeInstanced(branch,wood.limbs[kind],arms.length,i=>arms[i]),far?28:16);
+    if(arms.length)groveVisibility.register(placeInstanced(branch,wood.limbs[kind],arms.length,i=>arms[i]),17);
     if(!tufts.length)continue;
     const material=kind===2?leaves.needles:leaves.broad;
     const canopy=placeInstanced(leafClusterGeometry(kind,far?11:undefined),material,tufts.length,i=>tufts[i]);
@@ -351,25 +378,28 @@ function trees(){
     const top=kind===2?1.14:1.8;
     leafClusters.push({kind,x:p.x,y:p.y+p.sy*.97,z:p.z,sx:top*p.sx,sy:kind===2?2.25:1.5,sz:top*p.sz,rot:p.rot});
   }
+  for(const material of [...wood.limbs,...wood.stems])underLeaves(material,'bark',true);
   const leaves={
     broad:foliageMaterial('leaves.jpg','leaves-alpha.png',0xc6d9b8),
     needles:foliageMaterial('needles.jpg','needles-alpha.png',0xc3e1cd)
   };
+  for(const material of Object.values(leaves))underLeaves(material,'leaves',true);
+  horizonForest(wood,leaves,limbs);
   plantBatches(stands,limbs,leafClusters,wood,leaves);
-  horizonForest(wood,leaves);
   viewTrees=stands;
   lowLeaves=leafClusters.filter(p=>p.y-p.sy<7.4);
   forestShade.bake(stands);
   const pools=poolSites(works,positions,facesPositiveX);
   meadow=new Meadow(scene,isTouch,terrain,rng,pools);
   forestShade.bind(meadow.primary.mesh.material);
-  plantWildflowers({pools,biomes,rand,terrain,placeInstanced,visibility:groveVisibility,wind:meadow.time,shade:forestShade});
+  underLeaves(meadow.primary.mesh.material,'meadow');
+  plantWildflowers({pools,biomes,rand,terrain,placeInstanced,visibility:groveVisibility,wind:meadow.time,shade:forestShade,cluster:rng(57221),touch:isTouch});
 }
 let meadow;
 // A deep belt of full-height trees continues beyond the walkable map. Low and
 // middle foliage matters here: tall bare trunks alone leave a visible empty horizon.
-function horizonForest(wood,leaves){
-  const random=rng(880167), distantTrunks=[], distantLeaves=[], distantBranches=[];
+function horizonForest(wood,leaves,limbs){
+  const random=rng(880167), distantTrunks=[], distantLeaves=[];
   for(let row=0;row<4;row++){
     const half=105+row*19, count=54+row*8;
     for(let side=0;side<4;side++) for(let i=0;i<count;i++){
@@ -399,13 +429,13 @@ function horizonForest(wood,leaves){
         if(layer%2===1){
           const direction=new THREE.Vector3(Math.cos(angle)*(spread+1),1.4,Math.sin(angle)*(spread+1));
           const center=new THREE.Vector3(x,y+level-1,z).addScaledVector(direction,.5);
-          distantBranches.push({kind,x:center.x,y:center.y,z:center.z,sx:1,sy:direction.length(),sz:1,
+          limbs.push({kind,x:center.x,y:center.y,z:center.z,sx:.75,sy:direction.length(),sz:.75,
             quaternion:new THREE.Quaternion().setFromUnitVectors(UP,direction.normalize())});
         }
       }
     }
   }
-  plantBatches(distantTrunks,distantBranches,distantLeaves,wood,leaves,true);
+  plantBatches(distantTrunks,[],distantLeaves,wood,leaves,true);
 }
 // Quiet paths and clustered understory give the landscapes depth without individual draw calls.
 function landscapeDetails(){
@@ -432,21 +462,32 @@ function landscapeDetails(){
     if(rocks.length){
       const rock=stoneMaterial(rockColors[k]);
       forestShade.bind(rock,true);
+      underLeaves(rock,'bark',true);
       groveVisibility.register(placeInstanced(stoneGeometry(k),rock,rocks.length,i=>rocks[i]),12);
     }
     const foliage=shrubMaterial.clone();
     foliage.color.setHex(shrubColors[k]);
-    if(shrubs.length)groveVisibility.register(placeInstanced(shrubGeometry(rng(534+k),isTouch),foliage,shrubs.length,i=>shrubs[i]),10,Infinity,true);
+    underLeaves(foliage,'leaves',true);
+    if(shrubs.length){
+      const batch=placeInstanced(shrubGeometry(rng(534+k),isTouch),foliage,shrubs.length,i=>shrubs[i]);
+      const tint=new THREE.Color(),random=rng(786+k);
+      for(let j=0;j<shrubs.length;j++){
+        const light=.75+random()*.43,hue=random();
+        batch.setColorAt(j,tint.setRGB(light*(.64+.57*hue),light,light*(1.15-.5*hue)));
+      }
+      groveVisibility.register(batch,7,Infinity,true,shrubGeometry(rng(534+k),isTouch,true),isTouch?13:19);
+    }
   }
 }
 const atmosphere={
-  forest:{fog:0x18312f,sky:0x091b23,sun:0xffddab,hemi:0xc9e3d5,exposure:1.35},
-  garden:{fog:0x45544a,sky:0x233b3a,sun:0xffdfa7,hemi:0xf3e7c8,exposure:1.48},
-  night:{fog:0x282b45,sky:0x10172f,sun:0xb4bee7,hemi:0xaab6dc,exposure:1.12}
+  forest:{fog:0x577270,sky:0x091b23,sun:0xffddab,hemi:0xc9e3d5,exposure:1.35},
+  garden:{fog:0x89927c,sky:0x233b3a,sun:0xffdfa7,hemi:0xf3e7c8,exposure:1.48},
+  night:{fog:0x444c6a,sky:0x10172f,sun:0xb4bee7,hemi:0xaab6dc,exposure:1.12}
 };
 const atmosphereColors={fog:new THREE.Color(),sky:new THREE.Color(),sun:new THREE.Color(),hemi:new THREE.Color()};
 function updateAtmosphere(delta){
   const a=atmosphere[biomeAt(camX,camZ).id],blend=1-Math.exp(-delta*.6);
+  lightWoodland(meadow.time.value,a===atmosphere.night,delta);
   scene.fog.color.lerp(atmosphereColors.fog.set(a.fog),blend);
   scene.background.lerp(atmosphereColors.sky.set(a.sky),blend);
   sun.color.lerp(atmosphereColors.sun.set(a.sun),blend);
@@ -455,8 +496,9 @@ function updateAtmosphere(delta){
 }
 function landmarks(){
   const shore=gardenPond({scene,terrain,placeInstanced,shade:forestShade,wind:meadow.time,random:rng(4621)});
-  plantFerns({trees:viewTrees,shore,works:positions,wind:meadow.time,terrain,placeInstanced,
+  const ferns=plantFerns({trees:viewTrees,shore,works:positions,wind:meadow.time,terrain,placeInstanced,
     visibility:groveVisibility,shade:forestShade,touch:isTouch,random:rng(8521)});
+  underLeaves(ferns.material,'bark',true);
   // Moonglow under darker sector.
   const lamp=new THREE.PointLight(0x9887bd,70,55);lamp.position.set(-45,15,8);scene.add(lamp);
   const lamp2=new THREE.PointLight(0xd9af84,50,45);lamp2.position.set(45,9,8);scene.add(lamp2);
@@ -875,7 +917,7 @@ const albumDialog=$('#albumDialog');
 let lastDraw=-Infinity;
 function animate(now=0){
   requestAnimationFrame(animate);
-  if(document.hidden){clock.getDelta();return;}
+  if(document.hidden||!foliageReady){clock.getDelta();return;}
   const modal=!detailsPanel.hidden||!helpPanel.hidden||albumDialog.open;
   // The forest behind a photo or the introduction can update less often.
   // Resume the full display cadence as soon as navigation is active.
@@ -915,12 +957,14 @@ function animate(now=0){
     interactionLast=t;
   }
 }
+lightWoodland(0,false,0);
 createPositions();
 stream=createArtworkStream({scene,active:activeMotifs,works,positions,terrain,touch:isTouch,facesPositiveX,counter:$('#visibleCount')});
 addSky();
 makeGround();
 trees();
 landscapeDetails();
+sunbeams({terrain,placeInstanced,visibility:groveVisibility});
 landmarks();
 const updateCampfire=createCampfire(scene,terrain,applyTexture);
 makeFireflies();
@@ -934,4 +978,8 @@ if(linkedIndex>=0){
   $('#introCopy').textContent=(startPart?subjectName(work,startPart)+' · ':'')+work.title+' · '+work.year+' — Entrez dans la forêt pour découvrir cette œuvre et sa photo originale.';
 }
 visitMotif(startPoint,false,startPart);
+// Allow one short decode window before drawing the first frame. Links,
+// navigation and the album stay available while photographs are decoding.
+Promise.race([Promise.all(foliageJobs),new Promise(done=>setTimeout(done,460))])
+  .then(()=>{foliageReady=true;});
 animate();

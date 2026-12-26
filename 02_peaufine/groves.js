@@ -45,7 +45,8 @@ export function varyStands(trees,primaryCount,canPlant,terrain) {
   return result;
 }
 
-// Bucket static instances once. Each species keeps one draw per material.
+// Bucket static instances once. Fine and distant meshes share a single
+// set of instances. A cell goes to exactly one detail level per frame.
 // Compact the visible buckets only when the camera crosses a visibility edge.
 // Bounds include the actual transformed geometry, including leaning branches.
 export class GroveVisibility {
@@ -55,7 +56,7 @@ export class GroveVisibility {
     this.matrix=new THREE.Matrix4();
     this.lastView=new THREE.Matrix4();
   }
-  register(mesh,size=15,reach=Infinity,brush=false) {
+  register(mesh,size=15,reach=Infinity,brush=false,distant=null,split=18) {
     const {geometry,instanceMatrix,instanceColor}=mesh;
     if(!mesh.count)return;
     const bins=new Map(), matrix=new THREE.Matrix4(),box=new THREE.Box3();
@@ -90,7 +91,17 @@ export class GroveVisibility {
     instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if(instanceColor)instanceColor.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled=false;
-    this.groups.push({mesh,cells,transforms,colors,reach,brush});
+    let far=null;
+    if(distant){
+      far=new THREE.InstancedMesh(distant,mesh.material,mesh.count);
+      far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if(instanceColor)far.instanceColor=instanceColor.clone();
+      far.frustumCulled=false;
+      far.count=0;
+      far.visible=false;
+      mesh.parent.add(far);
+    }
+    this.groups.push({mesh,far,cells,transforms,colors,reach,brush,split});
   }
   // Only an explicit visit opens a line of sight. Cull entire clumps, not
   // fragments: leaves still have their own edges. Keep the source matrices
@@ -148,42 +159,50 @@ export class GroveVisibility {
     this.dirty=false;
     this.lastView.copy(this.matrix);
     this.view.setFromProjectionMatrix(this.matrix);
-    for(const {mesh,cells,transforms,colors,reach} of this.groups){
+    for(const {mesh,far,cells,transforms,colors,reach,split} of this.groups){
       let changed=false;
       for(const cell of cells){
-        let visible=this.view.intersectsBox(cell.bounds);
-        if(visible&&reach!==Infinity){
+        let visible=this.view.intersectsBox(cell.bounds)?1:0;
+        if(visible&&(far||reach!==Infinity)){
           const {x,z}=camera.position,{min,max}=cell.bounds;
           const dx=Math.max(0,min.x-x,x-max.x),dz=Math.max(0,min.z-z,z-max.z);
-          visible=dx*dx+dz*dz<reach*reach;
+          const distance2=dx*dx+dz*dz;
+          // A metre of hysteresis avoids oscillation at the transition.
+          if(distance2>=reach*reach)visible=0;
+          else if(far&&distance2>(cell.visible===2?split-1:split)**2)visible=2;
         }
         if(cell.visible!==visible){changed=true;cell.visible=visible;}
       }
       if(!changed)continue;
-      let cursor=0;
+      mesh.count=0;
+      if(far)far.count=0;
       for(const cell of cells){
         if(!cell.visible)continue;
+        const dest=cell.visible===2?far:mesh;
         let start=cell.offset;
         const end=cell.offset+cell.count;
         // Copy contiguous visible spans. A normal cell still takes one copy.
         for(let j=0;j<=(cell.excluded?.length||0);j++){
           const stop=cell.excluded?.[j]??end;
           if(stop>start){
-            mesh.instanceMatrix.array.set(transforms.subarray(start*16,stop*16),cursor*16);
-            if(colors)mesh.instanceColor.array.set(colors.subarray(start*3,stop*3),cursor*3);
-            cursor+=stop-start;
+            dest.instanceMatrix.array.set(transforms.subarray(start*16,stop*16),dest.count*16);
+            if(colors)dest.instanceColor.array.set(colors.subarray(start*3,stop*3),dest.count*3);
+            dest.count+=stop-start;
           }
           start=stop+1;
         }
       }
-      mesh.count=cursor;
-      mesh.visible=cursor>0;
-      if(!cursor)continue;
-      upload(mesh.instanceMatrix,cursor*16);
-      if(colors)upload(mesh.instanceColor,cursor*3);
+      publish(mesh);
+      if(far)publish(far);
     }
     return true;
   }
+}
+function publish(mesh){
+  mesh.visible=mesh.count>0;
+  if(!mesh.visible)return;
+  upload(mesh.instanceMatrix,mesh.count*16);
+  if(mesh.instanceColor)upload(mesh.instanceColor,mesh.count*3);
 }
 function upload(attribute,length) {
   attribute.clearUpdateRanges();

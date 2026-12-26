@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { underLeaves } from './woodland-light.js?v=1';
 import { skinFinish } from './skin-grain.js?v=1';
 import { tideFinish } from './tide-skin.js?v=2';
 import { flightTile, flightLayer, lightFlight } from './flight-finish.js?v=1';
@@ -438,7 +439,7 @@ export function textureMotif(code,pivot,piece) {
       const flight=flightLayer(code,m,projection,motion);
       const pigment=!flight?finishName:['hide','ridge','sail','dust'].includes(flight)?'powder':'down';
       const mat=finish(m,pigment,projection,mesh.geometry,tide,region,flight);
-      return petFinish(mat,mesh.geometry,motion,code);
+      return underLeaves(petFinish(mat,mesh.geometry,motion,code),'art');
     };
     mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
     if(name==='cashmere')dressCoat(mesh,code);
