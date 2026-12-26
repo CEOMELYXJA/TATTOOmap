@@ -98,6 +98,23 @@ export function tuneTufts(pivot,distance){
 }
 
 export function mapLocks(geometry,spans){
+  if(spans.some(s=>s.iris)){
+    const eye=new Float32Array(geometry.attributes.position.count*3);
+    for(const s of spans)if(s.iris)eye.set(s.iris,3*s.packedStart);
+    geometry.setAttribute('eyeDisc',new THREE.BufferAttribute(eye,3));
+  }
+  if(spans.some(s=>s.guard)){
+    const flow=new Uint16Array(geometry.attributes.position.count*3);
+    const order=new Uint8Array(geometry.attributes.position.count);
+    for(const {guard,packedStart} of spans){
+      if(!guard)continue;
+      for(let i=0;i<guard.uv.length;i++)flow[3*packedStart+i]=65535*guard.uv[i];
+      order.set(guard.rank,packedStart);
+    }
+    geometry.setAttribute('guardFlow',new THREE.BufferAttribute(flow,3,true));
+    stageLocks(geometry,order);
+    return;
+  }
   if(!spans.some(s=>s.locks))return;
   const coords=new Uint16Array(geometry.attributes.position.count*2);
   const ranks=new Uint8Array(geometry.attributes.position.count);

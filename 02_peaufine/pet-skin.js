@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Relief } from './woodland-relief.js?v=2';
-import { pi, hue, noise, smooth, lock, stroke, mapLocks } from './pet-relief.js?v=1';
+import { pi, hue, noise, smooth, lock, stroke, mapLocks } from './pet-relief.js?v=2';
 
 const plans={
   'wix-upload-2026-035':{w:.2226,tiger:true,ink:'#24232b',coat:'#817c7c',light:'#e4dfda',grey:true},

@@ -3,7 +3,7 @@ import { lightWoodland, underLeaves, sunbeams } from './woodland-light.js?v=1';
 import { mossySoil, stoneGeometry, stoneMaterial, plantFerns } from './forest-floor.js?v=2';
 import { basin, gardenPond } from './water-garden.js?v=1';
 import { frameArtwork, linkedWork, linkedSubject, rememberWork, updateArtworkView,
-  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=22';
+  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=23';
 import { GroveVisibility, growTree, varyStands } from './groves.js?v=5';
 import { Meadow } from './meadow.js?v=6';
 import { poolSites } from './pool-detail.js?v=3';
@@ -14,9 +14,9 @@ import { shrubGeometry, shrubSurfaces } from './understory.js?v=3';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-5';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
-import { animateMotif } from './motifs.js?v=organic-detail-136';
-import { animalRoamPose, animalMotionSeed, gatherNeighbours, beginAnimalVisit, animalVisitSeconds } from './animal-behaviors.js?v=animals-17';
-import { createArtworkStream } from './artwork-stream.js?v=33';
+import { animateMotif } from './motifs.js?v=organic-detail-137';
+import { animalRoamPose, animalMotionSeed, gatherNeighbours, beginAnimalVisit, animalVisitSeconds } from './animal-behaviors.js?v=animals-18';
+import { createArtworkStream } from './artwork-stream.js?v=34';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
