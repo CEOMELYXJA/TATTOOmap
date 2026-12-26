@@ -160,3 +160,12 @@ dialog#albumDialog #albumList a:hover{background:#3a3939}
 }
 @media(pointer:coarse){#detailSubjects button{min-height:44px}}
 @media(min-width:901px){.detail-text{overflow-y:auto;min-height:0;max-height:90dvh}}
+
+/* Native text selection and long-press menus interrupt two-finger play. */
+#mobileControls,#mobileControls *,#interaction[role="button"],#interaction[role="button"] *{
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-user-drag:none;
+}
+#joystick,#knob{touch-action:none;-webkit-tap-highlight-color:transparent}
