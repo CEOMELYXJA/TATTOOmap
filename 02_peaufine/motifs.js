@@ -60,9 +60,9 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=29';
+import { flowStreams, textureMotif } from './ink-textures.js?v=30';
 import { moveTides } from './tide-skin.js?v=2';
-import { fireMaterial } from './firelight.js?v=2';
+import { fireMaterial } from './firelight.js?v=3';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
 import { roundForm, softBox, roundedStem, stroke, packGeometry } from './art-geometry.js?v=3';
 

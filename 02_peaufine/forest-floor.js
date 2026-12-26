@@ -201,4 +201,5 @@ export function plantFerns({trees,shore,works,wind,terrain,placeInstanced,visibi
   shade.bind(material,true);
   const mesh=placeInstanced(fernGeometry(touch),material,ferns.length,i=>ferns[i]);
   visibility.register(mesh,8,32);
+  return mesh;
 }

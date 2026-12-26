@@ -49,7 +49,7 @@ export function shrubSurfaces(){
 
 // Broad, cupped leaves in overlapping sprays, with a shaded heart and bright
 // young shoots at the tips. One indexed shrub mesh is reused across a biome.
-export function shrubGeometry(random, compact) {
+export function shrubGeometry(random,compact,distant=false) {
   const positions=[],colors=[],indices=[],uvs=[];
   const leaf=(root,angle,rise,length,width,light)=>{
     const start=positions.length/3;
@@ -64,6 +64,14 @@ export function shrubGeometry(random, compact) {
       colors.push(light*shade*(.88+.20*t),light*shade,light*shade*(1.03-.28*t));
     }
     vertex(0,0,0,.48);
+    if(distant){
+      // Keep every leaf and its curved ridge. Collapse the two cross
+      // sections into one just beyond the foreground, preserving the tip.
+      vertex(.52,-1.04,0,.91);vertex(.52,0,.32,1.09);vertex(.52,1.04,0,.95);
+      vertex(1,0,0,1.24);
+      for(const i of [0,1,2,0,2,3,1,4,2,2,4,3])indices.push(start+i);
+      return;
+    }
     vertex(.39,-1,0,.84);vertex(.39,0,.34,1.04);vertex(.39,1,0,.88);
     vertex(.74,-.70,.07,.99);vertex(.74,0,.27,1.17);vertex(.74,.70,.07,1.02);
     vertex(1,0,0,1.24);

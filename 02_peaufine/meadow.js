@@ -98,7 +98,7 @@ function windMaterial(time){
 
 // Ten floats instead of a matrix and RGB per tuft. The integral part of
 // sizeAndTint.x indexes the palette and its fraction is the original width.
-const stride=10,subdivisions=6,span=182/8,side=span/subdivisions;
+const stride=10,subdivisions=7,span=182/8,side=span/subdivisions;
 const cellCount=subdivisions*subdivisions;
 function seedCells(touch,terrain,rng,pools){
   const bankRandom=rng(183059);
@@ -142,7 +142,7 @@ function seedCells(touch,terrain,rng,pools){
       const x=ox+(k%subdivisions)*side,z=oz+Math.floor(k/subdivisions)*side;
       const bounds=new THREE.Box3(new THREE.Vector3(x,Infinity,z),new THREE.Vector3(x+side,-Infinity,z+side));
       cells.push({x:x+side*.5,z:z+side*.5,bounds,records:new Float32Array(counts[k]*stride),count:0,
-        visible:false,primary:0,extra:0});
+        primary:0,extra:0});
     }
     for(let i=0;i<perTile;i++){
       const cell=cells[base+ids[i]],dst=cell.count++*stride,y=tile[i*stride+1];
@@ -166,7 +166,8 @@ function reach(rank,extra,touch){
   return 67+(.055-rank)*(89/.055);
 }
 
-// A subpixel blade still has a triangular base and its own wind-driven tip.
+// A distant blade retains the two long facets and its wind-driven tip.
+// The very thin back edge (19% of its width) is open at this distance.
 // Copy the original normals and pigment, including the individual blade ID,
 // so the bend and the lean remain in phase across a change of detail.
 function distantBlades(source){
@@ -181,7 +182,7 @@ function distantBlades(source){
     g.setAttribute(name,new THREE.Float32BufferAttribute(values,itemSize));
   }
   for(let i=0;i<g.attributes.position.count;i+=4){
-    faces.push(i,i+1,i+3,i+1,i+2,i+3,i+2,i,i+3);
+    faces.push(i,i+1,i+3,i+2,i,i+3);
   }
   g.setIndex(faces);g.instanceCount=0;
   return g;
@@ -235,12 +236,16 @@ class GrassLayer{
     const capacity=(touch?1:2)*(extra?16000:32000);
     this.near=new BladeStream(scene,detailed,material,capacity*.5);
     this.far=new BladeStream(scene,distantBlades(detailed),material,capacity*.5);
+    // Resolve opaque solids and high-detail blades first, so hidden
+    // background blades can fail the depth test before fragment shading.
+    this.near.mesh.renderOrder=1;
+    this.far.mesh.renderOrder=2;
     this.mesh=this.near.mesh;
   }
-  update(cells,x,z,focal){
-    let changed=this.focal!==focal||(this.x-x)**2+(this.z-z)**2>.64;
+  update(cells,x,z,focal,viewChanged){
+    let changed=viewChanged||this.focal!==focal||(this.x-x)**2+(this.z-z)**2>.64;
     for(const cell of cells){
-      let lo=0,hi=cell.visible?cell.count:0;
+      let lo=0,hi=cell.count;
       if(this.extra&&cell.distance>(this.touch?24:32))hi=0;
       while(lo<hi){
         const mid=(lo+hi)>>1;
@@ -251,7 +256,7 @@ class GrassLayer{
     }
     if(!changed)return;
     this.x=x;this.z=z;this.focal=focal;
-    const floor=this.touch?13:16;
+    const floor=this.touch?8:10;
     this.near.cursor=this.far.cursor=0;
     for(const cell of cells){
       const end=cell[this.key]*stride;
@@ -266,7 +271,7 @@ class GrassLayer{
         // A triangular blade spans 75% of its packed width. Blades of
         // different width switch individually, not a whole cell at once.
         const width=src[j+8]-Math.floor(src[j+8]);
-        const threshold=Math.max(floor,focal*width*.83);
+        const threshold=Math.max(floor,focal*width*.71);
         const stream=distance2>threshold*threshold?this.far:this.near;
         stream.append(src,j,limit);
       }
@@ -280,6 +285,7 @@ export class Meadow{
     this.time={value:0};
     const material=windMaterial(this.time);
     this.cells=seedCells(touch,terrain,rng,pools);
+    this.inside=[];
     this.primary=new GrassLayer(scene,material,false,touch);
     this.extra=new GrassLayer(scene,material,true,touch);
   }
@@ -287,14 +293,19 @@ export class Meadow{
     this.pixelHeight=pixelHeight;
     const focal=.5*pixelHeight*camera.projectionMatrix.elements[5];
     const {x,z}=camera.position;
+    const inside=this.inside;
+    let cursor=0,changed=false;
     for(const cell of this.cells){
-      cell.visible=frustum.intersectsBox(cell.bounds);
-      if(!cell.visible)continue;
+      if(!frustum.intersectsBox(cell.bounds))continue;
+      if(inside[cursor]!==cell)changed=true;
+      inside[cursor++]=cell;
       const dx=Math.max(0,Math.abs(x-cell.x)-side*.5);
       const dz=Math.max(0,Math.abs(z-cell.z)-side*.5);
       cell.distance=Math.floor(Math.sqrt(dx*dx+dz*dz));
     }
-    this.primary.update(this.cells,x,z,focal);
-    this.extra.update(this.cells,x,z,focal);
+    if(inside.length!==cursor)changed=true;
+    inside.length=cursor;
+    this.primary.update(inside,x,z,focal,changed);
+    this.extra.update(inside,x,z,focal,changed);
   }
 }
