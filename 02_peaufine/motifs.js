@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { cameoId, tigerMuse, rigMuse, gazeMuse } from './tiger-muse.js?v=1';
+import { blinkPet } from './pet-skin.js?v=1';
+import { mapLocks } from './pet-relief.js?v=1';
+import { portraitAnimal, buildPet, caninePrint, rigPet, posePet } from './pet-portraits.js?v=1';
 import { landscapeFrames, landscape } from './woodland-relief.js?v=2';
 import { mountainPath } from './mountain-path.js?v=1';
 import { timberTruck } from './timber-truck.js?v=1';
@@ -49,14 +53,14 @@ import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-28';
 import { mapArms } from './cephalopod.js?v=3';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-16';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-17';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=28';
+import { flowStreams, textureMotif } from './ink-textures.js?v=29';
 import { moveTides } from './tide-skin.js?v=2';
 import { fireMaterial } from './firelight.js?v=2';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -130,6 +134,7 @@ class Batch {
     if (!this.positions.length) return null;
     const geometry=packGeometry(this);
     mapSurface(geometry,this.spans);
+    mapLocks(geometry,this.spans);
     finWeights(geometry,this.spans);
     mapArms(geometry,this.spans);
     if(this.spans.some(span=>span.petal)){
@@ -503,7 +508,7 @@ const motorId='wix-upload-2024-021',voyageId='wix-upload-2024-003';
 const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
 const floralScenes=new Set([...botanicalStudies,...Object.keys(lineDesigns),...Object.keys(wristDesigns)]);
 const dioramas=new Set([lionessId,wireId,...sleeveDesigns,...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
-const handCarved=new Set(['sailboat','anubis','elk','reaper']);
+const handCarved=new Set(['sailboat','anubis','elk','reaper','paw']);
 const stationaryParts=new Set(['planked-hull','tarred-lines','medusa-glass','octopus-iris','inlaid-silver','silk-rims','obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
@@ -515,6 +520,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     parts.push({batch,motion,side,pos});
     return batch;
   }
+  const pet=portraitAnimal(workId,code),muse=workId===cameoId&&code==='face';
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
@@ -524,7 +530,10 @@ function makeTemplate(code,variant,identitySeed,workId) {
       lionessFace(body,part);
     }else lionessFlowers(body,part);
     root.scale.setScalar(1.412);root.position.y=.1;
-  }else if(workId===wireId){
+  }else if(muse)tigerMuse(body,part);
+  else if(pet)buildPet(body,part,workId);
+  else if(code==='paw')caninePrint(body);
+  else if(workId===wireId){
     if(code==='snake')serpent(body,workId);
     else if(code==='symbols')forearmWire(body);
     else climbingRose(body,part);
@@ -615,8 +624,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
   const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
-  if (!sceneWork&&!fineSigns.has(workId)&&!handCarved.has(code)&&!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
-  if(!sceneWork&&!fineSigns.has(workId)&&!swimmers.has(code)&&!handCarved.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect','butterfly','moth','dragon'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
+  if (!pet&&!muse&&!sceneWork&&!fineSigns.has(workId)&&!handCarved.has(code)&&!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
+  if(!pet&&!sceneWork&&!fineSigns.has(workId)&&!swimmers.has(code)&&!handCarved.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect','butterfly','moth','dragon'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
   const greyLion=code==='lion'&&variant==='crowned';
@@ -664,7 +673,9 @@ function makeTemplate(code,variant,identitySeed,workId) {
     if(motion==='loose-tape')rigFlex(mesh,ribbon);
     if(motion==='belt-ridges')rigBelt(mesh);
     if(motion==='upper-lid')rigLid(mesh);
-    if((code==='lion'||code==='cub')&&motion.startsWith('leg-'))rigPaw(mesh,motion==='leg-back');
+    if(motion==='muse-eyes')rigMuse(mesh,batch);
+    if(motion.startsWith('pet-'))rigPet(mesh,motion,workId);
+    if((pet||code==='lion'||code==='cub')&&motion.startsWith('leg-'))rigPaw(mesh,motion==='leg-back');
     if(motion==='lion-tail')rigFlex(mesh,sign=>tailBrush(sign,code==='cub',greyLion));
     if(motion==='lion-lids')rigLionLids(mesh,code==='cub',greyLion||code==='lioness',code==='lioness');
     if(motion==='trailing-robe')rigRobe(mesh);
@@ -672,7 +683,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     if(motion.startsWith('ape-'))rigApe(mesh,motion);
     mesh.position.set(...pos); mesh.userData={motion,side};
     // Lion details share the body's height during sit transitions.
-    if(motion.startsWith('lion-'))core.add(mesh);
+    if(motion.startsWith('lion-')||motion.startsWith('pet-'))core.add(mesh);
     else root.add(mesh);
   }
   // These portraits span two material batches in the same modelling space.
@@ -710,7 +721,20 @@ function makeTemplate(code,variant,identitySeed,workId) {
     root.scale.setScalar(1.011);
     return root;
   }
-  const box=new THREE.Box3().setFromObject(root);
+  // A morph's box contains the union of several mutually exclusive
+  // strides. Fit planted soles from the authored pose, before any morph,
+  // so the extreme swing of a wrist cannot raise the whole animal.
+  const grounded=pet||code==='lion'||code==='cub';
+  const box=new THREE.Box3();
+  if(grounded){
+    const partBox=new THREE.Box3();
+    root.updateMatrixWorld(true);
+    root.traverse(node=>{
+      if(!node.isMesh)return;
+      partBox.setFromBufferAttribute(node.geometry.attributes.position);
+      box.union(partBox.applyMatrix4(node.matrixWorld));
+    });
+  }else box.setFromObject(root);
   // Keep each existing swimming scale after lifting the water mesh out
   // of the animal, including the imported anglerfish's authored origin.
   if(swimmers.has(code)||code==='lotus'){
@@ -721,6 +745,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const size=box.getSize(new THREE.Vector3());
   const centre=box.getCenter(new THREE.Vector3());
   const scale=3.25/Math.max(size.x,size.y,size.z,.1);
+  if(grounded)root.userData.stanceHeight=size.y*scale;
   root.position.set(-centre.x*scale,-box.min.y*scale,-centre.z*scale);
   root.scale.setScalar(scale);
   return root;
@@ -800,7 +825,7 @@ const compositions = {
   'wix-upload-2025-035': {rope:[0,0,0,1]},
   'wix-upload-2024-029': {skull:[-.047,.388,.289,.307]},
   'wix-upload-2026-068': {paw:[-.96,0,.40,.29]},
-  'wix-upload-2026-070': {butterfly:[-.91,1.64,-.12,.34],rose:[1.23,0,.42,.46],face:[.65,1.36,-.31,.55]},
+  'wix-upload-2026-070': {butterfly:[-.91,1.64,-.12,.34],rose:[1.82,0,.34,.48],face:[1.343,.947,-1.576,.698]},
   [arrowsId]: {symbols:[0,0,0,1]},
   'wix-upload-2026-078': {flower:[-.70,.25,.25,.63]}
 };
@@ -813,7 +838,7 @@ function planFor(work){
     const variant=variantFor(code,work,seed);
     // Retain work-specific sculptures where the builder uses the artwork's
     // identity; otherwise reuse geometry for smoother navigation.
-    const individual=code==='butterfly'||fineSigns.has(work.id) || dioramas.has(work.id) || work.id===mooseId || code==='snake' || code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='rope' || code==='octopus' || code==='mechanism' || flora.has(code);
+    const individual=portraitAnimal(work.id,code)||code==='butterfly'||fineSigns.has(work.id) || dioramas.has(work.id) || work.id===mooseId || code==='snake' || code==='compass' || code==='face' || code==='skull' || code==='symbols' || code==='geometry' || code==='tribal' || code==='heart' || code==='hand' || code==='rope' || code==='octopus' || code==='mechanism' || flora.has(code);
     const identity=String(work.id || work.title)+':'+code+':'+i;
     const identitySeed=individual?hash(identity):0;
     const key=code+':'+variant+(individual?':'+identity:'');
@@ -894,10 +919,12 @@ export function createMotif(work){
     if(work.id==='wix-upload-2024-029'&&code==='skull')pivot.rotation.z=-.36;
     const hover=pivot.position.y;
     pivot.userData.animalCode=code;
+    if(piece.userData.stanceHeight)pivot.userData.planted=true;
     pivot.userData.animalBase={x:pivot.position.x,y:pivot.position.y,z:pivot.position.z};
     const backdrop=sceneWork||work.id===mooseId&&code==='forest';
     const yaw=framed||bouquet||backdrop?0:.2*(i%2?-1:1);
     pivot.rotation.y=yaw;
+    if(work.id===cameoId&&code==='face')pivot.rotation.z=-.129;
     const motion=code==='sailboat'?'moored':backdrop?'landscape':(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
     if(sleeveDesigns.has(work.id))animated.push({object:pivot,motion:'turn-cuff',phase:(seed%997)*.016,
       side:code==='geometry'?.356:.112});
@@ -917,6 +944,11 @@ export function createMotif(work){
   if(models[0]==='elk')group.userData.focusHeight=1.846;
   const framing=framed?new THREE.Box3().setFromObject(group):primaryBounds;
   group.userData.viewExtent=framing.getSize(new THREE.Vector3());
+  const height=group.children[0].children[0]?.userData.stanceHeight;
+  if(height){
+    group.userData.focusHeight=height*.552;
+    group.userData.viewExtent.y=height;
+  }
   alignFlight(group,work.id);
   group.userData.animatedParts=animated;
   return group;
@@ -924,6 +956,7 @@ export function createMotif(work){
 
 export function animateMotif(group,time,visitorPosition){
   animateAnimal(group,time,visitorPosition);
+  blinkPet(group.children[0],time);
   // Each component remains selectable in its own pivot. Their modelling
   // frames coincide, so one animal supplies the complete moving pose.
   const workId=group.userData.workId;
@@ -957,7 +990,7 @@ export function animateMotif(group,time,visitorPosition){
       continue;
     }
     if(obj.userData.locomotion){
-      if(p.motion==='breathe')obj.rotation.z=.008*Math.sin(t*1.85);
+      if(p.motion==='breathe'&&!obj.userData.planted)obj.rotation.z=.008*Math.sin(t*1.85);
       continue;
     }
     switch(p.motion){
@@ -995,6 +1028,7 @@ export function animateMotif(group,time,visitorPosition){
       case 'loose-tape': flex(obj,Math.sin(t*1.623)*.785+.215*Math.sin(2.41*t));break;
       case 'spool': case 'pulley': case 'clockwork': obj.rotation.z=time*p.side;break;
       case 'map-pointer': obj.rotation.z=1.361+.091*Math.sin(.95*t)+.023*Math.sin(2.043*t);break;
+      case 'muse-eyes': gazeMuse(obj,t);break;
       case 'upper-lid': blink(obj,t);break;
       case 'dial-hour': obj.rotation.z=.907-time*.003;break;
       case 'dial-minute': obj.rotation.z=-1.191-time*.036;break;
@@ -1011,10 +1045,11 @@ export function animateMotif(group,time,visitorPosition){
         const rest=motion?.rest ?? animalRest(p.code,time,p.restPhase);
         const run=motion?.run ?? animalRun(p.code,time,p.restPhase);
         const step=motion?.step ?? animalStep(time,p.restPhase,run);
+        const stride=(1-rest)*(1-(motion?.still||0));
         const swing=p.side*Math.cos(step);
-        const lift=Math.max(0,swing)*(.048+.073*run)*(1-rest),back=p.motion==='leg-back';
-        obj.rotation.z=(back?-.83:.77)*rest+p.side*Math.sin(step)*(.28+run*.17)*(1-rest);
-        if(p.code==='lion'||p.code==='cub')plantPaw(obj,back,p.baseY,lift);
+        const lift=Math.max(0,swing)*(.048+.073*run)*stride,back=p.motion==='leg-back';
+        obj.rotation.z=(back?-.83:.77)*rest+p.side*Math.sin(step)*(.28+run*.17)*stride;
+        if(portraitAnimal(workId,p.code)||p.code==='lion'||p.code==='cub')plantPaw(obj,back,p.baseY,lift);
         else obj.position.y=p.baseY-.29*rest+lift;
         break;
       }
@@ -1024,7 +1059,10 @@ export function animateMotif(group,time,visitorPosition){
       case 'animal-body': {
         let pivot=obj;
         while(pivot.parent&&pivot.parent!==group)pivot=pivot.parent;
-        obj.position.y=-.29*(pivot.userData.locomotion?.rest ?? animalRest(p.code,time,p.restPhase));
+        const motion=pivot.userData.locomotion,rest=motion?.rest??animalRest(p.code,time,p.restPhase);
+        obj.position.y=-.29*rest;
+        if(pivot.userData.planted)obj.position.y+=(motion?.bounce||0)+.009*Math.sin(t*1.85);
+        if(portraitAnimal(workId,p.code))posePet(obj,workId,t,rest);
         if(p.code==='lion'||p.code==='cub'){
           for(const child of obj.children){
             if(child.userData.motion==='lion-lids')blinkLion(child,t);
