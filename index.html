@@ -1,8 +1,25 @@
 <!doctype html>
 <html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#161619"><meta name="description" content="Les tatouages de Melisa Fortin prennent forme dans une forêt à explorer.">
-<title>TATTOOmap — Melisa Fortin</title>
+<meta name="theme-color" content="#161619"><meta name="description" content="Explorez la forêt en 3D, découvrez les tatouages de Melisa Fortin en mouvement et retrouvez la photo originale de chaque œuvre.">
+<title>MELISA FORTIN TATTOO MAP</title>
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_CA">
+<meta property="og:site_name" content="TATTOOmap">
+<meta property="og:url" content="https://ceomelyxja.github.io/TATTOOmap/">
+<meta property="og:title" content="MELISA FORTIN TATTOO MAP">
+<meta property="og:description" content="Explorez la forêt en 3D, découvrez les tatouages de Melisa Fortin en mouvement et retrouvez la photo originale de chaque œuvre.">
+<meta property="og:image" content="https://ceomelyxja.github.io/TATTOOmap/assets/melisa-fortin-tattoo-map-foret.jpg">
+<meta property="og:image:secure_url" content="https://ceomelyxja.github.io/TATTOOmap/assets/melisa-fortin-tattoo-map-foret.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Logo de Melisa Fortin au-dessus de la forêt de TATTOOmap, sous les aurores boréales.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MELISA FORTIN TATTOO MAP">
+<meta name="twitter:description" content="Explorez la forêt en 3D, découvrez les tatouages de Melisa Fortin en mouvement et retrouvez la photo originale de chaque œuvre.">
+<meta name="twitter:image" content="https://ceomelyxja.github.io/TATTOOmap/assets/melisa-fortin-tattoo-map-foret.jpg">
+<meta name="twitter:image:alt" content="Logo de Melisa Fortin au-dessus de la forêt de TATTOOmap, sous les aurores boréales.">
 <link rel="stylesheet" href="./02_peaufine/style.css?v=compact-world-map-4">
 <link rel="preload" as="image" crossorigin="anonymous" href="./assets/textures/leaves-alpha.png">
 <link rel="preload" as="image" crossorigin="anonymous" href="./assets/textures/leaves.jpg">
@@ -10,6 +27,20 @@
 <link rel="preload" as="image" crossorigin="anonymous" href="./assets/textures/needles.jpg">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.175.0/build/three.module.js"}}</script>
 <style>
+body:has(>#intro:not([hidden]))>:is(.topbar,.side-left,.side-right,#aim,.bottomline,#mobileControls){visibility:hidden}
+#intro{overflow:auto;padding:clamp(12px,4vh,46px) 0;place-items:safe center;backdrop-filter:blur(2.8px);background:radial-gradient(ellipse at 50% 46%,#0c1d1edb,#0911139e 68%,#060b0ece)}
+#intro .intro-panel{width:min(calc(100% - 32px),620px);max-width:none;margin:auto}
+.entry-logo{display:block;margin:0 auto 14px;width:clamp(90px,17vh,148px);height:auto;filter:brightness(0) invert(1);opacity:.97}
+#intro h2{font:400 clamp(30px,9.8vw,68px)/1.09 Georgia,'Times New Roman',serif;letter-spacing:.012em;margin:0 0 18px;color:#fcf6e8;text-shadow:0 2px 13px #06110ea8}
+#intro h2 span{display:block;font:600 clamp(13px,3vw,18px)/1.3 system-ui,sans-serif;letter-spacing:.29em;padding-left:.29em;margin-bottom:10px;color:#e5d7bf}
+#intro h2 i{color:#e6c48a}
+#intro #enter{min-width:min(300px,100%);max-width:100%}
+@media(max-height:575px){
+  #intro{padding:12px 0}.entry-logo{width:clamp(50px,15vh,82px);margin-bottom:5px}
+  #intro h2{font-size:clamp(27px,min(9.8vw,8.7vh),47px);margin-bottom:8px}#intro h2 span{font-size:12px;margin-bottom:4px}
+  #intro p{font-size:14px;line-height:1.4;margin-bottom:13px}#intro #enter{padding:13px 18px}
+  #intro .album-link{margin:5px auto 0}
+}
 .mark{display:flex;align-items:center;justify-content:center}
 #minimap{cursor:crosshair}
 .intro-panel .album-link{display:block;margin:14px auto 0;background:none;border:0;min-width:0;padding:8px;color:var(--ivory);font:13px system-ui;text-decoration:underline;text-underline-offset:3px;letter-spacing:normal}
@@ -40,8 +71,8 @@
 <div class="bottomline"><span>W A S D <i>SE DÉPLACER</i></span><span>SOURIS <i>REGARDER</i></span><span>MAJ <i>COURIR</i></span><span>E <i>EXAMINER</i></span><span>ÉCHAP <i>LIBÉRER</i></span><button id="catalogBtn" aria-controls="results">LISTE DES TATOUAGES</button></div>
 <div id="mobileControls" hidden><div id="joystick"><div id="knob"></div></div><div id="mobileActions"><button id="mobileLook">GLISSER POUR REGARDER</button><button id="mobileInspect">EXAMINER ✦</button></div></div>
 <div id="intro" class="intro"><div class="intro-panel">
-  <div class="intro-tag">MELISA FORTIN</div>
-  <h2>L’univers<br><i>des tatouages.</i></h2>
+  <img class="entry-logo" src="./assets/melisa-fortin-logo.png" alt="" width="774" height="752">
+  <h2><span>MELISA FORTIN</span> TATTOO <i>MAP</i></h2>
   <p id="introCopy">Explorez les tatouages des archives, interprétés en volume et en mouvement. Chaque création vous mène à sa photographie originale.</p>
   <button id="enter" disabled>ENTRER DANS LA FORÊT <span>↗</span></button>
   <button class="album-link" id="openAlbum">Parcourir les photos</button>
