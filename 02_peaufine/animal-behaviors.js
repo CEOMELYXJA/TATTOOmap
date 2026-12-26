@@ -79,12 +79,13 @@ function blossomFlight(x,z,seed,time,index,out){
 // rest of the wildlife still use scene time. Keep the accumulated delay so
 // the map, the streaming pass and a rebuilt animal share the same point.
 const encounters=new Map(),brake=.21,glide=.96;
-export const flightVisitSeconds=8;
+const portraitSubjects=new Set(['tiger','pug','cat','dog']);
+export const animalVisitSeconds=8;
 
 function routeTime(encounter,t){
   if(!encounter||t<encounter.start)return t;
   const dt=t-encounter.start,b=Math.min(dt/brake,1);
-  const resume=Math.max(0,dt-flightVisitSeconds),u=Math.min(resume/glide,1);
+  const resume=Math.max(0,dt-animalVisitSeconds),u=Math.min(resume/glide,1);
   return encounter.at+encounter.speed*brake*(b-integralEase(b))+
     glide*integralEase(u)+Math.max(0,resume-glide);
 }
@@ -92,12 +93,28 @@ function routeSpeed(encounter,t){
   if(!encounter||t<encounter.start)return 1;
   const dt=t-encounter.start;
   if(dt<brake)return encounter.speed*(1-ease(dt/brake));
-  return ease((dt-flightVisitSeconds)/glide);
+  return ease((dt-animalVisitSeconds)/glide);
 }
-export function beginFlightVisit(work,index,t){
-  if(!winged.has(work.models[index])||!Number.isFinite(t))return;
-  const previous=encounters.get(work.id);
-  encounters.set(work.id,{index,start:t,at:routeTime(previous,t),speed:routeSpeed(previous,t)});
+export function beginAnimalVisit(work,index,t){
+  const code=work.models[index];
+  if(!Number.isFinite(t)||(!winged.has(code)&&!portraitSubjects.has(code)))return;
+  // A tiger and a butterfly can belong to one photograph. Visiting either
+  // should leave the other's accumulated route time untouched.
+  if(!encounters.has(work.id))encounters.set(work.id,[]);
+  const subjects=encounters.get(work.id),previous=subjects[index];
+  subjects[index]={start:t,at:routeTime(previous,t),speed:routeSpeed(previous,t)};
+}
+function portraitSpeed(pose,rate,encounter,now,workId){
+  if(!encounter||rate===1)return pose;
+  pose.vx*=rate;pose.vz*=rate;pose.speed*=rate;
+  // Settle the feet before resting. Most animals retain their current
+  // stance. The drowsy tabby sits and closes its eyes during a visit.
+  const dt=now-encounter.start;
+  if(workId==='wix-upload-2025-023'){
+    const nap=ease((dt-.178)/1.071)*(1-ease((dt-6.86)/1.12));
+    pose.rest=Math.max(pose.rest,nap);
+  }
+  return pose;
 }
 function wingSpeed(pose,ratio){
   if(ratio<1){
@@ -112,9 +129,8 @@ export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   if(workId==='wix-upload-2026-040'||workId==='wix-upload-2024-032')return null;
   if(!roaming.has(code))return null;
   const now=Number.isFinite(time)?Math.max(0,time):0,phase=index*1.7+(Number(seed)||0);
-  const encounter=winged.has(code)?encounters.get(workId):null;
-  const watching=encounter?.index===index;
-  const t=watching?routeTime(encounter,now):now,rate=watching?routeSpeed(encounter,now):1;
+  const encounter=encounters.get(workId)?.[index];
+  const t=encounter?routeTime(encounter,now):now,rate=encounter?routeSpeed(encounter,now):1;
   if(index>0&&winged.has(code)&&floralFlights.has(workId)){
     return wingSpeed(blossomFlight(homeX,homeZ,seed,t,index,out),rate);
   }
@@ -132,15 +148,17 @@ export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   if(index===0&&hearth.has(workId)){
     // Four rest cycles bring the companions back around the fire. Their
     // loops keep a clear central radius and leave the whole forest walkable.
-    const rate=2*Math.PI/(isResting?92:152);
-    const a=rate*travel,wave=.5-.5*Math.cos(a);
+    const cycle=2*Math.PI/(isResting?92:152);
+    const a=cycle*travel,wave=.5-.5*Math.cos(a);
     const reach=58+12*varied(seed,0,8);
     const r=8+reach*wave*wave;
     const dr=reach*wave*Math.sin(a);
     const angle=Math.atan2(homeZ,homeX)+a+.43*Math.sin(a)+.12*(Math.sin(2*a+seed)-Math.sin(seed));
     const da=1+.43*Math.cos(a)+.24*Math.cos(2*a+seed);
-    const c=Math.cos(angle),s=Math.sin(angle),k=rate*(1-rest);
-    return position(out,c*r,s*r,(dr*c-r*s*da)*k,(dr*s+r*c*da)*k,rest);
+    const c=Math.cos(angle),s=Math.sin(angle),k=cycle*(1-rest);
+    const pose=position(out,c*r,s*r,(dr*c-r*s*da)*k,(dr*s+r*c*da)*k,rest);
+    if(winged.has(code))return rate<1?wingSpeed(pose,rate):pose;
+    return portraitSpeed(pose,rate,encounter,now,workId);
   }
   // Start companions on different sides of the same clearing. Keep this
   // offset inside the trajectory so streaming, the map and visits agree.
@@ -157,6 +175,7 @@ export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   const tx=ax+travel*rateX,tz=az+travel*rateZ;
   const vx=roamLimit*Math.cos(tx)*rateX*(1-rest),vz=roamLimit*Math.cos(tz)*rateZ*(1-rest);
   const pose=position(out,roamLimit*Math.sin(tx),roamLimit*Math.sin(tz),vx,vz,rest);
+  if(rate<1&&portraitSubjects.has(code))return portraitSpeed(pose,rate,encounter,now,workId);
   return rate<1?wingSpeed(pose,rate):pose;
 }
 
@@ -218,7 +237,11 @@ export function animateAnimal(group,time,visitorPosition){
       state=pivot.userData.locomotion={x:pose.x,z:pose.z,time:t,step:seed,travelled:0,socialX:0,socialZ:0};
     }
     const elapsed=t-state.time,dt=Math.min(.15,elapsed);
-    if(land.has(code)||crawling.has(code))social(state,pose,visitorPosition,dt,seed,t);
+    const visit=encounters.get(group.userData.workId)?.[i];
+    const viewing=visit&&portraitSubjects.has(code);
+    const speedScale=viewing?routeSpeed(visit,t):1;
+    state.still=viewing?ease((t-visit.start)/.458)*(1-speedScale):0;
+    if(land.has(code)||crawling.has(code))social(state,pose,visitorPosition,dt*speedScale,seed,t);
     const worldX=pose.x+state.socialX,worldZ=pose.z+state.socialZ;
     const dx=worldX-group.position.x,dz=worldZ-group.position.z;
     const vx=elapsed?worldX-state.x:pose.vx,vz=elapsed?worldZ-state.z:pose.vz;
@@ -237,7 +260,10 @@ export function animateAnimal(group,time,visitorPosition){
     const proximity=visitorPosition?Math.max(0,1-Math.hypot(worldX-visitorPosition.x,worldZ-visitorPosition.z)/6):0;
     const float=winged.has(code)?(.12+proximity*.16)*Math.sin((t+seed+i)*1.4):aquatic?.04*Math.sin(t*1.13+seed):0;
     state.lift=float;
-    pivot.position.y=base.y+ground+float+hop*(1-state.rest)*Math.max(0,Math.sin(state.step))**2;
+    const bounce=hop*(1-state.rest)*(1-state.still)*Math.max(0,Math.sin(state.step))**2;
+    const planted=pivot.userData.planted;
+    state.bounce=planted?bounce:0;
+    pivot.position.y=base.y+ground+float+(planted?0:bounce);
     const isCocotte=group.userData.detailedCocotte?.pivot===pivot;
     const isYorkshire=group.userData.yorkshireMotion?.pivot===pivot;
     const isEagle=code==='raptor' && Boolean(group.userData.detailedEagle);
@@ -256,12 +282,17 @@ export function animateAnimal(group,time,visitorPosition){
       }
     }
     if(state.direction===undefined)state.direction=angle+pivot.rotation.y-offset;
-    const visit=pollinator&&encounters.get(group.userData.workId);
-    if(pollinator&&state.speed<=.035&&(!visit||t>=visit.start+flightVisitSeconds)){
+    if(pollinator&&state.speed<=.035&&(!visit||t>=visit.start+animalVisitSeconds)){
       const faceFlower=angle-offset-state.direction;
       state.direction+=Math.atan2(Math.sin(faceFlower),Math.cos(faceFlower))*(1-Math.exp(-dt*1.5));
     }
     state.heading=state.direction-angle+offset;
-    pivot.rotation.y=state.heading+pose.rest*(.065+.10*proximity)*Math.sin(.75*t+seed);
+    const heading=state.heading+pose.rest*(.065+.10*proximity)*Math.sin(.75*t+seed);
+    if(planted&&group.userData.terrain){
+      const yaw=angle+heading,u=Math.cos(yaw)*.61,v=Math.sin(yaw)*.61,groundAt=group.userData.terrain;
+      const rise=(groundAt(worldX+u,worldZ-v)-groundAt(worldX-u,worldZ+v))/1.22;
+      const bank=(groundAt(worldX+v,worldZ+u)-groundAt(worldX-v,worldZ-u))/1.22;
+      pivot.rotation.set(-bank,heading,rise,'YXZ');
+    }else pivot.rotation.y=heading;
   }
 }

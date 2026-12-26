@@ -4,6 +4,8 @@ import { tideFinish } from './tide-skin.js?v=2';
 import { flightTile, flightLayer, lightFlight } from './flight-finish.js?v=1';
 import { keratinFinish } from './keratin.js?v=1';
 import { dressFlight } from './avian-skin.js?v=1';
+import { dressPet } from './pet-skin.js?v=1';
+import { petFinish } from './pet-finish.js?v=1';
 import { fitFace } from './animal-face.js?v=1';
 import { animalFinish, dressCoat } from './animal-light.js?v=1';
 
@@ -435,7 +437,8 @@ export function textureMotif(code,pivot,piece) {
     const decorate=m=>{
       const flight=flightLayer(code,m,projection,motion);
       const pigment=!flight?finishName:['hide','ridge','sail','dust'].includes(flight)?'powder':'down';
-      return finish(m,pigment,projection,mesh.geometry,tide,region,flight);
+      const mat=finish(m,pigment,projection,mesh.geometry,tide,region,flight);
+      return petFinish(mat,mesh.geometry,motion,code);
     };
     mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
     if(name==='cashmere')dressCoat(mesh,code);
@@ -444,6 +447,7 @@ export function textureMotif(code,pivot,piece) {
   const onAdd=({child})=>{
     // Three reuses the event while the skinned coverts are attached.
     dressFlight(child,code);
+    dressPet(child,pivot,code,pivot.parent?.userData.workId);
     apply(child);
   };
   pivot.addEventListener('childadded',onAdd);

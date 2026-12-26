@@ -22,10 +22,44 @@ function mark(tex,x,z,rx,rz,strength,angle=0){
   }
 }
 
+// Head and torso shadows are broad. The feet need narrower occlusion in
+// the grass. Reuse the existing contact mask, including on mobile.
+const feet=new WeakMap();
+const point=new THREE.Vector3();
+const paws=new Set(['dog','pug','cat','tiger','lion','cub']);
+function shadePaws(tex,pivot,center,density){
+  const piece=pivot.children[0];
+  if(!piece)return;
+  if(!feet.has(piece)){
+    const anchors=[];
+    piece.traverse(node=>{
+      if(node.isBone&&/^(?:Front|Hind)_Paw_[LR]$/.test(node.name))anchors.push(node);
+      else if(/^leg-(front|back)$/.test(node.userData.motion))anchors.push(node);
+    });
+    feet.set(piece,anchors);
+  }
+  const width=tex.image.width,half=width*.5;
+  const small=pivot.userData.animalCode==='cat';
+  for(const foot of feet.get(piece)){
+    if(foot.isBone)foot.getWorldPosition(point);
+    else{
+      // Bend at the same point as the wrist morph. A fixed local point
+      // at the toe would swing through the ground as the elbow turns.
+      const back=foot.userData.motion==='leg-back';
+      const x=back?-.09:-.01,y=back?-.80:-.83,a=foot.rotation.z;
+      const dx=.146-x,dy=-1.063-y;
+      point.set(x+dx*Math.cos(a)+dy*Math.sin(a),y-dx*Math.sin(a)+dy*Math.cos(a),0);
+      foot.localToWorld(point);
+    }
+    const px=(point.x-center.x)*density+half,pz=(point.z-center.y)*density+half;
+    mark(tex,px,pz,(small?.252:.349)*density,(small?.226:.292)*density,.882);
+  }
+}
+
 export class ForestShade{
   constructor(){
     this.canopy=mask(512,'canopy-shade');
-    this.contacts=mask(160,'artwork-contact');
+    this.contacts=mask(256,'artwork-contact');
     this.center=new THREE.Vector2();
     this.next=-1;
   }
@@ -57,8 +91,8 @@ export class ForestShade{
     const {x,z}=camera.position;
     if(t<this.next&&Math.abs(x-this.center.x)<1.5&&Math.abs(z-this.center.y)<1.5)return;
     this.next=t+.055;
-    this.center.set(Math.round(x*5)/5,Math.round(z*5)/5);
-    const tex=this.contacts;
+    const tex=this.contacts,half=tex.image.width/2,density=half/16;
+    this.center.set(Math.round(x*density)/density,Math.round(z*density)/density);
     tex.image.data.fill(0);
     for(const group of active.values()){
       const yaw=group.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
@@ -67,15 +101,18 @@ export class ForestShade{
         const dx=group.position.x+c*p.x+s*p.z-this.center.x;
         const dz=group.position.z-s*p.x+c*p.z-this.center.y;
         if(Math.abs(dx)>18||Math.abs(dz)>18)continue;
-        const px=80+dx*5,pz=80+dz*5;
+        const px=half+dx*density,pz=half+dz*density;
         const moving=pivot.userData.locomotion;
         const height=pivot.userData.animalBase?.y||0;
         const animal=moving&&height<.3;
-        const size=pivot.scale.x*(animal?1.46:1.24);
+        const size=pivot.scale.x*(animal?1.46:1.24)*density/5;
         const yawLocal=yaw+pivot.rotation.y;
         const opacity=height>.32?.24:.52;
-        mark(tex,px-.8,pz+1.1,7.3*size,5.7*size,opacity,yawLocal);
+        mark(tex,px-.16*density,pz+.22*density,7.3*size,5.7*size,opacity,yawLocal);
         if(height<.3)mark(tex,px,pz,(animal?5.8:3.8)*size,3*size,.59,yawLocal);
+        if(animal&&paws.has(pivot.userData.animalCode)&&dx*dx+dz*dz<169){
+          shadePaws(tex,pivot,this.center,density);
+        }
       }
     }
     tex.needsUpdate=true;
