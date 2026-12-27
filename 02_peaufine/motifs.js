@@ -54,7 +54,7 @@ import { buildSculpture } from './sculptures.js?v=organic-35';
 import { portraitFrames } from './portrait-relief.js?v=1';
 import { build2024 } from './motifs-2024.js?v=organic-28';
 import { mapArms } from './cephalopod.js?v=3';
-import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-18';
+import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-19';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
   elbowWebs, floweringSpray, sixPetals

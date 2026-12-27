@@ -141,10 +141,10 @@ function pridePath(homeX,homeZ,travel,seed,rest,cub,out){
   if(cub){
     const curl=speed*(r*r+2*dr*dr-r*ddr)/(length*length);
     const skip=.773*travel+seed,sway=.641*travel;
-    const lead=.201+.397*Math.sin(skip),side=1.842+.175*Math.sin(sway);
+    const lead=.201+.397*Math.sin(skip),side=2.025+.106*Math.sin(sway);
     x+=tx*lead-tz*side;z+=tz*lead+tx*side;
     along+=.397*.773*Math.cos(skip)-side*curl;
-    across=.175*.641*Math.cos(sway)+lead*curl;
+    across=.106*.641*Math.cos(sway)+lead*curl;
   }
   const vx=tx*along-tz*across,vz=tz*along+tx*across;
   out.course=Math.atan2(-vz,vx);
@@ -196,7 +196,10 @@ export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
     winged.has(code)?.036:(swimming.has(code)||drifting.has(code))?.012:.040;
   const ax=Math.asin(Math.max(-.999,Math.min(.999,homeX/roamLimit)));
   const az=Math.asin(Math.max(-.999,Math.min(.999,homeZ/roamLimit)));
-  const rateX=slow*(.75+.5*varied(seed,index,1)),rateZ=slow*(.65+.5*varied(seed,index,2));
+  // Distribute arrivals at the edges across all four quadrants instead
+  // of sending the whole forest towards the same corner at once.
+  const rateX=slow*(.75+.5*varied(seed,index,1))*(varied(seed,index,9)<.5?-1:1);
+  const rateZ=slow*(.65+.5*varied(seed,index,2))*(varied(seed,index,10)<.5?-1:1);
   const tx=ax+travel*rateX,tz=az+travel*rateZ;
   const vx=roamLimit*Math.cos(tx)*rateX*(1-rest),vz=roamLimit*Math.cos(tz)*rateZ*(1-rest);
   const pose=position(out,roamLimit*Math.sin(tx),roamLimit*Math.sin(tz),vx,vz,rest);
@@ -204,47 +207,9 @@ export function animalRoamPose(code,homeX,homeZ,index,seed,time,workId,out={}){
   return rate<1?wingSpeed(pose,rate):pose;
 }
 
-// Only compare ground animals. Read one snapshot for every participant, so
-// a different loading order cannot make two neighbours chase each other.
-const neighbours=[];
-export function gatherNeighbours(groups){
-  neighbours.length=0;
-  for(const group of groups)for(const pivot of group.children){
-    const {animalCode:code,locomotion:state}=pivot.userData;
-    if(!state||(!land.has(code)&&!crawling.has(code)))continue;
-    state.lastX=state.x;state.lastZ=state.z;
-    neighbours.push(state);
-  }
-}
-
-function social(state,pose,visitor,dt,seed,t){
-  if(!dt||pose.rest>=1)return;
-  let x=0,z=0,closest=36;
-  for(const other of neighbours){
-    if(other===state||state.family&&other.family)continue;
-    const vx=other.lastX-pose.x,vz=other.lastZ-pose.z,d=vx*vx+vz*vz;
-    if(d>=closest||d<.0001)continue;
-    closest=d;
-    const distance=Math.sqrt(d);
-    // Approach gently from the side, separating at close range.
-    const reach=distance<2.5?-.50*(2.5-distance):.48*Math.sin(Math.PI*(distance-2.5)/3.5);
-    const drift=.23*Math.sin(t*.62+seed)*(1-distance/6);
-    x=(vx*reach-vz*drift)/distance;
-    z=(vz*reach+vx*drift)/distance;
-  }
-  if(visitor){
-    const dx=pose.x-visitor.x,dz=pose.z-visitor.z;
-    const d=Math.sqrt(dx*dx+dz*dz);
-    if(d>0&&d<3.5){
-      const giveWay=.52*ease(1-d/3.5)/Math.max(.44,d);
-      x+=dx*giveWay;z+=dz*giveWay;
-    }
-  }
-  const smooth=1-Math.exp(-dt*2.25*(1-pose.rest));
-  state.socialX+=(x-state.socialX)*smooth;
-  state.socialZ+=(z-state.socialZ)*smooth;
-}
-
+// The world supplies one contact-tested position to each rig, whether
+// it was already visible or just returned to the scene. Isolated model
+// previews can still use their own analytical route.
 const sample={};
 export function animateAnimal(group,time,visitorPosition){
   const t=Number.isFinite(time)?time:0,seed=Number(group.userData.motionSeed)||0;
@@ -255,11 +220,12 @@ export function animateAnimal(group,time,visitorPosition){
     const pollinator=i>0&&winged.has(code)&&floralFlights.has(group.userData.workId);
     const homeX=group.position.x+(pollinator?c*base.x+s*base.z:0);
     const homeZ=group.position.z+(pollinator?c*base.z-s*base.x:0);
-    const pose=animalRoamPose(code,homeX,homeZ,i,seed,t,group.userData.workId,sample);
+    const pose=group.userData.movers?group.userData.movers[i]:
+      animalRoamPose(code,homeX,homeZ,i,seed,t,group.userData.workId,sample);
     if(!pose)continue;
     let state=pivot.userData.locomotion;
     if(!state||t<state.time){
-      state=pivot.userData.locomotion={x:pose.x,z:pose.z,time:t,step:seed,travelled:0,socialX:0,socialZ:0};
+      state=pivot.userData.locomotion={x:pose.x,z:pose.z,time:t,step:seed,travelled:0};
     }
     const elapsed=t-state.time,dt=Math.min(.15,elapsed);
     const family=group.userData.workId===prideId;
@@ -267,15 +233,8 @@ export function animateAnimal(group,time,visitorPosition){
     const viewing=visit&&portraitSubjects.has(code);
     const speedScale=viewing?routeSpeed(visit,t):1;
     state.still=viewing?ease((t-visit.start)/.458)*(1-speedScale):0;
-    if(family){
-      state.family=true;
-      if(state.direction===undefined)state.direction=pose.course;
-      if(i===1){
-        const parent=group.children[0].userData.locomotion;
-        state.socialX=parent.socialX;state.socialZ=parent.socialZ;
-      }else social(state,pose,visitorPosition,dt*speedScale,seed,t);
-    }else if(land.has(code)||crawling.has(code))social(state,pose,visitorPosition,dt*speedScale,seed,t);
-    const worldX=pose.x+state.socialX,worldZ=pose.z+state.socialZ;
+    if(family&&state.direction===undefined)state.direction=pose.course;
+    const worldX=pose.x,worldZ=pose.z;
     const dx=worldX-group.position.x,dz=worldZ-group.position.z;
     const vx=elapsed?worldX-state.x:pose.vx,vz=elapsed?worldZ-state.z:pose.vz;
     const distance=elapsed?Math.sqrt(vx*vx+vz*vz):0;
@@ -305,7 +264,8 @@ export function animateAnimal(group,time,visitorPosition){
     const offset=isCocotte||isYorkshire||isHummingbird?Math.PI:isEagle?-Math.PI/2:forwardZ?Math.PI/2:0;
     // Store the travel angle separately from the asset's local forward axis.
     // The first pose uses the tangent, and rest retains the last real heading.
-    if(state.speed>.035){
+    if(family&&group.userData.movers)state.direction=pose.course;
+    else if(state.speed>.035){
       const desired=Math.atan2(-vz,vx);
       if(state.direction===undefined||elapsed>.6)state.direction=desired;
       else if(dt>0){

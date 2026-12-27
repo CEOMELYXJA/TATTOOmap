@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-137';
-import { animalMotionSeed, animalRoamPose } from './animal-behaviors.js?v=animals-18';
+import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-138';
+import { animalMotionSeed, animalRoamPose } from './animal-behaviors.js?v=animals-19';
 import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=gait-1';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=gait-1';
 import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=gait-1';
@@ -103,6 +103,7 @@ export function createArtworkStream({scene,active,works,positions,terrain,touch,
       group.rotation.y=facesPositiveX.has(work.models[0])?Math.PI-point.angle:-Math.PI/2-point.angle;
       installDetails(group,work);
     }
+    group.userData.movers=point.movers;
     scene.add(group);
     active.set(i,group);
     count();
@@ -114,10 +115,10 @@ export function createArtworkStream({scene,active,works,positions,terrain,touch,
       const work=works[p.index],group=active.get(p.index);
       let dx=p.x-x,dz=p.z-z,best=dx*dx+dz*dz;
       for(let i=0;i<work.models.length;i++){
-        if(!animalRoamPose(work.models[i],p.x,p.z,i,p.seed,time,work.id,pose))continue;
-        const current=group?.children[i]?.userData.locomotion;
-        const ax=current?.x??pose.x,az=current?.z??pose.z;
-        if(i===0){p.mapX=ax;p.mapZ=az;}
+        const current=p.movers?p.movers[i]:animalRoamPose(work.models[i],p.x,p.z,i,p.seed,time,work.id,pose);
+        if(!current)continue;
+        const ax=current.x,az=current.z;
+        if(i===(p.leader??0)){p.mapX=ax;p.mapZ=az;}
         const d=(ax-x)**2+(az-z)**2;
         if(d<best){best=d;dx=ax-x;dz=az-z;}
       }

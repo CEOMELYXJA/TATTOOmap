@@ -14,9 +14,10 @@ import { shrubGeometry, shrubSurfaces } from './understory.js?v=3';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-5';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
-import { animateMotif } from './motifs.js?v=organic-detail-137';
-import { animalRoamPose, animalMotionSeed, gatherNeighbours, beginAnimalVisit, animalVisitSeconds } from './animal-behaviors.js?v=animals-18';
-import { createArtworkStream } from './artwork-stream.js?v=34';
+import { animateMotif } from './motifs.js?v=organic-detail-138';
+import { beginAnimalVisit, animalVisitSeconds } from './animal-behaviors.js?v=animals-19';
+import { createPassages } from './passages.js?v=1';
+import { createArtworkStream } from './artwork-stream.js?v=35';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
@@ -51,6 +52,7 @@ const biomes = [
 const works = worldWorks;
 const matchWorks=indexWorks(works);
 let positions=[], forestExclusions=[],viewTrees=[],lowLeaves=[];
+const solidRocks=[];
 let yaw=0, pitch=0, locked=false, active=false;
 let keys={};
 let camX=0,camZ=8, bob=0, mobileF=0,mobileR=0;
@@ -450,7 +452,9 @@ function landscapeDetails(){
       if (biomeAt(x,z)!==b || Math.abs(x)>90 || Math.abs(z)>85) continue;
       if (positions.some(p => Math.hypot(x-p.x,z-p.z) < 5 || Math.hypot(x-p.entryX,z-p.entryZ) < 4)) continue;
       const q=.35+rand()*1.15;
-      rocks.push({x,y:terrain(x,z)+q*.20,z,sx:q*(1+rand()),sy:q*.5,sz:q,rot:rand()*6.28});
+      const stone={x,y:terrain(x,z)+q*.20,z,sx:q*(1+rand()),sy:q*.5,sz:q,rot:rand()*6.28};
+      rocks.push(stone);
+      solidRocks.push(stone);
     }
     for(let i=0;i<245;i++){
       const a=rand()*Math.PI*2,r=12+Math.sqrt(rand())*48;
@@ -639,12 +643,19 @@ function artworkAt(ndc) {
 function getNearest() {
   // An animal (or a flower behind a moving wing) can cross the sight as
   // the visitor arrives. Keep the chosen photo until they look or step away.
-  if(recentVisit&&simulationTime<recentVisit.until&&
+  if(recentVisit&&
      Math.hypot(camX-recentVisit.camX,camZ-recentVisit.camZ)<.063&&
      Math.abs(yaw-recentVisit.yaw)+Math.abs(pitch-recentVisit.pitch)<.035){
-    pointedPart=recentVisit.part;
-    pointedArt=works[recentVisit.point.index];
-    return pointedArt;
+    const {point,part}=recentVisit;
+    const focus=point.movers[part]||point.movers[point.leader];
+    // The reticle can fall in the gap between two subjects. Keep the
+    // selection as long as the chosen group is still right in front.
+    if(simulationTime<recentVisit.until||!focus||
+       Math.hypot(focus.x-point.x,focus.z-point.z)<1.65){
+      pointedPart=part;
+      pointedArt=works[point.index];
+      return pointedArt;
+    }
   }
   const hit=artworkAt(aim.set(0,0));
   if(hit) return hit;
@@ -702,16 +713,17 @@ function visitMotif(point,share=true,part=0) {
   const biome = biomes.find(b => b.id === point.biome);
   const angle = Math.atan2(point.z - biome.z, point.x - biome.x);
   const approach = point.campfire ? 1 : -1;
-  const work=works[point.index], seed=animalMotionSeed(work.id || work.title);
+  const work=works[point.index];
   if(share)rememberWork(work,part);
-  const pose=animalRoamPose(work.models[part],point.x,point.z,part,seed,prefersReducedMotion.matches?0:simulationTime,work.id);
+  const pose=point.movers[part]||point.movers[point.leader];
   camX = (pose?.x ?? point.x) + Math.cos(angle) * 6.5 * approach;
   camZ = (pose?.z ?? point.z) + Math.sin(angle) * 6.5 * approach;
   refreshMotifs(point.index);
   const group = activeMotifs.get(point.index);
   if(group)animateMotif(group,prefersReducedMotion.matches?0:simulationTime,camera.position);
   const {target,x,z,clearance}=frameArtwork(camera,group,point,work,viewTrees,positions,part,lowLeaves);
-  camX=x;camZ=z;
+  const arrival=passages.arrive(x,z,target);
+  camX=arrival.x;camZ=arrival.z;
   if(active&&!prefersReducedMotion.matches)beginAnimalVisit(work,part,simulationTime);
   const distance = Math.max(.1,Math.hypot(camX-target.x,camZ-target.z));
   yaw = Math.atan2(camX - target.x, camZ - target.z);
@@ -856,7 +868,7 @@ function setupEvents(){
     }
     if (!active || !$('#details').hidden || !$('#help').hidden || e.target instanceof HTMLInputElement) return;
     keys[e.code]=true;
-    if(e.code==='KeyE'&&active&&$('#details').hidden&&$('#help').hidden)inspect(getNearest());
+    if(e.code==='KeyE'&&active&&$('#details').hidden&&$('#help').hidden)inspect(interactionArt||getNearest());
   });
   document.addEventListener('keyup',e=>{keys[e.code]=false});
   addEventListener('blur',stopMovement);
@@ -867,7 +879,7 @@ function setupEvents(){
   $('#helpBtn').onclick=()=>{stopMovement();document.exitPointerLock?.();$('#help').hidden=false};
   $('#helpDim').onclick=$('#closeHelp').onclick=$('#helpOkay').onclick=hideHelp;
   $('#closeDetails').onclick=$('#closeDim').onclick=hideDetails;
-  $('#mobileInspect').onclick=()=>inspect(getNearest());
+  $('#mobileInspect').onclick=()=>inspect(interactionArt||getNearest());
   addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.3:1.75))});
   setupMap();
   if(isTouch)resetTouch=setupTouch();
@@ -940,7 +952,6 @@ function setupTouch(){
 }
 function animateDecor(t){
   meadow.time.value=prefersReducedMotion.matches ? 0 : t;
-  gatherNeighbours(activeMotifs.values());
   for (const group of activeMotifs.values()) {
     const animationTime=meadow.time.value;
     animateMotif(group, animationTime, camera.position);
@@ -967,8 +978,13 @@ function animate(now=0){
   simulationTime+=Math.min(elapsed,.12);
   const t=simulationTime;
   let f=0,r=0;if(active&&!modal&&document.activeElement!==searchField){f=(keys.KeyW||keys.KeyZ||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mobileF;r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.KeyQ||keys.ArrowLeft?1:0)+mobileR}
-  velocity.set(r,0,-f);if(velocity.lengthSq()){velocity.clampLength(0,1).applyAxisAngle(UP,yaw).multiplyScalar((keys.ShiftLeft||keys.ShiftRight?12.4:6.2)*delta);camX=THREE.MathUtils.clamp(camX+velocity.x,-90,90);camZ=THREE.MathUtils.clamp(camZ+velocity.z,-90,90);bob+=Math.hypot(velocity.x,velocity.z)*1.77}else{bob+=delta*3}
-  camera.position.set(camX,terrain(camX,camZ)+1.85+(velocity.lengthSq()?.034*Math.sin(bob):0),camZ);camera.rotation.set(pitch,yaw,0,'YXZ');
+  velocity.set(r,0,-f);
+  if(velocity.lengthSq())velocity.clampLength(0,1).applyAxisAngle(UP,yaw).multiplyScalar((keys.ShiftLeft||keys.ShiftRight?12.4:6.2)*delta);
+  const observer=passages.step(prefersReducedMotion.matches?0:t,velocity.x,velocity.z,delta);
+  const travelled=Math.hypot(observer.x-camX,observer.z-camZ);
+  camX=observer.x;camZ=observer.z;
+  bob+=travelled>.00001?travelled*1.77:delta*3;
+  camera.position.set(camX,terrain(camX,camZ)+1.85+(travelled>.00001?.034*Math.sin(bob):0),camZ);camera.rotation.set(pitch,yaw,0,'YXZ');
   skyGroup.position.copy(camera.position);updateAtmosphere(delta);
   updateSkyEffects(prefersReducedMotion.matches ? 0 : t);
   updateCampfire(prefersReducedMotion.matches ? 0 : t);
@@ -1003,6 +1019,7 @@ addSky();
 makeGround();
 trees();
 landscapeDetails();
+const passages=createPassages({works,positions,trees:viewTrees,treeKinds,rocks:solidRocks,facesPositiveX});
 sunbeams({terrain,placeInstanced,visibility:groveVisibility});
 landmarks();
 const updateCampfire=createCampfire(scene,terrain,applyTexture);
