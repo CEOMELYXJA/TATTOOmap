@@ -14,10 +14,10 @@ import { shrubGeometry, shrubSurfaces } from './understory.js?v=3';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-5';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
-import { animateMotif } from './motifs.js?v=organic-detail-139';
+import { animateMotif } from './motifs.js?v=organic-detail-140';
 import { beginAnimalVisit, animalVisitSeconds } from './animal-behaviors.js?v=animals-19';
-import { createPassages } from './passages.js?v=2';
-import { createArtworkStream } from './artwork-stream.js?v=36';
+import { createPassages } from './passages.js?v=3';
+import { createArtworkStream } from './artwork-stream.js?v=37';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');

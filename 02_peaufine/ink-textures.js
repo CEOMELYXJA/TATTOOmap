@@ -24,7 +24,7 @@ assign('veins','rose flower blossom palm sunflower lotus forest');
 assign('nacre','seahorse fish betta swordfish anglerfish dragon snake turtle jellyfish');
 assign('ivory','reaper');
 assign('suture','skull');
-assign('chased','compass mechanism scales helmet vehicle plane cassette');
+assign('chased','compass mechanism scales helmet vehicle plane cassette hourglass');
 assign('suede','hand face lips eye greenfigure octopus frog');
 assign('silk','insect butterfly moth heart');
 assign('chitin','scorpion');
@@ -52,7 +52,7 @@ const accentsByPart={
   'eye-frame':'chased','inlaid-lines':'patina','upper-lid':'suede',
   'map-card':'parchment','globe-paper':'parchment','map-lines':'stipple','dial-paper':'parchment',
   'map-pointer':'patina','bezel':'patina',
-  'temple-inlay':'chased','watch-case':'chased','tooth-bone':'suture','dial-hour':'chased','dial-minute':'chased',
+  'rose-setting':'argent','temple-inlay':'chased','watch-case':'chased','tooth-bone':'suture','dial-hour':'chased','dial-minute':'chased',
   'mask-inlay':'chased','striped-cloth':'twill','jackal-eyes':'silk',
   'sleeve-blossoms':'veins',
   'trailing-robe':'damask','mourning-cloth':'damask','bone-grip':'suture','crescent-blade':'watered',
@@ -205,6 +205,19 @@ const patterns={
   },
   cashmere:(u,v,n)=>.72*n(u+.032*n(u,v,6,3),v,56,6)+.28*n(u,v,31,4),
   barbs:(u,v,n)=>.55*n(u,v-.23*Math.abs(Math.sin(3*Math.PI*u)),7,51)+.30*n(u,v,32,17),
+  // Pinched folds form narrow secondary veins. The ribs meet at the same
+  // height on opposite edges, including the normal and roughness channels.
+  crepe:(u,v,n)=>{
+    const bow=.028*Math.sin(tauInk*v)+.017*n(u,v,6,3);
+    const arc=12*(u+bow)+.251*Math.sin(tauInk*(u*3+v));
+    const rib=Math.abs(Math.sin(Math.PI*arc));
+    const lattice=.47+.53*n(u,v,5,6);
+    const bevel=Math.sin(tauInk*arc);
+    const seams=Math.sin(tauInk*(7*v+.431*arc/12-.431*u)+.48*n(u,v,5,5));
+    const pores=Math.max(0,n(u,v,52,41))**2;
+    return (.391*Math.exp(-rib*rib*8)+.114*bevel-.101)*lattice
+      +.091*seams+.129*n(u,v,25,9)+.388*pores-.019;
+  },
   veins:(u,v,n)=>{
     const rib=Math.abs(Math.sin(Math.PI*4*u+.28*Math.sin(v*6.283185)));
     const arc=Math.cos(2*Math.PI*(v*15-rib*.64)+n(u,v,6,9));
@@ -285,7 +298,8 @@ const impressions={
   hammered:[1.31,.73,.53],watered:[1.61,.35,.62],
   turned:[1.84,.49,.41],rubber:[1.56,.58,.50],
   twill:[1.82,.59,.36],patina:[1.49,.46,.66],
-  suture:[.781,.527,.682],damask:[1.197,.641,.334]
+  suture:[.781,.527,.682],damask:[1.197,.641,.334],
+  crepe:[1.837,.463,.713]
 };
 const embossed=new WeakMap();
 function pressGrain(base,pattern,recipe){
@@ -359,6 +373,14 @@ function finish(base,name,projection,geometry,tide,region,flight) {
   if(name==='patina'){mat.metalness=.49;mat.roughness=.38;}
   if(name==='suture'){
     mat.roughness=.714;mat.metalness=.017;mat.clearcoat=.043;
+  }
+  if(name==='crepe'){
+    mat.metalness=.006;mat.roughness=.642;
+    if(mat.isMeshPhysicalMaterial){
+      mat.sheen=.58;mat.sheenColor.setHex(0xb89495);mat.sheenRoughness=.674;
+      mat.clearcoat=.036;
+    }
+    if(geometry.attributes.normal)mat.flatShading=false;
   }
   if(name==='damask'){
     mat.sheen=.693;mat.sheenRoughness=.636;mat.roughness=.782;mat.clearcoat=.014;
@@ -458,8 +480,10 @@ function finish(base,name,projection,geometry,tide,region,flight) {
 
 // Replacements arrive asynchronously at the pivot, or underneath the retained
 // pond for aquatic works. Listen only on those two roots, never the landscape.
+const satinRoses=new Set(['wix-upload-2026-062','wix-upload-2025-037',
+  'wix-upload-2026-078','wix-upload-2024-005']);
 export function textureMotif(code,pivot,piece) {
-  const name=accents.get(code)||'stipple';
+  const name=code==='rose'&&satinRoses.has(pivot.parent?.userData.workId)?'crepe':accents.get(code)||'stipple';
   const apply=root=>root.traverse(mesh=>{
     if(mesh.userData.hasCoat)return;
     if(!mesh.isMesh)return;

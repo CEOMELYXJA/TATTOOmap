@@ -44,6 +44,83 @@ export function fitSunflower(template){
   return mount;
 }
 
+// The dark rose lacks authored normals. Soften UV seams without welding
+// across a folded petal or changing a single texture coordinate.
+function smoothScan(g){
+  if(g.attributes.normal)return;
+  g.computeVertexNormals();
+  const {position:p,normal:n}=g.attributes;
+  const at=new Map(),a=new THREE.Vector3(),b=new THREE.Vector3();
+  for(let i=0;i<p.count;i++){
+    const key=Math.round(p.getX(i)*32767)*4294967296+
+      Math.round(p.getY(i)*32767)*65536+Math.round(p.getZ(i)*32767);
+    const j=at.get(key);
+    if(j===undefined){at.set(key,i);continue;}
+    a.fromBufferAttribute(n,i);b.fromBufferAttribute(n,j);
+    if(a.dot(b)<.59)continue;
+    a.add(b).normalize();
+    n.setXYZ(i,a.x,a.y,a.z);n.setXYZ(j,a.x,a.y,a.z);
+  }
+  n.needsUpdate=true;
+}
+
+// Retain each scan's map, normal and occlusion channels. Work in linear
+// colour in the existing material shader to avoid a second full-size RGBA
+// canvas, a main-thread readback and a synchronous loop over the photograph.
+function printMaterial(base,spec) {
+  // The pale scan is authored unlit. Restore its surface shading as well
+  // as its normals before adding the same edge lighting as the other scans.
+  const m=base.isMeshBasicMaterial?new THREE.MeshStandardMaterial({
+    color:base.color,map:base.map,alphaMap:base.alphaMap,alphaTest:base.alphaTest,
+    transparent:base.transparent,opacity:base.opacity,side:base.side,
+    vertexColors:base.vertexColors,depthWrite:base.depthWrite
+  }):base.clone();
+  const previous=base.onBeforeCompile;
+  const mode=spec.code==='sunflower'?'gold':spec.monochrome?'black':'red';
+  const key=base.customProgramCacheKey();
+  m.userData.flowerPrint=mode;
+  m.flatShading=false;
+  if(spec.code==='rose')m.roughness=.649;
+  m.customProgramCacheKey=()=>key+'-botanical-'+mode;
+  m.onBeforeCompile=function(shader,renderer){
+    previous.call(this,shader,renderer);
+    // Keep variations in the scanned pigment even in the deepest folds.
+    const tint=mode==='gold'?
+      'diffuseColor.rgb=inkLuma*vec3(.911,.571,.237);':mode==='black'?
+      'diffuseColor.rgb=vec3(.94,.952,1.)*(.011+inkLuma*(.102+.416*smoothstep(.321,.96,inkLuma)));':
+      `float roseRed=smoothstep(.018,.35,diffuseColor.r-diffuseColor.g);
+       float blush=smoothstep(.105,.761,inkLuma)*roseRed;
+       diffuseColor.rgb*=mix(vec3(1.174,1.199,.932),vec3(.918,1.18,1.087),roseRed);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(inkLuma*.87),.183*(1.-roseRed));
+       diffuseColor.rgb+=vec3(.12,.086,.057)*blush;`;
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float inkLuma=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+        ${tint}`)
+      .replace('#include <opaque_fragment>',`
+        float fold=1.-abs(dot(normal,normalize(vViewPosition)));
+        outgoingLight+=diffuseColor.rgb*(.069+.26*fold*fold);
+        #include <opaque_fragment>`);
+  };
+  return m;
+}
+
+function fitRose(scene,spec){
+  const tilt=new THREE.Group(),mount=new THREE.Group();
+  // The artwork faces +Z. Compensate for the direction of each scan.
+  tilt.rotation.set(spec.monochrome?-.074:.088,spec.monochrome?-.102:-.56,
+    spec.monochrome?-.115:.024,'YXZ');
+  tilt.add(scene);
+  const bounds=new THREE.Box3().setFromObject(tilt,true);
+  const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  if(!Number.isFinite(size.y)||size.y<=0)throw new Error('Empty rose model');
+  const factor=spec.monochrome?3.21/Math.max(size.x,size.y,size.z):3.228/size.y;
+  mount.scale.setScalar(factor);
+  mount.position.set(-center.x*factor,.013-bounds.min.y*factor,-center.z*factor);
+  mount.add(tilt);
+  return mount;
+}
+
 const templates=new Map();
 function roseTemplate(spec) {
   if (!templates.has(spec.file)) {
@@ -53,32 +130,19 @@ function roseTemplate(spec) {
     ]).then(async ([{GLTFLoader},{MeshoptDecoder}])=>{
       const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
       const {scene}=await loader.loadAsync(new URL('../assets/models/'+spec.file,import.meta.url).href);
-      if(spec.monochrome) scene.traverse(object=>{
+      scene.traverse(object=>{
         if(!object.isMesh||!object.material)return;
-        if(object.geometry.attributes.color){
-          object.geometry=object.geometry.clone();const colors=object.geometry.attributes.color;
-          for(let i=0;i<colors.count;i++){const gray=.2126*colors.getX(i)+.7152*colors.getY(i)+.0722*colors.getZ(i);colors.setXYZ(i,gray,gray,gray);}colors.needsUpdate=true;
-        }
-        const adapt=material=>{
-          const m=material.clone();
-          if(m.map&&m.map.image){
-            const source=m.map,image=source.image,canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
-            const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0);const pixels=context.getImageData(0,0,canvas.width,canvas.height);
-            for(let i=0;i<pixels.data.length;i+=4){const g=Math.round(.2126*pixels.data[i]+.7152*pixels.data[i+1]+.0722*pixels.data[i+2]);pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=g;}context.putImageData(pixels,0,0);
-            const map=new THREE.CanvasTexture(canvas);map.colorSpace=source.colorSpace;map.flipY=source.flipY;map.wrapS=source.wrapS;map.wrapT=source.wrapT;map.repeat.copy(source.repeat);map.offset.copy(source.offset);map.needsUpdate=true;m.map=map;
-          }
-          const g=.2126*m.color.r+.7152*m.color.g+.0722*m.color.b;m.color.setRGB(g,g,g);
-          if(spec.code==='sunflower')m.color.multiply(new THREE.Color('#ffce78'));
-          return m;
-        };
-        object.material=Array.isArray(object.material)?object.material.map(adapt):adapt(object.material);
+        smoothScan(object.geometry);
+        const print=base=>printMaterial(base,spec);
+        object.material=Array.isArray(object.material)?object.material.map(print):print(object.material);
       });
+      if(spec.code==='rose')return fitRose(scene,spec);
       const bounds=new THREE.Box3().setFromObject(scene), size=bounds.getSize(new THREE.Vector3()), center=bounds.getCenter(new THREE.Vector3());
       if(bounds.isEmpty() || !Number.isFinite(size.y) || size.y<=0) throw new Error('Empty rose model');
       const scale=2.6/size.y;
       scene.scale.setScalar(scale);scene.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
       const template=new THREE.Group();template.add(scene);
-      return spec.code==='sunflower'?fitSunflower(template):template;
+      return fitSunflower(template);
     }).catch(error=>{console.warn('Detailed flower unavailable; retaining current sculpture.',error);templates.delete(spec.file);return null;});
     templates.set(spec.file,pending);
   }
@@ -100,7 +164,17 @@ export function installDetailedRose(group,work) {
       original.add(rose);
       return;
     }
-    group.userData.animatedParts=group.userData.animatedParts.filter(part=>part.object.parent!==original);
-    pivot.remove(original);pivot.add(rose);
+    const slot=original.children.find(o=>o.userData.roseSlot);
+    if(slot){
+      // The three ink diamonds, their beads and calyx are separate from
+      // the red flower. Keep them in the same frame across the GLB swap.
+      original.updateMatrix();
+      rose.applyMatrix4(original.matrix.clone().invert());
+      original.remove(slot);
+      original.add(rose);
+    }else{
+      group.userData.animatedParts=group.userData.animatedParts.filter(part=>part.object.parent!==original);
+      pivot.remove(original);pivot.add(rose);
+    }
   });
 }

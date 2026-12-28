@@ -95,18 +95,75 @@ function loopHeart(b,x,y,size){
   b.path(p,.009,wire);
 }
 
+// All settings stay in the blossom's own frame, including the three drops
+// that must remain visible when the red scan replaces the hand-built petals.
+function diamond(b,x,y,z,w,h,slant=0){
+  const corner=(u,v,d=0)=>[x+u*w+slant*h*v,y+v*h,z+d];
+  const outline=[corner(0,1),corner(1,0),corner(0,-1),corner(-1,0)];
+  for(let j=0;j<4;j++){
+    const p=outline[j],q=outline[(j+1)%4];
+    b.rod(p,q,.014,.014,'#8a6f60');
+    const m=corner(0,0,-.008);
+    b.rod(p,[p[0]*.36+q[0]*.57+m[0]*.07,p[1]*.36+q[1]*.57+m[1]*.07,z+.013],.009,.004,j%2?'#cfbba6':'#f0d6b1');
+  }
+}
+function pendant(b,x,y,z,dir,h,side=0){
+  diamond(b,x,y,z,h*.59,h,.125*side);
+  for(let j=0;j<3;j++){
+    const dx=(1.53+j*.697)*h;
+    bead(b,x+side*.131*dx,y+dir*dx,z-.008*j,.018-.0021*j,j%2?wire:'#b99270');
+  }
+}
+export function roseSetting(b){
+  pendant(b,-.481,1.729,.456,1,.107,-1);
+  pendant(b,-.433,.559,.37,1,.098,-1);
+  pendant(b,.473,.461,.348,1,.09,1);
+  b.path([[-.239,.367,.236],[-.27,.431,.242],[-.312,.423,.247],[-.285,.384,.243],
+    [-.239,.367,.236],[-.209,.397,.235],[-.186,.432,.238],[-.218,.44,.241],[-.239,.367,.236]],.014,'#a68068');
+}
+
 export function arrangeRoses(b,name,rose,leaf){
   const stem=(points,w=.024,colour=graphite)=>b.path(points,w,colour);
-  if(name==='double'){
+  if(name==='garnet'){
+    stem([[.026,.031,0],[-.08,.586,.013],[-.032,1.143,-.067],[.051,1.766,-.109],[.012,2.372,-.119]],.043,'#546d3a');
+    leaf([-.04,.929,.011],[-.624,1.39,.217],.171,'#4a6938');
+    leaf([-.056,.872,-.004],[.612,1.486,.174],.179,'#698746');
+    leaf([.047,1.907,-.12],[-.811,2.087,.039],.122,'#5b773f');
+    leaf([.047,1.892,-.085],[.767,2.044,.038],.117,'#66873c');
+    rose(.025,2.493,.036,1.578,{hue:'#9c162e',tip:'#f77a6c',twist:-.376,cup:1.142,petals:9});
+  }else if(name==='blackPetals'){
+    const origin=[.021,1.556,-.25];
+    for(const [x,y,z,w,tone] of [
+      [-1.36,2.529,.13,.291,'#222531'],[-.65,3.04,.09,.207,'#3c3845'],
+      [.856,2.988,.161,.251,'#21212a'],[1.428,1.78,.016,.308,'#484754'],
+      [.942,.425,.204,.247,'#1d1d24'],[-.458,.018,.104,.268,'#302a36'],
+      [-1.326,.243,.285,.286,'#454153'],[-1.531,1.031,-.107,.257,'#21212b']
+    ])leaf(origin,[x,y,z],w,tone);
+    rose(.024,1.594,-.153,2.561,{hue:'#362d36',tip:'#d6c4b9',twist:.167,cup:.905,petals:8});
+  }else if(name==='forearm'){
+    // A rose and a closed bud sit above the strip of bare skin. The second
+    // material below it belongs to the same tattoo and follows the same pivot.
+    const origin=[.018,2.284,-.11];
+    for(const [x,y,z,w] of [[-.809,2.778,.057,.096],[-.705,2.94,.044,.113],
+      [.591,2.988,.024,.093],[.83,2.446,.105,.127],[-.73,2.014,.046,.111]]){
+      leaf(origin,[x,y,z],w,'#444049');
+    }
+    stem([[.31,2.298,-.132],[.456,2.665,-.102],[.62,2.837,.047]],.012);
+    rose(.609,2.799,.072,.433,{hue:'#514145',tip:'#c5b3a4',twist:.563,cup:1.33,petals:7,bud:true});
+    rose(-.04,2.271,.071,1.341,{hue:'#48393d',tip:'#d3bdae',twist:.266,cup:.893,petals:11});
+    diamond(b,.087,3.046,.104,.051,.084,.371);
+    diamond(b,.148,3.19,.029,.038,.062,.371);
+    diamond(b,-.04,1.404,.252,.047,.059,.297);
+  }else if(name==='double'){
     for(const s of [-1,1]){
-      const start=[.03,1.11,-.125];
-      for(let j=0;j<3;j++){
-        const tip=[s*(j-1)*.28+.058,1.074+s*(.829+.211*Math.sin(j*2.18)),.007];
-        leaf(start,tip,.106+j*.014,'#3c3b44');
+      const start=[.034,1.092,-.108];
+      for(let j=0;j<4;j++){
+        const tip=[s*(j-1.37)*.246+.023,1.074+s*(.857+.203*Math.sin(j*2.164)),.023+.031*j];
+        leaf(start,tip,.114+j*.011,j%2?'#1d2029':'#38363d');
       }
     }
-    rose(-.413,1.173,.069,1.01,{hue:'#29242a',tip:'#a9988d',petals:7,twist:-.39,cup:.91});
-    rose(.461,.927,.033,.898,{hue:'#292631',tip:'#a4928d',petals:6,twist:.16,cup:.82});
+    rose(-.418,1.181,.049,1.033,{hue:'#27232a',tip:'#b9a498',petals:7,twist:-.694,cup:1.14,bud:true});
+    rose(.491,.849,.075,.865,{hue:'#25222a',tip:'#b5a28d',petals:7,twist:.241,cup:.999,bud:true});
   }else if(name==='hearts'){
     stem([[-.684,.072,.025],[-.571,.66,.013],[-.393,1.22,.054],[.327,1.74,.019]],.026,'#434439');
     leaf([-.237,1.374,0],[.048,1.301,.086],.064,'#465137');

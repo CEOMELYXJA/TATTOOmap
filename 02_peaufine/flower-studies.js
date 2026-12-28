@@ -8,15 +8,15 @@ const plum='#482637',wine='#96394d',petal='#d07581',cream='#ffe0be',zero=[0,0,0]
 
 export const botanicalStudies=new Set(['wix-upload-2024-007','wix-upload-2025-002','wix-upload-2026-082']);
 
-function narrowLeaf(f,s,origin,a,k,sign=1,tone=leaf){
+function narrowLeaf(f,s,origin,a,k,sign=1,tone=leaf,base=night,vein=moss){
   const at=bloomFrame(origin,sign*.137,-.082);
   f.blade(at,{angle:a,length:k,width:.172*k,rise:.058,tilt:.286*sign,cup:.339,ridge:.098,
-    sweep:sign*.174,flare:-.236,power:.849,base:night,tip:tone,steps:12,sides:10,outline:.514});
+    sweep:sign*.174,flare:-.236,power:.849,base,tip:tone,steps:12,sides:10,outline:.514});
   const co=Math.cos(a),si=Math.sin(a);
   line(s,t=>{
     const d=k*t,q=sign*.169*t*t*k,z=.058*d+.009*k*Math.sin(Math.PI*t);
     return [...at(d*co-q*si,d*si+q*co,z),.011*(1-.92*t)];
-  },moss,12,5);
+  },vein,12,5);
 }
 
 function darnerWings(part){
@@ -187,21 +187,28 @@ function doubleBloom(b,part,code){
     }
     s.finish(part('seed-head',0,zero,'skull'));
   }else{
-    const at=bloomFrame([-.119,1.061,.288],.418,-.248,-.112);
-    for(let j=0;j<3;j++)petalRing(petals,at,10-j,.692*j,{length:1.044-.247*j,width:.287-.041*j,
-      z:.097*j,rise:.153+.304*j,curl:.209,cup:.491,base:plum,tip:j%2?cream:pink,sweep:.16,flare:.436});
-    for(let i=0;i<8;i++){
-      const a=tau*i/8,r=i%2?.126:.196;
+    // The lower blossom is seen from the side, with a folded centre and
+    // narrow, overlapping points that run along the forearm.
+    const at=bloomFrame([-.172,1.011,.216],-.729,-.251,.439);
+    const tones=['#86746e','#b69781','#dbc0a3','#cfac91'];
+    for(const [j,count] of [12,11,9,7].entries()){
+      petalRing(petals,at,count,.464*j,{length:.966-.187*j,width:.177-.019*j,
+        z:.066*j,rise:-.141+.394*j,curl:.032+.041*j,cup:.675,tilt:.231,
+        base:j%2?'#35232a':'#261f29',tip:tones[j],sweep:j%2?-.094:.102,flare:.047,
+        bend:.045,power:.938,ridge:.096,outline:.603,ruffle:.069,steps:11,sides:12});
+    }
+    for(let i=0;i<17;i++){
+      const a=i*2.399963,r=.138*Math.sqrt((i+.1)/17),z=.56+.057*Math.sin(i*17.13);
       const x=r*Math.cos(a),y=r*Math.sin(a);
-      s.branch([[...at(x*.471,y*.482,.103),.014],[...at(x,y,.46),.013]],pink,7,5);
-      s.stud(...at(x,y,.474),.027,.027,.025,pollen,8,5);
+      s.branch([[...at(x*.42,y*.52,.176),.013],[...at(x,y,z),.007]],'#80614c',5,5);
+      s.stud(...at(x,y,z),.022,.034,.02,i%2?'#cda17c':'#eac39c',6,4);
     }
     const stems=[
-      [[-.124,1.034,.012],4.932,1.035],[[.03,.934,-.013],5.448,1.033],
-      [[-.15,1.127,.061],3.9,1.091],[[-.075,1.184,.011],.307,1.398],
-      [[-.274,1.527,-.039],2.513,1.154],[[-.175,1.411,.024],2.158,1.581]
+      [[-.16,1.034,.012],4.174,1.035],[[-.15,.934,-.013],5.643,1.23],
+      [[-.15,1.127,.061],3.759,1.013],[[-.075,1.184,.011],.636,1.248],
+      [[-.274,1.527,-.039],2.302,1.033],[[-.175,1.411,.024],1.999,1.547]
     ];
-    for(const [o,a,L] of stems)narrowLeaf(petals,s,o,a,L,Math.sign(Math.cos(a)));
+    for(const [o,a,L] of stems)narrowLeaf(petals,s,o,a,L,Math.sign(Math.cos(a)),'#735d52','#27222b','#bc9f88');
     s.finish(part('leaf-ribs',0,zero,'forest'));
   }
   petals.attach(b,.66);
