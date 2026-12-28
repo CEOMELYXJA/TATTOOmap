@@ -1,6 +1,6 @@
 import { Contacts, footprint, steer } from './motion-contacts.js?v=1';
 import { Trails } from './trail-planner.js?v=1';
-import { extents } from './artwork-extents.js?v=2';
+import { extents } from './artwork-extents.js?v=3';
 import { animalMotionSeed, animalRoamPose } from './animal-behaviors.js?v=animals-19';
 
 // Compound sculptures move as one body. Their anchors are never left

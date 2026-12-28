@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { arrangeRoses } from './rose-ornaments.js?v=1';
+import { FoldedPetals, bloomFrame } from './ink-petals.js?v=1';
+import { arrangeRoses } from './rose-ornaments.js?v=2';
 const touchDetail=typeof globalThis.matchMedia==='function' && globalThis.matchMedia('(pointer: coarse)').matches;
 
 // Keep one continuous shell per petal. Coordinates follow its fold from base to rim.
@@ -249,13 +250,15 @@ function roseBlossom(b,x,y,z,scale,shape,rand) {
   b.add(antherGeometry,[x,y,z+.17*scale*cup],[.116*scale,.118*scale,.192*scale*cup],baseShade);
   let seam=turn;
   for(let li=0;li<roseLayers.length;li++){
+    if(shape.bud&&(li===2||li===5))continue;
     const count=roseLayers[li][0]+(li<3?countOffset:0);
     seam+=.456+rand()*.616;
     for(let i=0;i<count;i++){
       const a=seam+i*Math.PI*2/count+(rand()-.5)*.083;
       const size=(.937+rand()*.112)*scale;
       const scatter=li<4?1:li===4?.54:.204;
-      const rotation=[(rand()-.5)*.257*scatter,(rand()-.5)*.312*scatter,-a];
+      const tilt=shape.bud?.165:0;
+      const rotation=[(rand()-.5)*.257*scatter+tilt*Math.cos(a),(rand()-.5)*.312*scatter-tilt*Math.sin(a),-a];
       const petals=roseForm(li,Math.floor(rand()*5));
       const shift=(rand()-.5)*.065;
       const root=[x+scale*.024*scatter*Math.sin(seam),y+.027*scale*scatter*Math.cos(seam),z];
@@ -331,6 +334,55 @@ function blossom(b,x,y,z,scale,code,tint,shape,rand) {
         b.add(antherGeometry,[tipX,tipY,tipZ],[.012*scale,.012*scale,.009*scale],pollen);
       }
     }
+  }
+}
+
+// The second blossom in the forearm piece opens downward. A folded
+// double shell and an inlaid central rib keep each broad petal legible.
+export function inkPeony(b){
+  const x=-.102,y=1.266,z=.069;
+  for(const [u,v,w] of [[-.835,1.032,.107],[-.679,.574,.138],[.669,1.193,.101],
+    [.647,.389,.103],[-.587,.35,.103],[.258,.202,.093]]){
+    leaf(b,[x,1.126,-.092],[u,v,.029],w,'#514b51');
+  }
+  // Each row bends out and then back over the next. The local axis points
+  // down the arm and slightly forward so the undercut is visible in profile.
+  const petals=new FoldedPetals(),low=new THREE.Color('#302532');
+  const light=new THREE.Color('#dfbdab'),tint=light.clone();
+  const at=bloomFrame([x,y-.052,z-.069],1.016,.104,.081);
+  for(const [tier,count] of [9,7,6,4].entries()){
+    for(let j=0;j<count;j++){
+      const a=2*Math.PI*j/count+tier*2.157+.198+.052*Math.sin(5.037*j);
+      const h=.627+.073*tier+.049*Math.sin(7.19*a);
+      const reach=.636-.124*tier+.024*Math.cos(7.911*j);
+      const width=.308-.036*tier,turn=.07*Math.sin(4.94*j+1.3*tier);
+      petals.rows(touchDetail?14:20,touchDetail?16:20,(t,v,theta)=>{
+        const u=Math.cos(theta),side=Math.sin(theta);
+        const wave=Math.sin(Math.PI*t),rim=t**4;
+        const w=width*(.011+wave**.42)*(.866+.274*t);
+        const d=reach*(.083+.971*Math.sin(t*2.157)**.863-.017*rim);
+        const flutes=.029*Math.cos(3.22*u)+.016*Math.cos(9.633*u+.913*a);
+        const r=d+w*(flutes-.144*u*u+.084*side+turn*u);
+        const s=u*w+.047*Math.sin(t*3.48+a)*t;
+        const fall=h*(t+.043*rim*Math.cos(a*3)+.011*wave*Math.sin(u*8+a))+
+          .012*Math.cos(u*8.25+2*a)*rim+.049*u*u*w;
+        const edge=Math.max(u**8,t**17);
+        const shade=.023+.482*t+.069*wave+.3*flutes+.052*side+.088*rim;
+        tint.copy(low).lerp(light,Math.max(0,shade-.057*tier));
+        const ink=(1-.698*edge)*(.736+.159*Math.cos(6.522*u+t)+.103*Math.sin(16.1*u+2.7*t)-.373*Math.exp(-139*u*u)*wave);
+        petals.point(...at(r*Math.cos(a)-s*Math.sin(a),r*Math.sin(a)+s*Math.cos(a),fall),tint,ink);
+        petals.tissue.push((1+u)*.5,t,1);
+      });
+    }
+  }
+  petals.attach(b,.217);
+  for(const sign of [-1,1]){
+    const a=[-.103,1.216,.046],p=[-.115+sign*.483,1.026+sign*.173,.064];
+    leaf(b,a,p,.112,'#56505a');
+  }
+  for(const [u,v] of [[-.405,.238],[-.496,.094]]){
+    const points=[[u+.023,v+.068,.124],[u+.056,v-.01,.124],[u-.023,v-.068,.124],[u-.056,v+.01,.124]];
+    for(let i=0;i<4;i++)b.rod(points[i],points[(i+1)%4],.014,.014,'#715246');
   }
 }
 

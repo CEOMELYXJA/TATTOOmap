@@ -1,7 +1,7 @@
 import { Relief, plank } from './woodland-relief.js?v=2';
 import { skull } from './bone-study.js?v=2';
 import { hue, lerp, line, tau } from './sculpting.js?v=1';
-import { memorialRoses } from './botanical-detail.js?v=detail-15';
+import { memorialRoses } from './botanical-detail.js?v=detail-16';
 
 const ink='#24242b',black='#14141c',smoke='#524e52',iron='#69656a',pewter='#9f9990';
 const silver='#d2c7af',brass='#a88461',light='#e1cfab',ivory='#dfccab',zero=[0,0,0];
