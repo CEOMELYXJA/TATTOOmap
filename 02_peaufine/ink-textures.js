@@ -22,7 +22,8 @@ assign('cashmere','tiger lion cub lioness cat dog pug gorilla bear elk anubis pa
 assign('barbs','bird owl raptor wings');
 assign('veins','rose flower blossom palm sunflower lotus forest');
 assign('nacre','seahorse fish betta swordfish anglerfish dragon snake turtle jellyfish');
-assign('ivory','skull reaper');
+assign('ivory','reaper');
+assign('suture','skull');
 assign('chased','compass mechanism scales helmet vehicle plane cassette');
 assign('suede','hand face lips eye greenfigure octopus frog');
 assign('silk','insect butterfly moth heart');
@@ -51,9 +52,10 @@ const accentsByPart={
   'eye-frame':'chased','inlaid-lines':'patina','upper-lid':'suede',
   'map-card':'parchment','globe-paper':'parchment','map-lines':'stipple','dial-paper':'parchment',
   'map-pointer':'patina','bezel':'patina',
-  'temple-inlay':'chased','watch-case':'chased','tooth-bone':'ivory','dial-hour':'chased','dial-minute':'chased',
+  'temple-inlay':'chased','watch-case':'chased','tooth-bone':'suture','dial-hour':'chased','dial-minute':'chased',
   'mask-inlay':'chased','striped-cloth':'twill','jackal-eyes':'silk',
-  'trailing-robe':'twill','bone-grip':'ivory','crescent-blade':'watered',
+  'sleeve-blossoms':'veins',
+  'trailing-robe':'damask','mourning-cloth':'damask','bone-grip':'suture','crescent-blade':'watered',
   'moose-eyes':'suede','truck-emblems':'ivory','moose-rack':'antler',
   'ape-face':'suede',canoe:'cedar',moonstone:'granite',riverbed:'granite',current:'nacre'
 };
@@ -209,6 +211,33 @@ const patterns={
     return .36*Math.exp(-rib*rib*62)+.28*Math.max(0,arc)**6+.26*n(u,v,33,5)-.10;
   },
   nacre:(u,v,n)=>.24*Math.sin(2*Math.PI*11*v+2.1*Math.cos(u*44*Math.PI)+n(u,v,6,7))+.32*n(u,v,18,11),
+  // The seams branch in patches. A light mineral lip borders each
+  // depression and tiny pores fill the areas between the branches.
+  suture:(u,v,n)=>{
+    const fine=n(u,v,33,35),mottle=n(u,v,9,8);
+    const x=u+.123*mottle+.028*fine,y=v+.091*n(u,v,7,5)+.014*fine;
+    const f=n(x,y,4,3),g=n(x,y,6,8);
+    const seam=Math.abs(f+.032*fine),fork=Math.abs(g-.61*f);
+    const line=Math.exp(-seam*seam*2137);
+    const rim=Math.exp(-((seam-.045)**2)*1497);
+    const branch=Math.exp(-fork*fork*1547-seam*seam*61);
+    const pit=Math.max(0,.35*n(u,v,53,49)-fine-.238);
+    return .037+.287*g+.228*mottle+.284*fine-3.18*pit*pit+
+      (.574+.806*g)*(.213*rim-.63*line)-.327*branch;
+  },
+  // An ogee lattice with alternating directions of the satin floats.
+  // The same tile supplies the embossing and the change in roughness.
+  damask:(u,v,n)=>{
+    const a=2*Math.PI*u,b=2*Math.PI*v;
+    const x=Math.cos(2*a+.079*Math.sin(2*b)),y=Math.cos(2*b+.066*Math.sin(2*a));
+    const q=Math.abs(x-y),k=x+y;
+    const edge=Math.exp(-q*q*68);
+    const bud=Math.abs(k)+.43*q-1.297;
+    const petal=Math.exp(-bud*bud*31)*(.41+.59*Math.cos(6*a)*Math.cos(6*b));
+    const grain=Math.sin(31*a+(x>y?17:-17)*b+.7*Math.sin(4*b));
+    return .242*edge+.363*petal+.139*grain+.103*Math.cos(a*4)*Math.cos(6*b)+
+      .171*n(u,v,7,41)-.19*Math.exp(-((q-.26)**2)*39);
+  },
   ivory:(u,v,n)=>{
     const seam=n(u+.058*n(u,v,6,9),v,7,4);
     return .38*seam-.28*Math.exp(-seam*seam*480)+.31*n(u,v,34,34)+.06;
@@ -255,7 +284,8 @@ const impressions={
   gilt:[1.59,.29,.77],argent:[1.92,.32,.71],
   hammered:[1.31,.73,.53],watered:[1.61,.35,.62],
   turned:[1.84,.49,.41],rubber:[1.56,.58,.50],
-  twill:[1.82,.59,.36],patina:[1.49,.46,.66]
+  twill:[1.82,.59,.36],patina:[1.49,.46,.66],
+  suture:[.781,.527,.682],damask:[1.197,.641,.334]
 };
 const embossed=new WeakMap();
 function pressGrain(base,pattern,recipe){
@@ -327,6 +357,13 @@ function finish(base,name,projection,geometry,tide,region,flight) {
   if(name==='turned'){mat.metalness=.642;mat.roughness=.28;mat.clearcoat=.221;}
   if(name==='parchment'){mat.metalness=.012;mat.roughness=.91;mat.clearcoat=0;}
   if(name==='patina'){mat.metalness=.49;mat.roughness=.38;}
+  if(name==='suture'){
+    mat.roughness=.714;mat.metalness=.017;mat.clearcoat=.043;
+  }
+  if(name==='damask'){
+    mat.sheen=.693;mat.sheenRoughness=.636;mat.roughness=.782;mat.clearcoat=.014;
+    mat.sheenColor?.setHex(0xbd989a);
+  }
   if(name==='twill'){mat.sheen=.47;mat.sheenRoughness=.886;mat.roughness=.83;mat.clearcoat=.012;}
   if(name==='watered'){mat.metalness=.571;mat.roughness=.31;mat.clearcoat=.29;}
   if(projection==='mist'){mat.transparent=true;mat.depthWrite=false;mat.opacity=.727;mat.roughness=.754;}

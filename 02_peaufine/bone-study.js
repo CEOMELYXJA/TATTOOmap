@@ -27,7 +27,7 @@ export function joinRelief(s,out,center,scale,rotation){
 export function skull(out,center,size,rotation,kind){
   const s=new Relief(),plate=[],drilled=kind==='hole',bruised=kind==='ember',gear=kind==='gear';
   const narrow=bruised||kind==='small';
-  const wide=kind==='lover'||drilled;
+  const wide=kind==='lover'||kind==='star'||drilled;
   const glow=hue('#b34322'),soot=hue(ink),ivory=hue(gear?'#ae917a':bruised?'#ba8c62':wide?'#d6bd9e':'#cab798');
   const ridge=hue(gear?'#ecd0aa':'#eddabc'),c=ivory.clone(),umber=hue(old);
   const height=gear?.221:narrow?.18:.201,span=wide?.225:.209;
@@ -47,7 +47,8 @@ export function skull(out,center,size,rotation,kind){
     const nasal=gauss(q,.061)*gauss(y-.033,.163);
     const cheek=gauss(q-.469,.142)*gauss(y+.153,.101);
     const temporal=gauss(q-.529,.091)*gauss(y-.172,.262);
-    const offset=arch*.049+brow*(gear?.096:.066)+.055*cheek-.101*temporal+.094*nasal
+    const supra=gauss(q-.311,.184)*gauss(y-.412-.191*q,.113);
+    const offset=arch*.058+brow*(gear?.103:.079)+.066*cheek-.112*temporal+.098*nasal+.033*supra
       -.287*pit-.268*nostril-.082*lipPit-.154*templePit-.197*hole+.019*gauss(shot-1.064,.237);
     return [offset,Math.max(pit,nostril,hole,templePit*.294,lipPit*.137),Math.min(1,arch+.59*brow+.69*cheek),temporal];
   };
@@ -56,7 +57,8 @@ export function skull(out,center,size,rotation,kind){
     const f=Math.sqrt(Math.max(0,1-(x/w)**2));
     return [x,y,lerp(back,front,.5+.5*f)+cavity(x,y)[0]*f+lift];
   };
-  const steps=kind==='small'?52:67;
+  const small=kind==='small'||kind==='lover'||kind==='star';
+  const steps=small?52:67;
   s.rows(steps,steps+11,(t,u,a)=>{
     a-=.412*Math.sin(a);
     const y=lerp(-.55,1,t),[w,front,back]=contour(dome,y,plate);
@@ -65,7 +67,13 @@ export function skull(out,center,size,rotation,kind){
     const noise=Math.cos(37*x+19*y+9*Math.sin(5*y+x))*Math.cos(26*y+14*x+4*Math.sin(11*x));
     const z=lerp(back,front,.5+.5*f)+Math.max(0,f)*depth;
     c.copy(ivory).lerp(umber,.154+.34*(1-t)+.21*temple).lerp(ridge,.59*arch);
-    c.lerp(soot,smooth(pit,.043,.476));
+    const outline=gauss(pit-.16,.166);
+    const recess=(gauss(x,.11)*gauss(y+.236,.189)+gauss(Math.abs(x)-.433,.131)*gauss(y+.294,.153));
+    c.lerp(umber,.39*outline+.342*recess);
+    c.lerp(soot,smooth(pit,.024,.436));
+    c.lerp(soot,.224*(1-t)+.224*temple);
+    if(kind==='small'||kind==='star')c.lerp(soot,.151+.051*noise);
+    if(kind==='star')c.lerp(ridge,.417*arch);
     if(bruised)c.lerp(umber,.151+.139*Math.sin(x*19+y*3.74));
     if(gear||bruised||drilled){
       // A copper bounce in the temple and underneath the cheekbone.
@@ -83,6 +91,15 @@ export function skull(out,center,size,rotation,kind){
       path.push([...surface(x*side,y,.004),.005+.009*Math.max(0,Math.sin(a))]);
     }
     s.branch(path,old,36,5);
+    // An interrupted brow ridge and a stained undercut leave a clean
+    // highlight at the top of the recess, never a circular eye ring.
+    const ridgePath=path.slice(1,16).map(([x,y,z,w],j)=>[x,y+.006,z+.008,w*(.16+.653*Math.sin(j*.223))]);
+    s.branch(ridgePath,edge,18,5);
+    for(let j=0;j<5;j++){
+      const a=.548+j*.136,x=.301+span*1.04*Math.cos(a),y=eyeAxis(x,side)+height*Math.sin(a);
+      const [px,py,pz]=surface(x*side,y,.009);
+      s.stud(px,py,pz,.006,.007,.006,old,5,3);
+    }
     const cheek=[[.512,-.048,.005],[.534,-.122,.031],[.464,-.201,.032],[.368,-.282,.017],[.342,-.364,.003]];
     s.branch(cheek.map(([x,y,r])=>[...surface(x*side,y,.003),r]),bone,14,7);
     s.branch([[side*.576,-.119,.213,.046],[side*.59,-.165,.012,.057],
@@ -107,20 +124,22 @@ export function skull(out,center,size,rotation,kind){
     }
   }
   s.stud(0,-.528,.33,.371,.161,.168,ink,22,10);
+  s.branch([[-.317,-.513,.371,.021],[-.204,-.566,.479,.038],[0,-.574,.519,.048],
+    [.2,-.567,.478,.041],[.326,-.518,.371,.021]],'#4a322b',15,7);
   // Crown and root taper independently. Neighbouring incisors do not
   // share a perfectly uniform angle, and the canines overhang the jaw.
   for(let i=0;i<12;i++){
     const a=(i-5.5)*.246,central=Math.abs(a)<.3,canine=Math.abs(Math.abs(a)-.613)<.058;
-    const tone=hue(i%3?edge:'#d2c5af');
+    const tone=hue(i%3?'#e3d0b8':'#c4b6a1');
     const sin=Math.sin(a),cos=Math.cos(a),width=central?.051:canine?.045:.046;
     for(const bottom of [false,true]){
       const x=sin*(bottom?.367:.389),y=-.586+.082*sin*sin+(bottom?-.033:.019)+.006*Math.sin(17*i);
-      const h=bottom?.135:canine?.189:.149,z=(bottom?.511:.549)-.362*(1-cos);
+      const h=(bottom?.135:canine?.19:.147)+.009*Math.sin(5.31*i),z=(bottom?.511:.549)-.362*(1-cos);
       s.rows(6,10,(t,u,q)=>{
         const r=[0,.929,1,.983,.896,.718,.171][Math.round(t*6)];
         const cx=Math.cos(q),cz=Math.sin(q);
         const dx=width*r*Math.sign(cx)*Math.abs(cx)**.577,dz=.059*r*Math.sign(cz)*Math.abs(cz)**.66;
-        s.point(x+dx*cos+dz*sin,y+(bottom?-1:1)*(h*t-.039-(canine&&!bottom?.013:0)),z-dx*sin+dz*cos,tone,1.041-.341*t+.07*Math.sin(q));
+        s.point(x+dx*cos+dz*sin,y+(bottom?-1:1)*(h*t-.039-(canine&&!bottom?.013:0)),z-dx*sin+dz*cos,tone,(1.097-.504*t+.083*Math.sin(q))*(.714+.286*Math.abs(cz)));
       });
     }
   }
@@ -147,6 +166,15 @@ export function skull(out,center,size,rotation,kind){
     for(const [r,w,c] of [[.155,.022,old],[.117,.017,warm],[.079,.017,'#7a3728']])s.hoop(x,y,.466,r,w,c,29);
     for(let i=0;i<14;i++)s.stud(x+.146*Math.cos(tau*i/14),y+.145*Math.sin(tau*i/14),.483,.013,.013,.012,edge,5,3);
     s.stud(x,y,.491,.048,.046,.025,'#d16c32');
+  }else if(kind==='star'){
+    crack([[.068,.346],[.131,.445],[.084,.508],[.191,.583],[.153,.668],[.184,.701]],.009);
+    const x=.298,y=eyeAxis(.298,1);
+    const silver=hue('#ffefd0');
+    s.rows(7,32,(t,u,a)=>{
+      const w=.171*(.168+.832*Math.abs(Math.cos(2*a+.306))**12)*Math.sin(Math.PI*t);
+      s.point(x+Math.cos(a)*w,y+Math.sin(a)*1.227*w,.411-.054*Math.cos(t*Math.PI),silver,.677+.442*t);
+    });
+    s.stud(x,y,.462,.027,.029,.024,edge,9,6);
   }else if(kind==='lover'){
     crack([[.282,.301],[.242,.417],[.288,.469],[.187,.583],[.243,.645]],.011);
   }else if(kind==='small'){

@@ -37,7 +37,7 @@ function cloak(cloth){
   // exposes a darker under-robe that extends all the way down to the hem.
   for(const side of [-1,1]){
     const fall=(t,u)=>{
-      const width=.247+.126*Math.sin(Math.PI*t)+.123*smooth(t,.729,.925);
+      const width=.258+.126*Math.sin(Math.PI*t)+.123*smooth(t,.729,.925);
       const x=.026+side*(.045+.132*t*t+width*u)+.136*Math.sin(3.86*t+.22*u)-.236*t*t;
       const z=.273+.213*(1-t)-.196*gauss(t,.188)+.074*Math.cos(11*u+3.8*t)
         +.033*Math.sin(23*u-3*t)+.061*Math.cos(4*t+u)-.026*u;
@@ -51,6 +51,33 @@ function cloak(cloth){
     line(cloth,t=>[...fall(t,.003),.011+.009*Math.sin(t*Math.PI)],edge,43,6);
     line(cloth,t=>[...fall(t,.063),.007],ink,39,5);
     line(cloth,t=>[...fall(t,1),.012],shade,49,5);
+  }
+}
+
+// The low diagonal train gathers below the forward hand. Cords follow
+// the same cloth section as the three raised folds, including its wind rig.
+function train(s){
+  const dark=hue('#2b2531'),lit=hue('#b7a298'),c=hue(0);
+  const gather=(t,u,h=0)=>{
+    const w=Math.sin(Math.PI*t)**.571;
+    const q=2*u-1;
+    const l=.391+.315*w-.619*t;
+    const phase=3.203*u+.128*Math.sin(5.72*t+u)+t*.311;
+    const ridge=Math.cos(tau*phase)+.214*Math.sin(2*tau*phase);
+    return [.761-1.518*t+.28*w*q+.072*Math.sin(5*u)*w-.078*(1-t)**4,
+      .941-.787*t-.22*w+.31*w*q+.045*Math.sin(11*u+5*t)*w+.037*t**4,
+      .214+.131*t+l*.271+.123*w+.061*w*ridge-.043*q*q+h,ridge];
+  };
+  s.rows(33,42,(t,u)=>{
+    const [x,y,z,f]=gather(t,u);
+    c.copy(dark).lerp(lit,.217+.199*f+.172*u);
+    s.point(x,y,z,c,.709+.272*u);
+  },true);
+  for(const q of [0,.028,.936,1]){
+    line(s,t=>{
+      const [x,y,z]=gather(t,q,.002);
+      return [x,y,z,.003+.009*Math.sin(Math.PI*t)];
+    },q===0||q===1?ink:edge,40,6);
   }
 }
 
@@ -80,6 +107,13 @@ function hood(s,voids){
     if(t<.04)c.lerp(lining,.73);
     s.point(...fold(t,a),c,.749+.37*Math.cos(a)+.153*Math.cos(12*t+1.76*a));
   });
+  // A rolled edge, held by individual stitches above the hollow.
+  for(let i=0;i<36;i++){
+    const a=tau*i/36+.019;
+    const p=fold(.046,a-.019),q=fold(.08,a+.023);
+    const v=[(p[0]+q[0])*.5,(p[1]+q[1])*.5,(p[2]+q[2])*.5+.019];
+    s.branch([[...p,.004],[...v,.007],[...q,.004]],i%4?bronze:bone,4,4);
+  }
   for(let i=0;i<4;i++){
     const t=[.004,.032,.059,.116][i],w=[.026,.023,.012,.018][i];
     line(s,u=>[...fold(t,tau*u),w],[ink,edge,shade,shade][i],63,7);
@@ -164,7 +198,7 @@ function scythe(s){
     const x=cx+1.944*t,y=cy+.079+.115*Math.sin(Math.PI*t*1.295)-.499*t**3-.531*heel;
     return [x,y-u*w-.015*Math.sin(3.44*t),cz-.138*t+.046*Math.sin(t*5.2)];
   };
-  const swatches=[ink,iron,'#595967','#484950',edge,'#e2dbc5'].map(hue);
+  const swatches=[ink,iron,'#836b71','#65535e','#bda59b','#f1e3cb'].map(hue);
   for(const side of [-1,1])s.rows(5,58,(t,u)=>{
     const k=Math.round(t*5),[x,y,z]=point(u,[0,.096,.25,.689,.879,1][k]);
     const thick=[.008,.026,.032,.029,.017,0][k];
@@ -175,6 +209,20 @@ function scythe(s){
     const [x,y,z]=point(t,u);
     return [x,y,z+.03*(1-t*t),.005*(1-t)+.001];
   },u>.5?light:shade,49,5);
+  // The lighter hammered vein tapers well before the narrow tip.
+  for(const side of [-1,1]){
+    for(const sign of [-1,1]){
+      line(s,t=>{
+        const u=.086+t*.667;
+        const [x,y,z]=point(u,.452+sign*.132*Math.sin(5.5*Math.PI*t));
+        return [x,y,z+side*.032*(1-u*u),.001+.004*Math.sin(Math.PI*t)];
+      },sign>0?bronze:ink,48,4);
+    }
+    for(let i=0;i<5;i++){
+      const u=.145+i*.126,[x,y,z]=point(u,.46);
+      s.stud(x,y,z+side*.03*(1-u*u),.012,.012,.005,light,7,4);
+    }
+  }
   for (const k of [.016,.057,.115]){
     const [x,y,z]=point(k,.38);
     s.stud(x,y,z+.031,.019,.019,.008,bronze);
@@ -183,7 +231,7 @@ function scythe(s){
 
 export function buildReaper(body,part){
   const s=new Relief(),shadow=new Relief(),bones=new Relief(),metal=new Relief();
-  cloak(s);hood(s,shadow);
+  cloak(s);hood(s,shadow);train(s);
   for(const side of [-1,1]){
     const y=side===1?1.257:2.012;
     sleeve(s,shadow,side,y);grip(bones,side,y);

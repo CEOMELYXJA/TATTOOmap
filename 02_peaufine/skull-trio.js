@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Relief } from './woodland-relief.js?v=2';
-import { skull } from './bone-study.js?v=1';
+import { skull } from './bone-study.js?v=2';
 
 const ember='#d3662e',red='#ab3620',bright='#f69a48';
 
@@ -13,15 +13,15 @@ function signature(s){
     [[.47,.05],[.57,.234],[.56,.267],[.514,.21],[.46,.053],[.467,.012],[.528,.023],[.633,.201],[.649,.264],[.62,.236],[.556,.063],[.557,.013],[.604,-.008],[.724,.033]],
     [[-.062,-.114],[.025,-.059],[.224,-.036],[.563,-.074],[.746,.001],[.76,.087],[.717,.056]]
   ];
-  for(const [depth,r,c] of [[.651,.015,'#672f27'],[.662,.008,'#edac5e']])
+  for(const [depth,r,c] of [[.65,.019,'#552425'],[.669,.011,'#ffd081']])
     for(const path of paths)s.branch(path.map(([x,y],i)=>[x*1.254-.183,1.58+.973*y+.065*x,depth,r*(i===0||i===path.length-1?.46:1)]),c,path.length*4,6);
 }
 
 export function skullTrio(b){
   const s=new Relief();
-  skull(s,[.401,2.546,-.013],.806,[.124,-.147,-.236],'gear');
-  skull(s,[-.744,1.704,.013],.713,[.046,.104,.052],'ember');
-  skull(s,[.274,.769,.151],.757,[.016,-.107,-.136],'hole');
+  skull(s,[.416,2.548,-.013],.817,[.145,-.204,-.275],'gear');
+  skull(s,[-.728,1.676,.013],.703,[.096,.137,.063],'ember');
+  skull(s,[.274,.769,.151],.756,[.016,-.112,-.15],'hole');
   signature(s);
   s.finish(b);
 }
@@ -55,9 +55,19 @@ export function swirlingFire(b){
   ];
   for(let i=0;i<trails.length;i++){
     const path=trails[i];
-    trail(path,i%2?ember:red,1);
+    trail(path,i%2?ember:red,.863);
+    // Ragged tongues split off along each arc. Their bases use the same
+    // heat field as the main column, so they never float away from it.
+    if(i<7){
+      const strand=path.map(([x,y,z,r],j)=>{
+        const f=j/(path.length-1),a=f*12.39+i*2.31;
+        return [x+r*.96*Math.sin(a),y+.039*Math.cos(a*1.66),
+          z+r*.731+.066,r*(.176+.116*Math.sin(a))];
+      });
+      trail(strand,i%2?red:bright,.96);
+    }
     const filament=path.map(([x,y,z,r],j)=>[x+.067*Math.cos(j*1.731+i),y+.039*Math.sin(j*.81),z+.129,r]);
-    trail(filament,i%3?bright:ember,.333);
+    trail(filament,i%3?bright:ember,.258);
   }
   s.finish(b);
   return new THREE.Float32BufferAttribute(rise,1);

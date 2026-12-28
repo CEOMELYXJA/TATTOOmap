@@ -96,49 +96,73 @@ function makeLeaf() {
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
   g.setIndex(ix);g.computeVertexNormals();return g;
 }
-// Rose petals have broad, curled rims rather than the pointed petals used by
-// daisies. Two real surfaces and a rounded outer rim give them volume from
-// either side while their nested layers form the characteristic rose cup.
-function makeRosePetal(variation) {
-  const positions=[],indices=[], rows=touchDetail?15:24, cols=touchDetail?10:16;
-  const phase=variation*1.83;
+
+// In the heart of the spiral, each petal wraps over a tight bud.
+// At the outer edge, the free lip turns back.
+// One set of small indexed shells is shared by all the colour variations.
+const roseLayers=[
+  [6,.514,.038,.172,.851,.113],
+  [5,.422,.054,.237,.941,.097],
+  [5,.323,.108,.281,1.016,.067],
+  [4,.21,.154,.317,1.243,.045],
+  [4,.155,.177,.342,1.313,.029],
+  [3,.104,.212,.375,1.72,.024],
+  [2,.064,.249,.391,2.27,.009]
+];
+const roseForms=new Map();
+function roseForm(layer,variation){
+  const id=layer*7+variation;
+  if(roseForms.has(id))return roseForms.get(id);
+  const [,radius,floor,rise,span,flare]=roseLayers[layer];
+  const phase=1.37*variation+layer*1.71,inner=layer/6;
+  const rows=touchDetail?(layer<3?13:9):(layer<3?18:12);
+  const cols=touchDetail?(layer<3?12:9):(layer<3?17:13);
+  const positions=[],indices=[];
   const point=(t,u,back)=>{
-    const width=Math.pow(Math.sin(t*Math.PI*.5),.70);
-    const curl=.68+.043*Math.sin(phase+u*2);
-    const rim=Math.pow(Math.max(0,(t-curl)/(1-curl)),2);
-    const edge=Math.abs(u), flare=1+.07*rim;
-    const sway=.064*Math.sin(phase+3.5*u)*rim+.17*t*t;
-    const x=u*width*flare+.018*Math.sin(phase+t*4)*Math.sin(Math.PI*t)+sway;
-    const y=t-.222*edge*edge*Math.pow(t,3)+rim*(.049*Math.sin(phase+u*5)-.050*rim);
-    const lip=.036*edge**4*width*(.6+.4*Math.sin(phase+t*6));
-    const twist=.055*u*width*Math.sin(phase+t*2.1)+.052*u*t;
-    const z=.09*Math.sin(Math.PI*t)+.10*t*t+.065*(1-u*u)*Math.sin(Math.PI*t)
-      -(.18+.025*Math.cos(phase))*rim+.020*rim*Math.sin(u*7+phase)+lip+twist
-      +.005*Math.cos(u*15+phase)*Math.sin(Math.PI*t)*(1-u*u)+(back?-.012:.012)*width*(1-.7*rim)*(1-.55*edge**4);
-    return [x,y,z];
+    const edge=u*u,arch=Math.sin(Math.PI*t*.5),width=arch**.693;
+    const seam=.167*Math.sin(2.6*u+phase)+.151*u;
+    const w=.688+.049*Math.cos(3.1*u+phase)+.062*inner;
+    const fold=THREE.MathUtils.smoothstep(t,w,1);
+    const turn=span*width*(u+.091*u*u)+(.27+.57*inner)*(1-t)+.041*Math.sin(phase+3*u)*t;
+    const broad=.54*arch+.46*arch*arch;
+    const skew=(.175+.099*inner)*u+.047*Math.sin(phase);
+    const notch=Math.exp(-(((u+.19*Math.sin(phase))/.11)**2));
+    const wave=.061*Math.sin(phase+5.68*u)+.019*Math.cos(11.53*u-phase)+.008*Math.sin(20*u);
+    const thickness=(back?-1:1)*(.0074-.0056*inner)*(.77+.23*arch)*(1-.67*t**7)*(1-.46*edge*edge);
+    const swirl=.09*Math.sin(Math.PI*t+phase);
+    const r=radius*((.105+.085*inner)*(1-t)+(.842+skew-.103*edge+swirl)*broad
+      +.079*Math.sin(t*Math.PI)+t*t*(.076*seam+wave))+
+      flare*fold*(.973+.176*seam-.34*edge)-thickness*(.36+.64*t);
+    const z=floor+(rise-floor)*t+.043*(1-inner)*Math.sin(Math.PI*t)+
+      (.104-.074*inner)*(seam-.89*edge+.256*u)*t+
+      (1-.71*inner)*(.408*wave-.012*notch)*t**4-
+      flare*(.65-.34*inner)*fold+thickness*(1-.45*t);
+    return [r*Math.sin(turn),r*Math.cos(turn),z];
   };
-  for(let back=0;back<2;back++) for(let row=0;row<=rows;row++){
-    const t=row/rows;
-    for(let col=0;col<=cols;col++) positions.push(...point(t,col/cols*2-1,back));
+  for(let back=0;back<2;back++)for(let i=0;i<=rows;i++){
+    for(let j=0;j<=cols;j++)positions.push(...point(i/rows,2*j/cols-1,back));
   }
-  const layer=(rows+1)*(cols+1);
-  for(let back=0;back<2;back++) for(let row=0;row<rows;row++) for(let col=0;col<cols;col++){
-    const a=back*layer+row*(cols+1)+col,b=a+cols+1;
-    if(back) indices.push(a,b,a+1,a+1,b,b+1);
-    else indices.push(a,a+1,b,a+1,b+1,b);
+  const side=(rows+1)*(cols+1);
+  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+    const a=i*(cols+1)+j,b=a+cols+1;
+    indices.push(a,a+1,b,b,a+1,b+1,side+a,side+b,side+a+1,side+b,side+b+1,side+a+1);
   }
-  for(let row=0;row<rows;row++)for(const col of [0,cols]){
-    const a=row*(cols+1)+col,b=a+cols+1;
-    indices.push(a,b,a+layer,b,b+layer,a+layer);
+  function stitch(a,b){indices.push(a,b,a+side,b,b+side,a+side);}
+  for(let i=0;i<rows;i++){
+    const a=i*(cols+1),b=a+cols+1;
+    stitch(a,b);stitch(b+cols,a+cols);
   }
-  for(let col=0;col<cols;col++){
-    const a=rows*(cols+1)+col;indices.push(a,a+1,a+layer,a+1,a+layer+1,a+layer);
+  for(let j=0;j<cols;j++){
+    const a=rows*(cols+1)+j;
+    stitch(a,a+1);stitch(j+1,j);
   }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  g.userData.rose=true;
-  g.setIndex(indices);g.computeVertexNormals();return petalCoordinates(g,rows,cols);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();
+  g.userData.rose=true;g.userData.whorl=inner;
+  petalCoordinates(g,rows,cols);roseForms.set(id,g);
+  return g;
 }
-const rosePetals=Array.from({length:4},(_,v)=>makeRosePetal(v));
 
 const leafGeometry=makeLeaf(), antherGeometry=new THREE.SphereGeometry(1,8,6), UP=new THREE.Vector3(0,1,0);
 function mix(a,b,t){return new THREE.Color(a).lerp(new THREE.Color(b),t).getHex();}
@@ -161,11 +185,14 @@ function shadedPetal(b,geometry,origin,size,rotation,base,tip,shift) {
     if(geometry.userData.rose){
       // Shadow collects beneath the rolled edge. A thin, brighter rim
       // traces the silhouette even on a dark, monochrome rose.
-      const curl=.5+.5*Math.sin(3.4*u+shift*16);
-      const band=.051*Math.sin(9*t+2*u)+.037*vein;
-      const light=.27+.49*t+.17*curl+.071*u;
-      const pigment=.025+.227*t*t+.16*t**6+shift*.58+band+.145*edge;
-      shade.copy(a).lerp(c,THREE.MathUtils.clamp(pigment,.018,.72)).multiplyScalar(light);
+      const inner=geometry.userData.whorl;
+      const curl=.5+.5*Math.sin(3.7*u+shift*18);
+      const band=.034*Math.sin(11*t+2*u)+.012*Math.sin(u*17+t*3)+.18*vein;
+      const gleam=Math.exp(-((t-.858)**2)/.011);
+      const rim=Math.pow(t,12);
+      const light=(.163+.799*t+.144*gleam+.292*curl)*(.903+.226*u-.182*inner);
+      const pigment=.009+.097*t*t+.523*rim+.057*gleam+shift+band+.236*edge;
+      shade.copy(a).lerp(c,THREE.MathUtils.clamp(pigment,.013,.88)).multiplyScalar(light);
     }else shade.copy(a).lerp(c,blend).multiplyScalar(.64+.36*Math.sqrt(t)+edge*.57);
     const j=first+i*3;
     b.colors[j]=shade.r;b.colors[j+1]=shade.g;b.colors[j+2]=shade.b;
@@ -216,30 +243,25 @@ function roseBlossom(b,x,y,z,scale,shape,rand) {
     b.add(leafGeometry,[x,y,z-.085*scale],[.065*scale,.30*scale,.05*scale],sepal,
       [.20,0,-angle]);
   }
-  const layers=[
-    {count:7,length:.55,width:.28,offset:.025,depth:.015},
-    {count:7,length:.43,width:.25,offset:.018,depth:.10},
-    {count:6,length:.32,width:.20,offset:.012,depth:.18},
-    {count:5,length:.225,width:.155,offset:.004,depth:.245},
-    {count:3,length:.145,width:.103,offset:0,depth:.305},
-    {count:2,length:.088,width:.082,offset:.009,depth:.335}
-  ];
   const countOffset=shape.petals?Math.max(-1,Math.min(1,Math.round((shape.petals-10)/3))):0;
-  layers.forEach((layer,li)=>{
-    const count=Math.max(3,layer.count+(li<3?countOffset:0));
+  const baseShade=new THREE.Color(base).multiplyScalar(shape.blackwork?.417:.618);
+  // A shallow receptacle closes the point at the heart of the bud.
+  b.add(antherGeometry,[x,y,z+.17*scale*cup],[.116*scale,.118*scale,.192*scale*cup],baseShade);
+  let seam=turn;
+  for(let li=0;li<roseLayers.length;li++){
+    const count=roseLayers[li][0]+(li<3?countOffset:0);
+    seam+=.456+rand()*.616;
     for(let i=0;i<count;i++){
-      const angle=turn+li*.62+i*Math.PI*2/count+(rand()-.5)*.13;
-      const origin=[x+Math.sin(angle)*layer.offset*scale,
-        y+Math.cos(angle)*layer.offset*scale,z+layer.depth*scale*cup];
-      const widths=layer.width*(.92+rand()*.16),length=layer.length*(.92+rand()*.16);
-      const sizes=[widths*scale,length*scale,scale*(.88+rand()*.14)*cup*(1-.084*li)];
-      // Slight rotation about X cups the outer petals backwards in depth.
-      const rotation=[(li<2?-.13:.04)+(rand()-.5)*.148,-.065*(cup-1)-.046*li,-angle];
-      const petals=rosePetals[Math.floor(rand()*rosePetals.length)];
-      const shift=(rand()-.5)*.08;
-      shadedPetal(b,petals,origin,sizes,rotation,base,tip,li*.022+shift);
+      const a=seam+i*Math.PI*2/count+(rand()-.5)*.083;
+      const size=(.937+rand()*.112)*scale;
+      const scatter=li<4?1:li===4?.54:.204;
+      const rotation=[(rand()-.5)*.257*scatter,(rand()-.5)*.312*scatter,-a];
+      const petals=roseForm(li,Math.floor(rand()*5));
+      const shift=(rand()-.5)*.065;
+      const root=[x+scale*.024*scatter*Math.sin(seam),y+.027*scale*scatter*Math.cos(seam),z];
+      shadedPetal(b,petals,root,[size,size*(.925+.156*rand()),scale*cup],rotation,base,tip,shift);
     }
-  });
+  }
 }
 
 function blossom(b,x,y,z,scale,code,tint,shape,rand) {
@@ -515,7 +537,7 @@ export function memorialRoses(b,kind,seed){
     blade([.75,2.464,.124],[1.121,3.088,.018],.207,true);
     blade([.499,2.23,.281],[.249,1.111,.21],.203);
     blade([.864,2.431,.131],[1.702,2.169,.013],.139,true);
-    flower(.497,2.439,.383,1.565,.126,1.117,'#48484f','#d7d3c7');
+    flower(.548,2.459,.379,1.564,.196,1.143,'#48484f','#d7d3c7');
   }else{
     blade([.067,2.018,.03],[-.97,2.454,-.075],.226);
     blade([.118,2.169,.03],[.967,2.706,-.074],.219,true);
@@ -527,8 +549,8 @@ export function memorialRoses(b,kind,seed){
     blade([-.421,1.177,.206],[-.782,2.118,.041],.136);
     blade([.536,.664,.191],[.722,.188,.17],.176,true);
     blade([-.643,.738,.251],[-1.136,1.206,.171],.121);
-    flower(-.074,2.448,.111,1.461,-.124,1.036,'#574d52','#d5cab6');
-    flower(-.712,.879,.58,.831,.59,.973,'#544e52','#c0b5a2');
-    flower(.743,1.032,.525,.767,.233,1.13,'#635853','#bcaa97');
+    flower(-.086,2.451,.177,1.473,-.358,1.152,'#574d52','#d5cab6');
+    flower(-.736,.854,.577,.846,.597,1.113,'#544e52','#c0b5a2');
+    flower(.741,1.022,.527,.789,.109,1.184,'#635853','#bcaa97');
   }
 }

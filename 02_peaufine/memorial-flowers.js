@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Relief } from './woodland-relief.js?v=2';
-import { skull } from './bone-study.js?v=1';
-import { hue, lerp, tau } from './sculpting.js?v=1';
+import { skull } from './bone-study.js?v=2';
+import { hue, lerp, line, tau } from './sculpting.js?v=1';
 
 const ivory='#d9c8ae',bone='#bfae96',shadow='#837363',ink='#322e31',ochre='#ad8061';
 const v=p=>new THREE.Vector3(...p);
@@ -85,21 +85,24 @@ function arm(s,shoulder,elbow,wrist,r,direction,spread){
   }
 }
 
-function stars(s){
+function stars(s,mono){
   for(const [x,y,r] of [[.187,3.332,.119],[.373,3.263,.081],[.011,3.206,.046]]){
-    const c=hue(ink);
+    const c=hue(mono?'#e2d0b2':'#bca68a');
     s.rows(7,32,(t,u,a)=>{
       const w=(.157+.843*Math.abs(Math.cos(2*a))**14)*r*Math.sin(t*Math.PI);
       s.point(x+Math.cos(a)*w,y+Math.sin(a)*w*1.289,.19+.019*Math.cos(Math.PI*t),c);
     });
   }
-  for(let i=0;i<77;i++){
-    const a=i*2.392,r=.174+.126*Math.abs(Math.sin(17.41*i));
-    s.stud(.244+Math.cos(a)*r,3.185+Math.sin(a)*r*.767,.113,.006,.006,.006,i%2?shadow:ink,4,3);
+  // Fine star dust curves around the two bright points as in the ink.
+  for(let i=0;i<104;i++){
+    const a=.35+i*2.551,r=.191+.144*Math.abs(Math.sin(17.41*i));
+    const lit=i%7===0||i%5===0;
+    const w=lit?.011:.007;
+    s.stud(.244+Math.cos(a)*r,3.185+Math.sin(a)*r*.767,.113,w,w,w,lit?ivory:i%3?shadow:ink,5,3);
   }
 }
 
-export function embracingPair(b){
+export function embracingPair(b,mono=false){
   const s=new Relief();
   torso(s,true);torso(s,false);
   // One arm wraps the shoulder, one hand cups the cheek and the lower
@@ -108,9 +111,30 @@ export function embracingPair(b){
   arm(s,[-.103,1.961,-.116],[-.597,1.855,-.064],[-.586,1.691,.251],.041,[.77,-.373,.4],.656);
   arm(s,[-.604,1.661,.267],[-.403,1.116,.443],[.039,.953,.535],.04,[.898,.26,.064],.41);
   arm(s,[-.051,1.641,.172],[.419,1.613,.297],[.415,2.312,.491],.036,[-.332,.944,.414],.376);
-  skull(s,[-.248,2.065,.226],.489,[.072,.262,-.447],'small');
-  skull(s,[.161,2.647,.269],.532,[.072,-.342,.026],'lover');
-  stars(s);
+  if(mono){
+    skull(s,[-.292,2.032,.323],.472,[.07,.468,.375],'small');
+    skull(s,[.219,2.652,.142],.601,[.173,-.376,-.246],'star');
+    // The tall upper figure leans into an oval of fine black leaves.
+    // The second face and the crossed wrists sit in front of it.
+    for(const sign of [-1,1]){
+      const stem=t=>[sign*(.104+.606*Math.sin(Math.PI*t)**.655)+.106*t,
+        .304+2.639*t,-.186-.244*Math.sin(Math.PI*t)];
+      line(s,t=>[...stem(t),.006+.016*Math.sin(t*Math.PI)],'#5e5858',42,6);
+      for(let j=0;j<8;j++){
+        const k=.076+.098*j,x=sign*(j%2?.126:-.091);
+        const c=hue(j%2?'#897969':'#605858');
+        s.rows(10,4,(t,u)=>{
+          const [a,b,d]=stem(k+.1*t);
+          const w=.048*Math.sin(Math.PI*t)**.829;
+          s.point(a+x*t+w*(2*u-1),b,d+w*(.73-Math.abs(2*u-1)),c,.572+.54*u);
+        },true);
+      }
+    }
+  }else{
+    skull(s,[-.248,2.065,.226],.489,[.072,.262,-.447],'small');
+    skull(s,[.161,2.647,.269],.532,[.072,-.342,.026],'lover');
+  }
+  stars(s,mono);
   s.finish(b);
 }
 
@@ -141,6 +165,33 @@ function bloom(b,core,x,y,z,r,petals,color,tip,turn,pointed=false){
     const dx=d*Math.cos(a),dy=d*Math.sin(a),height=(.243-.079*d/r)*r;
     core.stud(x+dx,y+dy,z+height,w,w,w*.831,[ivory,ochre,'#9d7258'][i%3],6,4);
   }
+}
+
+// The monochrome sleeve keeps the two five-petal blossoms over the wrists.
+export function sleeveFlowers(b){
+  const stems=new Relief();
+  const dark=hue('#302e35'),vein=hue('#8d8380'),c=dark.clone();
+  for(const [x,y,angle,r] of [[-.37,.42,2.08,.67],[-.236,.394,2.62,.618],
+    [.302,.521,.76,.605],[.375,.863,.974,.64],[.33,.786,.359,.478],
+    [.031,.436,-.44,.626],[-.146,.448,1.304,.656],[-.346,.272,3.014,.381]]){
+    const dir=Math.cos(angle),up=Math.sin(angle);
+    const at=(t,q)=>{
+      const w=Math.sin(t*Math.PI)**.788;
+      const u=(.153*q+.068)*w;
+      return [x+r*(dir*t-up*u),y+r*(up*t+dir*u),.483+.169*w-.092*q*q*w];
+    };
+    stems.rows(14,8,(t,u)=>{
+      c.copy(dark).lerp(vein,.822*t+.166*u);
+      stems.point(...at(t,2*u-1),c,.896+.315*Math.abs(u-.5));
+    },true);
+    line(stems,t=>[...at(t,0),.002+.007*(1-t)],bone,13,5);
+    for(let j=0;j<4;j++)for(const side of [-1,1])
+      line(stems,t=>[...at(.12+j*.14+.146*t,t*side),.002+.002*(1-t)],'#a5957f',5,4);
+  }
+  bloom(b,stems,-.349,.369,.741,.344,5,'#676168','#e0cdb8',.077,true);
+  bloom(b,stems,.193,.627,.753,.461,5,'#7c6c70','#efe0c8',.635);
+  bloom(b,stems,.576,1.011,.622,.178,5,'#544e54','#cabdac',.36,true);
+  stems.finish(b);
 }
 
 export function memorialFlowers(b){

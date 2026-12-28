@@ -11,9 +11,14 @@ const designs={
 const cached=new Map();
 // Burnish the high points, shade the cavities and leave the original
 // base-colour, normal and occlusion maps in place. Once per cached GLB.
-export function shadeAnatomy(scene){
+export function shadeAnatomy(scene,drift=false){
   const bounds=new THREE.Box3().setFromObject(scene,true);
   const p=new THREE.Vector3(),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  // Bake a continuous wash over the temporal fossa, the lower jaw
+  // and the sutures. It remains aligned across the UV islands of the
+  // source meshes and needs no running per-fragment contour search.
+  const smooth=THREE.MathUtils.smoothstep;
+  const sq=t=>t*t,gauss=t=>Math.exp(-t*t);
   scene.traverse(mesh=>{
     if(!mesh.isMesh||mesh.geometry.getAttribute('color'))return;
     const a=mesh.geometry.getAttribute('position'),tone=new Uint8Array(a.count*3);
@@ -25,10 +30,22 @@ export function shadeAnatomy(scene){
       const hollow=1-THREE.MathUtils.smoothstep(Math.min(eye,nose),.184,1.122);
       const undercut=1-THREE.MathUtils.smoothstep(z,.155,.409);
       const front=THREE.MathUtils.smoothstep(z,-.093,.118);
-      const v=1-front*(.129*undercut+(.28+.489*undercut)*hollow);
-      tone[i*3]=Math.round(255*v);
-      tone[i*3+1]=Math.round(253*v);
-      tone[i*3+2]=Math.round(248*v);
+      const temple=gauss((x-.395)/.115)*gauss((y+.008)/.174);
+      const bone=gauss((x-.243)/.171)*gauss((y-.19)/.133);
+      const socket=gauss((Math.min(eye,nose)-1.14)/.367);
+      const chin=gauss((y+.317)/.184)*smooth(x,.143,.423);
+      const px=p.x/size.x;
+      const tint=.093*Math.sin(44*px+7*Math.cos(z*16)+23*y)*Math.cos(23*z-31*y)+
+        .052*Math.cos(107*px+84*y+11*Math.sin(z*11));
+      const wash=smooth(y,-.493,-.052);
+      const stain=gauss((z-.072)/.221)*sq(1-wash);
+      const v=1.018+.071*bone+.069*socket+tint-
+        front*(.21*undercut+(.39+.477*undercut)*hollow+.28*temple+.253*chin)-.173*stain;
+      const level=Math.max(.049,Math.min(1,v));
+      const sepia=drift?.057:.119;
+      tone[i*3]=Math.round((drift?209:254)*level);
+      tone[i*3+1]=Math.round((drift?201:252)*level*(1-sepia*(1-wash)));
+      tone[i*3+2]=Math.round((drift?209:247)*level*(1-1.63*sepia*(1-wash)));
     }
     mesh.geometry.setAttribute('color',new THREE.BufferAttribute(tone,3,true));
     mesh.material.vertexColors=true;

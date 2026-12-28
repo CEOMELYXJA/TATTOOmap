@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { lightWoodland, underLeaves, sunbeams } from './woodland-light.js?v=1';
 import { mossySoil, stoneGeometry, stoneMaterial, plantFerns } from './forest-floor.js?v=2';
 import { basin, gardenPond } from './water-garden.js?v=1';
-import { frameArtwork, linkedWork, linkedSubject, rememberWork, updateArtworkView,
-  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=23';
+import { frameArtwork, linkedWork, linkedSubject, rememberWork, needsPose, updateArtworkView,
+  indexWorks, subjectName, subjectChoices, selectable } from './artwork-view.js?v=24';
 import { GroveVisibility, growTree, varyStands } from './groves.js?v=5';
 import { Meadow } from './meadow.js?v=6';
 import { poolSites } from './pool-detail.js?v=3';
@@ -14,10 +14,10 @@ import { shrubGeometry, shrubSurfaces } from './understory.js?v=3';
 import { createSkyEffects } from './sky-effects.js?v=aurora-1';
 import { createCampfire } from './campfire.js?v=campfire-5';
 import { worldWorks } from '../assets/world-catalog.js?v=2024-5';
-import { animateMotif } from './motifs.js?v=organic-detail-138';
+import { animateMotif } from './motifs.js?v=organic-detail-139';
 import { beginAnimalVisit, animalVisitSeconds } from './animal-behaviors.js?v=animals-19';
-import { createPassages } from './passages.js?v=1';
-import { createArtworkStream } from './artwork-stream.js?v=35';
+import { createPassages } from './passages.js?v=2';
+import { createArtworkStream } from './artwork-stream.js?v=36';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#world');
@@ -612,7 +612,7 @@ function artworkAt(ndc) {
   hitCandidates.length=hits.length=0;
   // A broad phase per pivot also works when an animal has left its home
   // clearing. Only nearby, intersected bounds need a skinned triangle test.
-  for(const group of activeMotifs.values())for(const pivot of group.children){
+  for(const group of activeMotifs.values())if(group.visible)for(const pivot of group.children){
     focus.setFromMatrixPosition(pivot.matrixWorld);
     const radius=4.1*Math.max(1,pivot.scale.x);
     if(focus.distanceToSquared(camera.position)<(ray.far+radius)**2&&ray.ray.distanceSqToPoint(focus)<radius*radius)
@@ -950,13 +950,16 @@ function setupTouch(){
     if(look!==null&&canvas.hasPointerCapture(look))canvas.releasePointerCapture(look);
   };
 }
+function poseNeeded(group,visitor){
+  const needed=needsPose(group,groveVisibility.view,visitor);
+  stream.present(group,needed);
+  return needed;
+}
 function animateDecor(t){
-  meadow.time.value=prefersReducedMotion.matches ? 0 : t;
-  for (const group of activeMotifs.values()) {
-    const animationTime=meadow.time.value;
-    animateMotif(group, animationTime, camera.position);
-    updateArtworkView(group,groveVisibility.view,animationTime,camera.position);
-
+  const animationTime=meadow.time.value=prefersReducedMotion.matches?0:t;
+  for(const group of activeMotifs.values()){
+    animateMotif(group,animationTime,camera.position,poseNeeded);
+    updateArtworkView(group,animationTime);
   }
 }
 let frameCounter=0,fpsLast=0,worldLast=0,miniLast=0,interactionLast=0;

@@ -1,6 +1,6 @@
 import { Contacts, footprint, steer } from './motion-contacts.js?v=1';
 import { Trails } from './trail-planner.js?v=1';
-import { extents } from './artwork-extents.js?v=1';
+import { extents } from './artwork-extents.js?v=2';
 import { animalMotionSeed, animalRoamPose } from './animal-behaviors.js?v=animals-19';
 
 // Compound sculptures move as one body. Their anchors are never left
@@ -173,12 +173,13 @@ export function createPassages({works,positions,trees,treeKinds,rocks,facesPosit
     const geometry=extents[id]||[];
     point.seed=animalMotionSeed(work.id||work.title);
     point.movers=new Array(work.models.length).fill(null);
+    point.hasStationaryPart=false;
     const angle=facesPositiveX.has(work.models[0])?Math.PI-point.angle:-Math.PI/2-point.angle;
     for(let i=0;i<work.models.length;i++){
       if((joined[id]!==undefined&&i!==joined[id])||(id===pair&&i===1))continue;
       const item=actor(work,point,i,geometry,angle);
       if(item.aim)queue.push(item);
-      else field.add(item);
+      else{point.hasStationaryPart=true;field.add(item);}
     }
     // A composition whose moving root is not its first model still owns
     // a single location for the minimap and the arrival camera.
