@@ -81,6 +81,30 @@ function mantle(b,dark,base,pale,shadow,eyes){
     });
   }
   shell.finish(b);
+  if(dark){
+    // Rosettes follow the curved side of the mantle. Their translucent
+    // rims narrow as the domed head curves away from the viewer.
+    const studs=new Relief();
+    for(const side of [-1,1]){
+      for(let i=0;i<19;i++){
+        const t=.579+.31*(i+.31)/19;
+        profile.getPoint(t,q);
+        const arc=side*(.281+.396*Math.sin(i*2.39)+.393*t);
+        const r=(.015+.019*(1+Math.sin(i*1.49)))*Math.sin((t-.504)*6.67);
+        const x=q.x*Math.sin(arc)+.045*Math.sin(t*3),y=q.y,z=q.z*Math.cos(arc)-.059*t;
+        const pigment=hue(i%3?'#552e36':'#73474a');
+        const pearl=hue(i%4?'#ae796a':'#9f7368');
+        studs.rows(6,12,(k,u,a)=>{
+          const d=r*Math.sin(k*Math.PI)*(1+.192*Math.sin(3*a+2*i)),dx=d*Math.cos(a),dy=1.21*d*Math.sin(a+.133);
+          const lift=-r*Math.cos(k*Math.PI)*.414;
+          c.copy(pigment).lerp(pearl,.814*Math.exp(-((k-.675)**2)*117)+.111*k);
+          studs.point(x+dx*Math.cos(arc)+lift*Math.sin(arc),y+dy,
+            z-dx*Math.sin(arc)+lift*Math.cos(arc),c,.863+.171*Math.cos(a));
+        });
+      }
+    }
+    studs.finish(b);
+  }
   for(const side of [-1,1]){
     const x=.289*side,y=1.401,z=.289;
     const lid=(dx,dy,dz,w,h,d,col,roll=0,target=b)=>target.ball([x+dx*side,y+dy,z+dz],[w,h,d],col,[0,side*.43,roll*side]);
@@ -99,7 +123,7 @@ function mantle(b,dark,base,pale,shadow,eyes){
       rays.branch(path,j%3?'#a26149':'#f2d3a2',4,4);
     }
     rays.finish(eyes);
-    lid(.028,.003,.099,.081,.026,.046,'#191928',-.15,eyes);
+    lid(.028,.003,.099,.081,dark?.018:.026,.046,'#191928',-.15,eyes);
     lid(.011,.024,.142,.016,.012,.009,'#fdf4dd',0,eyes);
     lid(.042,.012,.145,.005,.005,.006,'#fff7ec',0,eyes);
     const ridge=[[.111,1.507,.334],[.22,1.544,.38],[.368,1.498,.35],[.431,1.414,.239]];
@@ -111,7 +135,7 @@ function mantle(b,dark,base,pale,shadow,eyes){
 function arm(mesh,pts,i,dark,base,pale,shadow){
   const line=curve(pts),steps=54,axis=new THREE.Vector3(),q=axis.clone(),dir=axis.clone();
   const u=axis.clone(),v=axis.clone(),p=axis.clone(),surface=axis.clone(),n=axis.clone(),cross=axis.clone();
-  const salt=i*1.849,c=hue(0),rim=hue(dark?'#d9aca0':'#f5c79d');
+  const salt=i*1.849,c=hue(0),rim=hue(dark?'#b8816a':'#f5c79d');
   const broad=i===7||i===6,swirl=i===5||!dark&&i===7;
   function frame(t){
     line.getPointAt(t,q);line.getTangentAt(t,axis);
@@ -157,7 +181,7 @@ function arm(mesh,pts,i,dark,base,pale,shadow){
 
 export function octopus(b,workId,part){
   const dark=workId==='wix-upload-2024-029';
-  const base=hue(dark?'#845856':'#b57960'),pale=hue(dark?'#cfa196':'#e9c499'),shadow=hue(dark?'#392633':'#56374c');
+  const base=hue(dark?'#643c40':'#b57960'),pale=hue(dark?'#cb8278':'#e9c499'),shadow=hue(dark?'#221a29':'#56374c');
   mantle(b,dark,base,pale,shadow,part?part('octopus-iris',0,zero,'eye'):b);
   const skin=new Surface();
   (dark?holding:drifting).forEach((path,i)=>arm(skin,path,i,dark,base,pale,shadow));

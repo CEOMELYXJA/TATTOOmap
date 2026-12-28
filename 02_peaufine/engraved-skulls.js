@@ -1,7 +1,7 @@
 import { Relief, plank } from './woodland-relief.js?v=2';
-import { skull } from './bone-study.js?v=1';
+import { skull } from './bone-study.js?v=2';
 import { hue, lerp, line, tau } from './sculpting.js?v=1';
-import { memorialRoses } from './botanical-detail.js?v=detail-14';
+import { memorialRoses } from './botanical-detail.js?v=detail-15';
 
 const ink='#24242b',black='#14141c',smoke='#524e52',iron='#69656a',pewter='#9f9990';
 const silver='#d2c7af',brass='#a88461',light='#e1cfab',ivory='#dfccab',zero=[0,0,0];
@@ -61,12 +61,36 @@ function compass(b){
   s.hoop(x,y,z+.149,.091,.013,brass);
   s.stud(x,y,z+.16,.073,.073,.032,ink);
   s.stud(x,y,z+.195,.034,.034,.014,silver);
+  for(let i=0;i<8;i++){
+    const a=tau*i/8+.481;
+    const dx=Math.cos(a),dy=Math.sin(a);
+    s.stud(x+.436*dx,y+.436*dy,z+.004,.023,.023,.019,brass,8,4);
+    s.stud(x+.436*dx,y+.436*dy,z+.022,.009,.009,.008,light,6,4);
+  }
   s.finish(b);
 }
 
 function watch(b,part){
   const s=new Relief(),x=1.002,y=1.558,z=-.162,r=.703;
-  s.stud(x,y,z,r,r,.118,ink,45,17);
+  s.stud(x,y,z,r,r,.118,smoke,45,17);
+  // A recessed sunburst with two apertures for the escapement.
+  for(let i=0;i<42;i++){
+    const a=tau*i/42,dx=Math.cos(a),dy=Math.sin(a);
+    const c=hue(i%2?'#695351':'#322f39');
+    s.rows(4,2,(t,u)=>{
+      const w=(2*u-1)*.026*(.421+.579*t),rad=.079+.331*t;
+      s.point(x+rad*dx-w*dy,y+rad*dy+w*dx,z+.118-.026*t,c,.65+.481*t);
+    },true);
+  }
+  for(const [dx,dy,r] of [[.103,-.208,.114],[-.095,-.142,.087]]){
+    s.stud(x+dx,y+dy,z+.126,r,r,.018,black,19,7);
+    s.hoop(x+dx,y+dy,z+.147,r,.009,brass,27);
+    for(let i=0;i<9;i++){
+      const a=tau*i/9;
+      s.branch([[x+dx,y+dy,z+.143,.004],[x+dx+Math.cos(a)*r*.723,y+dy+Math.sin(a)*r*.723,z+.146,.012]],i%2?brass:silver,3,4);
+    }
+    s.stud(x+dx,y+dy,z+.151,.018,.018,.008,light,8,4);
+  }
   for(const [d,h,w,c] of [[1,.012,.042,iron],[.963,.048,.015,silver],[.891,.079,.016,brass],
     [.636,.114,.014,iron],[.56,.118,.006,silver],[.276,.124,.013,brass]]){
     s.hoop(x,y,z+h,d*r,w,c,56,7);
@@ -99,7 +123,7 @@ function watch(b,part){
   s.hoop(x,y+.76,z,.079,.017,iron);
   s.stud(x,y+.695,z,.068,.054,.062,brass);
   s.finish(b);
-  for(const [key,w,h,depth] of [['dial-hour',.032,.271,.18],['dial-minute',.024,.42,.214]]){
+  for(const [key,w,h,depth] of [['dial-hour',.048,.308,.18],['dial-minute',.031,.436,.214]]){
     const needle=new Relief();
     lance(needle,0,0,0,Math.PI/2,h,w,light,brass);
     lance(needle,0,0,0,-Math.PI/2,.096,.024,silver,iron);
@@ -143,7 +167,6 @@ function cross(b,part){
     ornaments.stud(x,yc,zc,.066,.066,.042,brass);
     lance(ornaments,x,yc,zc,a,.149,.057,pewter,ink);
   }
-  ornaments.finish(b);
   const bite=new Relief();
   // A short, rounded bone lies across the row of teeth. The small skull
   // on the foot belongs to the cross rather than to the main head.
@@ -152,7 +175,19 @@ function cross(b,part){
   for(const side of [-1,1])for(let i of [-1,1]){
     bite.stud(.747*side,.683-.057*side+.056*i,1.231,.094,.081,.079,ivory,11,8);
   }
-  skull(bite,[0,-.063,.018],.214,[.014,.019,0],'small');
+  // Layer the cast rosette below the cameo at the foot of the cross.
+  for(let i=0;i<4;i++){
+    const angle=.5*Math.PI*i;
+    lance(ornaments,0,-.626,.013,angle,.154,.054,light,iron);
+  }
+  for(const dir of [-1,1]){
+    line(ornaments,t=>{
+      const a=t*4.711;
+      return [dir*(.069+.143*t+.036*Math.cos(a)),-.645-.127*Math.sin(a)*t,.008,.003+.013*t];
+    },brass,16,5);
+  }
+  skull(bite,[0,-.194,.036],.207,[.014,.019,0],'small');
+  ornaments.finish(b);
   bite.finish(part('tooth-bone',0,zero,'skull'));
 }
 
@@ -197,6 +232,28 @@ function diamond(b){
       s.branch([[x,y,z,.009],[x-.136,y+.031*k,z-.113,.006],[x-.287-.033*k,y+.031+.058*k,z-.272,.001]],ink,10,5);
     }
   });
+  // Taper the dark sweep along the cheek. A fan of fine barbs links
+  // the ink to the socket and fades into an asymmetric outer point.
+  const graphite=hue('#262330'),reflection=hue('#655b61'),shade=graphite.clone();
+  const sweep=(t,q)=>{
+    const spread=.152*Math.sin(Math.PI*t)**.749;
+    const x=-.184-.864*t-.083*spread*q;
+    const y=1.487+.082*t-.114*Math.sin(3.19*t)+q*spread+.131*t**3;
+    const z=1.103-.182*t-.515*t*t+.049*Math.sin(Math.PI*t)-.026*q*q;
+    return [x,y,z];
+  };
+  s.rows(30,8,(t,u)=>{
+    const q=2*u-1;
+    shade.copy(graphite).lerp(reflection,.36+.345*Math.cos(24*t+3*q));
+    s.point(...sweep(t,q),shade,.717+.19*u);
+  },true);
+  for(const side of [-1,1])for(let j=0;j<17;j++){
+    const k=.029+j*.044;
+    line(s,t=>{
+      const [x,y,z]=sweep(k+(.156+.044*Math.sin(11*j))*t,side*t);
+      return [x,y,z+.011,.001+(.007+.002*Math.cos(j))*(1-t)];
+    },j%5?iron:pewter,7,4);
+  }
   for(const side of [-1,1]){
     s.branch([[side*.55,.539,.877,.01],[side*.439,.352,.912,.047],[side*.211,.268,.861,.038],
       [side*.137,.171,.801,.021],[0,.074,.737,.009]],ink,21,7);
@@ -208,10 +265,15 @@ function diamond(b){
     const a=-.514+i*.491,r=.344+.109*Math.cos(i*3.1);
     const c=hue(i%2?iron:smoke);
     s.rows(14,8,(t,u)=>{
-      const w=.077*Math.sin(t*Math.PI)**.827*(2*u-1);
+      const w=.107*Math.sin(t*Math.PI)**.827*(2*u-1);
       s.point(.327+Math.cos(a)*r*t-Math.sin(a)*w,-.069+Math.sin(a)*r*t+Math.cos(a)*w,.764+.065*Math.sin(t*Math.PI)-.443*Math.abs(w),c,.717+.282*t);
     },true);
     line(s,t=>[.327+Math.cos(a)*r*t,-.069+Math.sin(a)*r*t,.767+.065*Math.sin(t*Math.PI),.009*(1-t)+.001],pewter,14,5);
+  }
+  s.stud(.331,-.066,.814,.095,.083,.047,ink,14,8);
+  for(let i=0;i<27;i++){
+    const a=i*2.39,d=.086*Math.sqrt(i/27);
+    s.stud(.328+d*Math.cos(a),-.068+d*Math.sin(a),.851-.18*d,.011,.012,.01,i%2?brass:pewter,6,4);
   }
   s.finish(b);
 }

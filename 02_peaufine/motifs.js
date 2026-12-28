@@ -24,10 +24,10 @@ import { buildMotor } from './supercharger.js?v=1';
 import { rigBelt, turnBelt } from './timing-gears.js?v=1';
 import { mapCompass } from './brass-instruments.js?v=1';
 import { mapEye, wedjat, rigLid, blink } from './watchful-eye.js?v=1';
-import { skullFrames, buildSkullFrame } from './engraved-skulls.js?v=1';
-import { embracingPair, memorialFlowers } from './memorial-flowers.js?v=1';
-import { skullTrio, swirlingFire } from './skull-trio.js?v=1';
-import { buildReaper, rigRobe } from './hooded-reaper.js?v=1';
+import { skullFrames, buildSkullFrame } from './engraved-skulls.js?v=2';
+import { embracingPair, memorialFlowers, sleeveFlowers } from './memorial-flowers.js?v=2';
+import { skullTrio, swirlingFire } from './skull-trio.js?v=2';
+import { buildReaper, rigRobe } from './hooded-reaper.js?v=2';
 import { jackalMask } from './jackal-mask.js?v=1';
 import { buildMoose, rigMoose, poseMoose } from './boreal-moose.js?v=1';
 import { hasPool, poolAtHome, ripplePools } from './pool-detail.js?v=3';
@@ -43,7 +43,7 @@ import { alignFlight, woodlandBird, rigPinion, flyWing, rigSwallow, swallowBeat,
 import { buildSculpturalFlame } from './flame-detail.js?v=organic-2';
 import { makeHourglass } from './hourglass.js?v=1';
 import { mapPetals, petalFinish } from './petal-light.js?v=2';
-import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-14';
+import { buildDetailedPlant, addSculpturalDetails } from './botanical-detail.js?v=detail-15';
 import { addOrganicBody, addOrganicLimb, enhanceAnimal } from './animal-detail.js?v=organic-14';
 import { rigFlutter, flutter, rigCompanion, companionBeat } from './wing-filigree.js?v=1';
 import { buildInsectSculpture } from './insect-sculptures.js?v=14';
@@ -51,9 +51,10 @@ import { buildVeilBetta, swimMaterial, swimVeil } from './veil-betta.js?v=3';
 import { addTurtleShellAndFlippers } from './marine-sculpture.js?v=6';
 import { buildMarineFish, towline, finWeights } from './marine-relief.js?v=3';
 import { buildSculpture } from './sculptures.js?v=organic-35';
+import { veilId, veiledPortrait, rigVeiledLid, spectralFolds } from './veiled-portrait.js?v=1';
 import { portraitFrames } from './portrait-relief.js?v=1';
-import { build2024 } from './motifs-2024.js?v=organic-28';
-import { mapArms } from './cephalopod.js?v=3';
+import { build2024 } from './motifs-2024.js?v=organic-29';
+import { mapArms } from './cephalopod.js?v=4';
 import { animateAnimal, animalRest, animalRun, animalStep } from './animal-behaviors.js?v=animals-19';
 import {
   buildPrototypeRose, buildPrototypeSkulls, rainbowHeart, littleBear,
@@ -61,7 +62,7 @@ import {
 } from './prototype-details.js?v=organic-24';
 
 import { materialFor } from './art-surfaces.js?v=1';
-import { flowStreams, textureMotif } from './ink-textures.js?v=31';
+import { flowStreams, textureMotif } from './ink-textures.js?v=32';
 import { moveTides } from './tide-skin.js?v=2';
 import { fireMaterial } from './firelight.js?v=3';
 const tattooFire=fireMaterial(true),curlingFire=fireMaterial(true,true);
@@ -497,16 +498,16 @@ export const supportedModels = Object.freeze((
 ).split(' '));
 const truckId='wix-upload-2024-039',mooseId='wix-upload-2024-047';
 const trioId='wix-upload-2026-065';
-const memoryId='wix-upload-2024-022';
+const memoryId='wix-upload-2024-022',sleeveId='wix-upload-2024-044';
 const islandId='wix-upload-2025-011';
 const scorpionId='wix-upload-2024-032',talismanId='wix-upload-2026-077';
 const tapeId='wix-upload-2025-007',armourId='wix-upload-2025-003';
 const motorId='wix-upload-2024-021',voyageId='wix-upload-2024-003';
 const mapId='wix-upload-2024-018',wedjatId='wix-upload-2025-004';
 const floralScenes=new Set([...botanicalStudies,...Object.keys(lineDesigns),...Object.keys(wristDesigns)]);
-const dioramas=new Set([lionessId,wireId,...sleeveDesigns,...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId]);
+const dioramas=new Set([lionessId,wireId,...sleeveDesigns,...etchedDesigns,...floralScenes,islandId,scorpionId,talismanId,tapeId,armourId,motorId,voyageId,mapId,wedjatId,...landscapeFrames,...Object.keys(skullFrames),truckId,trioId,memoryId,sleeveId]);
 const handCarved=new Set(['sailboat','anubis','elk','reaper','paw']);
-const stationaryParts=new Set(['planked-hull','tarred-lines','medusa-glass','octopus-iris','inlaid-silver','silk-rims','obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
+const stationaryParts=new Set(['mourning-eye','mourning-cloth','planked-hull','tarred-lines','medusa-glass','octopus-iris','inlaid-silver','silk-rims','obsidian-lines','porcelain-lines','flower-ink','palm-wood','island-sand','seed-head','spring-bark','trumpet','darner','flight-path','driftwood','quills','chain-stones','infinity-ribbon','cabochons','starlight','leaf-ribs','garden-wings','time-ink','cuirass-plate','bronze-inlay','cuirass','ink-tiles','ink-flecks','cassette-label','treetops','scoop-teeth','scoop-tongue','belt-base','polished-alloy','bezel','map-card','globe-paper','map-lines','dial-paper','eye-frame','inlaid-lines','temple-inlay','watch-case','tooth-bone','bone-grip','crescent-blade','striped-cloth','mask-inlay','jackal-eyes','riverbed','moonstone','current','truck-emblems','truck-chrome','trail']);
 
 function makeTemplate(code,variant,identitySeed,workId) {
   if(code==='hourglass')return makeHourglass(new Batch(materialFor('mechanism')));
@@ -521,7 +522,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
   const mooseTrail=workId===mooseId&&code==='forest';
   const sceneWork=dioramas.has(workId)||mooseTrail;
   let flameRise;
-  if(workId===lionessId){
+  if(workId===veilId)veiledPortrait(body,part,code);
+  else if(workId===lionessId){
     if(code==='lioness'){
       addOrganicBody(code,variant,body);
       lionessFace(body,part);
@@ -561,7 +563,11 @@ function makeTemplate(code,variant,identitySeed,workId) {
     if(code==='eye')mapEye(body,part);
     else mapCompass(body,part);
   }else if(skullFrames[workId])buildSkullFrame(body,part,skullFrames[workId],code,identitySeed);
-  else if(workId===memoryId){
+  else if(workId===sleeveId){
+    embracingPair(body,true);
+    sleeveFlowers(part('sleeve-blossoms',0,[0,0,0],'flower'));
+    root.scale.setScalar(.937);
+  }else if(workId===memoryId){
     if(code==='skull')embracingPair(body);
     else memorialFlowers(body);
   }else if(workId===trioId){
@@ -621,7 +627,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   }
   // The open rainbow has no solid surface to carry the generic heart glint.
   const posedHands=code==='hand'&&workId==='wix-upload-2025-008';
-  if (!pet&&!muse&&!sceneWork&&!fineSigns.has(workId)&&!handCarved.has(code)&&!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
+  if (workId!==veilId&&!pet&&!muse&&!sceneWork&&!fineSigns.has(workId)&&!handCarved.has(code)&&!posedHands&&workId!=='wix-upload-2025-035'&&(code!=='heart'||variant!=='rainbow'))addSculpturalDetails(body,code,variant,identitySeed);
   if(!pet&&!sceneWork&&!fineSigns.has(workId)&&!swimmers.has(code)&&!handCarved.has(code)&&!['face','gorilla','snake','octopus','jellyfish','turtle','bird','raptor','owl','insect','butterfly','moth','dragon'].includes(code)) enhanceAnimal({code,variant,workId,identitySeed,body,part});
   // Keep black-and-grey tattoo interpretations neutral rather than applying
   // the default bright colours used by the garden variants.
@@ -650,6 +656,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
   if(workId===wireId&&code==='symbols')core.userData.motion='inlaid-silver';
   if(skullFrames[workId]&&code==='skull')core.userData.anatomicalSlot=true;
   if(workId===mapId&&code==='compass')core.userData.motion='bezel';
+  if((workId===memoryId&&code==='flower')||(skullFrames[workId]&&code==='rose'))core.userData.motion='sleeve-blossoms';
   if(flameRise)core.geometry.setAttribute('flameRise',flameRise);
   if(!core&&!swimmers.has(code)) throw new Error('Motif sans géométrie : '+code);
   if (['tiger','lion','cub','cat','dog','pug'].includes(code)) core.userData.motion='animal-body';
@@ -670,6 +677,8 @@ function makeTemplate(code,variant,identitySeed,workId) {
     if(motion==='loose-tape')rigFlex(mesh,ribbon);
     if(motion==='belt-ridges')rigBelt(mesh);
     if(motion==='upper-lid')rigLid(mesh);
+    if(motion==='mourning-lid')rigVeiledLid(mesh);
+    if(motion==='spectral-folds')rigFlex(mesh,spectralFolds);
     if(motion==='muse-eyes')rigMuse(mesh,batch);
     if(motion.startsWith('pet-'))rigPet(mesh,motion,workId);
     if((pet||code==='lion'||code==='cub')&&motion.startsWith('leg-'))rigPaw(mesh,motion==='leg-back');
@@ -711,7 +720,7 @@ function makeTemplate(code,variant,identitySeed,workId) {
     const scale=3.25/frame.height;
     root.rotation.set(0,frame.yaw,frame.roll);
     root.scale.setScalar(scale);
-    root.position.set(0,-frame.base*scale,0);
+    root.position.set(0,-frame.base*scale+(workId===veilId?.296:0),0);
     return root;
   }
   if(code==='gorilla'){
@@ -855,6 +864,7 @@ function templateFor(recipe){
     const g=node.geometry;
     if(!g)return;
     for(const a of Object.values(g.attributes))bytes+=a.array.byteLength;
+    for(const targets of Object.values(g.morphAttributes))for(const a of targets)bytes+=a.array.byteLength;
     bytes+=g.index?.array.byteLength||0;
   });
   templateBytes+=bytes;
@@ -916,12 +926,16 @@ export function createMotif(work){
       pivot.position.set(layout[0],layout[1],layout[2]); pivot.scale.setScalar(layout[3]);
     } else if(flying.has(code)) pivot.position.y=.66;
     if(work.id==='wix-upload-2024-029'&&code==='skull')pivot.rotation.z=-.36;
+    if(work.id==='wix-upload-2024-034'){
+      pivot.rotation.z=-.132;
+      pivot.position.x-=.161;
+    }
     const hover=pivot.position.y;
     pivot.userData.animalCode=code;
     if(piece.userData.stanceHeight)pivot.userData.planted=true;
     pivot.userData.animalBase={x:pivot.position.x,y:pivot.position.y,z:pivot.position.z};
     const backdrop=sceneWork||work.id===mooseId&&code==='forest';
-    const yaw=framed||bouquet||backdrop?0:.2*(i%2?-1:1);
+    const yaw=work.id==='wix-upload-2024-034'?-.168:framed||bouquet||backdrop?0:.2*(i%2?-1:1);
     pivot.rotation.y=yaw;
     if(work.id===cameoId&&code==='face')pivot.rotation.z=-.129;
     const motion=code==='sailboat'?'moored':backdrop?'landscape':(framed||bouquet&&!flying.has(code))?'framed':flora.has(code)||code==='flame'||code==='web'?'sway':flying.has(code)?'hover':breathing.has(code)?'breathe':swimmers.has(code)?'swim':'suspend';
@@ -953,9 +967,8 @@ export function createMotif(work){
   return group;
 }
 
-export function animateMotif(group,time,visitorPosition){
-  animateAnimal(group,time,visitorPosition);
-  blinkPet(group.children[0],time);
+export function animateMotif(group,time,visitorPosition,poseNeeded){
+  if(group.userData.hasMotion!==false)animateAnimal(group,time,visitorPosition);
   // Each component remains selectable in its own pivot. Their modelling
   // frames coincide, so one animal supplies the complete moving pose.
   const workId=group.userData.workId;
@@ -968,6 +981,21 @@ export function animateMotif(group,time,visitorPosition){
       piece.quaternion.copy(leader.quaternion);
     }
   }
+  // Keep joined subjects together even when an entire rig is off camera.
+  // Their pivots supply position, selection and contact shadows independently.
+  const carries=workId==='wix-upload-2024-029'||workId==='wix-upload-2026-067'||workId==='wix-upload-2025-035';
+  const companion=carries?group.children[1]:null;
+  if(workId==='wix-upload-2024-029'&&companion?.userData.animalCode==='skull'){
+    const animal=group.children[0],base=companion.userData.animalBase;
+    companion.position.set(base.x,base.y,base.z).applyQuaternion(animal.quaternion).add(animal.position);
+    companion.quaternion.copy(animal.quaternion);companion.rotateZ(-.36);
+  }else if(companion){
+    const leader=group.children[0];
+    companion.position.copy(leader.position);
+    companion.quaternion.copy(leader.quaternion);
+  }
+  if(poseNeeded&&!poseNeeded(group,visitorPosition))return;
+  blinkPet(group.children[0],time);
   swimScales(time);
   moveTides(time);
   ripplePools(time);
@@ -976,18 +1004,7 @@ export function animateMotif(group,time,visitorPosition){
   const proximity=visitorPosition ? Math.max(0,1-group.position.distanceTo(visitorPosition)/6) : 0;
   for(const p of group.userData.animatedParts){
     const t=time+p.phase, obj=p.object;
-    if(group.userData.workId==='wix-upload-2024-029'&&obj.userData.animalCode==='skull'){
-      const animal=group.children[0],base=obj.userData.animalBase;
-      obj.position.set(base.x,base.y,base.z).applyQuaternion(animal.quaternion).add(animal.position);
-      obj.quaternion.copy(animal.quaternion);obj.rotateZ(-.36);
-      continue;
-    }
-    if((group.userData.workId==='wix-upload-2026-067'&&obj.userData.animalCode==='lips')||
-       (group.userData.workId==='wix-upload-2025-035'&&obj.userData.animalCode==='rope')){
-      const leader=group.children[0];
-      obj.position.copy(leader.position);obj.quaternion.copy(leader.quaternion);
-      continue;
-    }
+    if(obj===companion)continue;
     if(obj.userData.locomotion){
       if(p.motion==='breathe'&&!obj.userData.planted)obj.rotation.z=.008*Math.sin(t*1.85);
       continue;
@@ -1029,6 +1046,12 @@ export function animateMotif(group,time,visitorPosition){
       case 'map-pointer': obj.rotation.z=1.361+.091*Math.sin(.95*t)+.023*Math.sin(2.043*t);break;
       case 'muse-eyes': gazeMuse(obj,t);break;
       case 'upper-lid': blink(obj,t);break;
+      case 'mourning-lid': blinkLion(obj,t*.738);break;
+      case 'spectral-folds': flex(obj,.79*Math.sin(t*1.13)+.21*Math.cos(t*1.85));break;
+      case 'sleeve-blossoms':
+        obj.rotation.z=.008*Math.sin(1.03*t)+.004*Math.sin(1.714*t);
+        obj.rotation.x=.009*Math.sin(.777*t);
+        break;
       case 'dial-hour': obj.rotation.z=.907-time*.003;break;
       case 'dial-minute': obj.rotation.z=-1.191-time*.036;break;
       case 'trailing-robe': obj.morphTargetInfluences[0]=.69*Math.sin(.877*t)+.31*Math.cos(1.419*t);break;

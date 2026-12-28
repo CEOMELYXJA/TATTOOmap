@@ -1,3 +1,4 @@
+import { shadeAnatomy } from './skull-assets.js?v=4';
 import * as THREE from 'three';
 import { advanceRig } from './quadruped-motion.js?v=1';
 
@@ -24,6 +25,7 @@ function skullTemplate() {
         const scale = 3.25 / Math.max(size.x, size.y, size.z);
         scene.scale.setScalar(scale);
         scene.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+        shadeAnatomy(scene,true);
         const template = new THREE.Group();
         template.add(scene);
         return template;

@@ -288,24 +288,32 @@ export function frameArtwork(camera,group,point,work,trees,positions,part=0,leav
 }
 
 const envelope=new THREE.Sphere(new THREE.Vector3(),5.25);
-// Preserve the actual trajectory and the contact footprint at all times.
-// Use a generous margin for wings and animated limbs before skipping a rig.
-export function updateArtworkView(group,view,t,visitor){
+// Evaluate the moving pivots after locomotion, before bending individual
+// wings, fingers and petals. Stay attached near the camera for paw shadows
+// and picking. A distant rig can leave the scene graph without being evicted.
+export function needsPose(group,view,visitor){
   const data=group.userData,origin=group.position,angle=group.rotation.y;
   const c=Math.cos(angle),s=Math.sin(angle);
-  let inView=false;
+  let inView=false,nearby=false;
   for(const pivot of group.children){
     const p=pivot.position;
     envelope.center.set(origin.x+c*p.x+s*p.z,origin.y+p.y+1.4,origin.z-s*p.x+c*p.z);
+    const dx=envelope.center.x-visitor.x,dz=envelope.center.z-visitor.z;
+    if(dx*dx+dz*dz<19*19)nearby=true;
     if(!view.intersectsSphere(envelope))continue;
     inView=true;
-    if(visitor&&(brushed.has(pivot.userData.animalCode)||
-        (data.workId==='wix-upload-2026-070'&&pivot.userData.animalCode==='face'))){
+    if(brushed.has(pivot.userData.animalCode)||
+        (data.workId==='wix-upload-2026-070'&&pivot.userData.animalCode==='face')){
       tuneTufts(pivot,visitor.distanceTo(envelope.center));
     }
   }
   group.visible=inView;
-  if(!inView&&t>=data.lastPose&&t-data.lastPose<.105)return;
+  return inView||nearby;
+}
+
+export function updateArtworkView(group,t){
+  const data=group.userData;
+  if(!data.updateAssets.length||(!group.visible&&t>=data.lastPose&&t-data.lastPose<.105))return;
   for(const update of data.updateAssets)update(group,t);
   data.lastPose=t;
 }

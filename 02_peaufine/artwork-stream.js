@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-138';
+import { hasPool } from './pool-detail.js?v=3';
+import { createMotif, prepareMotif, trimTemplates } from './motifs.js?v=organic-detail-139';
 import { animalMotionSeed, animalRoamPose } from './animal-behaviors.js?v=animals-19';
-import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=gait-1';
+import { installPhotographicSkull, installAnimatedCat, updateDetailedAnimations } from './model-assets.js?v=gait-2';
 import { installCocotte, updateCocotte } from './cocotte-asset.js?v=gait-1';
 import { installSleepyCat, updateSleepyCat } from './sleepy-cat-asset.js?v=gait-1';
 import { installAnimatedCrow, updateCrowAnimation } from './crow-asset.js?v=1';
@@ -17,7 +18,7 @@ import { installYorkshire, updateYorkshire } from './yorkshire-asset.js?v=7';
 import { installAnimatedTiger, updateTigerAnimation } from './tiger-asset.js?v=gait-1';
 import { installWhiteTiger, updateWhiteTiger } from './white-tiger-asset.js?v=gait-1';
 import { installDetailedRose } from './rose-asset.js?v=4';
-import { installUniqueSkull } from './skull-assets.js?v=3';
+import { installUniqueSkull } from './skull-assets.js?v=4';
 
 // Installers still own their individual work-ID checks. Dispatch only the
 // relevant families, including secondary models in a mixed composition.
@@ -65,6 +66,7 @@ export function createArtworkStream({scene,active,works,positions,terrain,touch,
   for(const p of positions){
     const w=works[p.index];
     p.seed=animalMotionSeed(w.id||w.title);
+    p.keepHome=hasPool(w);
     p.mapX=p.x;p.mapZ=p.z;
   }
   function count(){
@@ -85,9 +87,20 @@ export function createArtworkStream({scene,active,works,positions,terrain,touch,
       parked.delete(old);
     }
   }
+  function present(group,needed){
+    // A hidden object in the scene would still update the matrices of
+    // all its descendants. Both parents use the same world coordinates.
+    const parent=needed?scene:offstage;
+    if(group.parent!==parent)parent.add(group);
+  }
   function mount(point){
     const i=point.index,work=works[i];
-    if(active.has(i))return;
+    const existing=active.get(i);
+    if(existing){
+      present(existing,true);
+      existing.visible=true;
+      return;
+    }
     let group=parked.get(i);
     if(group){
       parked.delete(i);
@@ -104,6 +117,8 @@ export function createArtworkStream({scene,active,works,positions,terrain,touch,
       installDetails(group,work);
     }
     group.userData.movers=point.movers;
+    group.userData.hasMotion=!point.movers||point.movers.some(Boolean);
+    group.visible=true;
     scene.add(group);
     active.set(i,group);
     count();
@@ -113,7 +128,11 @@ export function createArtworkStream({scene,active,works,positions,terrain,touch,
     const forwardX=-Math.sin(yaw),forwardZ=-Math.cos(yaw);
     for(const p of positions){
       const work=works[p.index],group=active.get(p.index);
-      let dx=p.x-x,dz=p.z-z,best=dx*dx+dz*dz;
+      // A roaming subject leaves nothing at its starting position unless
+      // it shares the composition with a pool or a stationary companion.
+      // Only keep the expensive meshes resident where they can be seen.
+      let dx=p.x-x,dz=p.z-z;
+      let best=p.hasStationaryPart===false&&!p.keepHome?Infinity:dx*dx+dz*dz;
       for(let i=0;i<work.models.length;i++){
         const current=p.movers?p.movers[i]:animalRoamPose(work.models[i],p.x,p.z,i,p.seed,time,work.id,pose);
         if(!current)continue;
@@ -153,5 +172,5 @@ export function createArtworkStream({scene,active,works,positions,terrain,touch,
     if(typeof requestIdleCallback==='function')requestIdleCallback(build,{timeout:turning?190:85});
     else setTimeout(build,turning?40:0);
   }
-  return {scan,schedule};
+  return {scan,schedule,present};
 }
